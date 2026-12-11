@@ -8,6 +8,7 @@ import { isKnownWarning, sortWarnings } from "@/lib/simulate/warnings";
 import { Card, HeroCard } from "@/components/ui/card";
 import { SourceBadge } from "@/components/ui/source-badge";
 import { cn } from "@/lib/cn";
+import { ASSUMPTION_FACT } from "@/lib/profile/editable";
 
 type Ok = Extract<RunResult, { ok: true }>;
 
@@ -416,7 +417,14 @@ function AssumptionsCard({ t, res, f }: { t: Dict; res: Ok; f: Fmt }) {
               {r.value && <div className="text-[14.5px] font-semibold tabular-nums">{r.value}</div>}
               {r.basis && <div className="mt-0.5 text-[12px] text-muted-foreground">{t.sources.basis}: {r.basis}</div>}
             </div>
-            <SourceBadge source={r.source} t={t} />
+            <div className="flex flex-col items-end gap-1">
+              <SourceBadge source={r.source} t={t} />
+              {ASSUMPTION_FACT[r.key] && (
+                <Link href={`/profile/edit/${ASSUMPTION_FACT[r.key]}?from=simulate`} className="text-[12.5px] font-bold text-accent-ink hover:underline underline-offset-[3px]">
+                  {r.source === "default" ? t.edit.replace : t.edit.change}
+                </Link>
+              )}
+            </div>
           </li>
         ))}
       </ul>

@@ -30,7 +30,10 @@ export function makeFormatter(t: Dict, lang: Lang, currency: string) {
       case "staff_hourly_cost":
       case "fixed_costs_monthly":
       case "revenue_monthly_gross":
+      case "running_cost_per_open_hour":
         return ranged(v, money);
+      case "covers_per_staff_hour":
+        return ranged(v, (n) => fill(f.perStaffHour, { n: num(n, 1) }));
       case "vat_rate":
       case "food_cost_share":
         return ranged(v, pct);

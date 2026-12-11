@@ -141,6 +141,9 @@ export const CAFE_FACT_KEYS = {
   fixedCostsMonthly: "fixed_costs_monthly",
   foodCostShare: "food_cost_share",
   dayShape: "demand_day_shape",
+  /** Optional, added from the profile later. Without them the engine uses its defaults. */
+  coversPerStaffHour: "covers_per_staff_hour",
+  runningCostPerOpenHour: "running_cost_per_open_hour",
 } as const;
 
 /** Turn answers into facts. `today` is the as-of date for owner answers (YYYY-MM-DD). */
@@ -304,12 +307,17 @@ export function cafeFactsToEngineInput(
   };
 
   // Default customer numbers are a range: carry that uncertainty into the engine as demand level.
+  const assumptions: NonNullable<EngineInput["assumptions"]> = {};
   const c = customers.weekday;
   if (customersF.source === "default" && typeof c !== "number") {
-    input.assumptions = {
-      demandLevel: { value: { low: c.low / c.mode, mode: 1, high: c.high / c.mode }, source: "default", basis: `${customersF.basis} Range of daily customers.` },
-    };
+    assumptions.demandLevel = { value: { low: c.low / c.mode, mode: 1, high: c.high / c.mode }, source: "default", basis: `${customersF.basis} Range of daily customers.` };
   }
+  // Optional owner numbers replace the engine's own defaults.
+  const throughput = byKey.get(K.coversPerStaffHour);
+  if (throughput) assumptions.coversPerStaffHour = { ...prov(throughput), value: throughput.value as MaybeRange };
+  const running = byKey.get(K.runningCostPerOpenHour);
+  if (running) input.runningCostPerOpenHour = { ...prov(running), value: running.value as MaybeRange };
+  input.assumptions = assumptions;
 
   return cafeHourly.CafeInputSchema.parse(input);
 }

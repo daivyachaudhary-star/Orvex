@@ -39,7 +39,21 @@ function opensNewHours(c: HoursChangeDraft, today: DayToday[]): boolean {
   });
 }
 
-export function Simulator({ t, lang, currency, today, presets }: { t: Dict; lang: Lang; currency: string; today: DayToday[]; presets: Preset[] }) {
+export function Simulator({
+  t,
+  lang,
+  currency,
+  today,
+  presets,
+  updated = false,
+}: {
+  t: Dict;
+  lang: Lang;
+  currency: string;
+  today: DayToday[];
+  presets: Preset[];
+  updated?: boolean;
+}) {
   const s = t.simulate;
   const [kind, setKind] = useState<ScenarioKind>("staffing");
   const [drafts, setDrafts] = useState<Record<ScenarioKind, ChangeDraft[]>>(() => ({
@@ -78,6 +92,11 @@ export function Simulator({ t, lang, currency, today, presets }: { t: Dict; lang
 
   return (
     <div className="grid gap-4">
+      {updated && (
+        <p role="status" className="rounded-[12px] bg-[var(--src-verified-bg)] px-4 py-3 text-[14px] font-bold text-[var(--src-verified)]">
+          {t.edit.saved}
+        </p>
+      )}
       <HeroCard>
         <p className="text-xs font-bold uppercase tracking-[0.08em] text-[#a9e3e6]">{s.eyebrow}</p>
         <h1 className="mt-2 text-[30px] font-extrabold leading-[1.1] tracking-[-0.03em] sm:text-[36px]">{s.title}</h1>

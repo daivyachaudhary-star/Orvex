@@ -15,7 +15,9 @@ src/app/simulate/      the "Try a change" screen: staffing and opening-hours sce
 
 ## Simulations (Part 3)
 
-`/simulate` loads the owner's current facts, turns them into the café engine's input (`cafeFactsToEngineInput`), and runs one what-if as a server action. The engine does every calculation; the app only formats. Each result shows today vs the change with p10/p50/p90, the engine's verdict, its warnings (translated by code and `params`), the assumptions that move the answer most, the hours that change, and every assumption with its source tag and basis. Nothing is saved yet: storing runs with the fact versions they used comes with the decision log (Part 4).
+`/simulate` loads the owner's current facts, turns them into the café engine's input (`cafeFactsToEngineInput`), and runs one what-if as a server action. The engine does every calculation; the app only formats. Each result shows today vs the change with p10/p50/p90, the engine's verdict, its warnings (translated by code and `params`), the assumptions that move the answer most, the hours that change, and every assumption with its source tag and basis. Every profile number can be changed at `/profile/edit/<key>` (linked from the profile and from each assumption in a result). A change is stored as a new fact version tagged `user_provided`; the old version is kept. Two optional numbers, customers one person serves per hour and running cost per open hour, replace the engine's own defaults once the owner adds them.
+
+Nothing is saved yet: storing runs with the fact versions they used comes with the decision log (Part 4).
 
 ## Run it
 
@@ -42,5 +44,4 @@ Never use the `service_role` key in this app. The `anon` key is safe in the brow
 - Estonian and Russian text is a draft by Claude: have a native speaker read it before real owners see it.
 - Regional defaults are placeholders, labelled as such. Only Estonia and a generic EU set exist.
 - Customers are spread over the day with a typical café pattern until hourly till data exists.
-- No way yet to edit a fact after onboarding, so "replace it with your own number" has nowhere to go yet.
 - Simulation runs are not stored; the decision log (Part 4) will store them with the fact versions they used.

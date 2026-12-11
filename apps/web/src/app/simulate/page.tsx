@@ -8,7 +8,8 @@ import { Card } from "@/components/ui/card";
 import { buttonClass } from "@/components/ui/button";
 import { Simulator } from "./simulator";
 
-export default async function SimulatePage() {
+export default async function SimulatePage({ searchParams }: { searchParams: Promise<{ updated?: string }> }) {
+  const { updated } = await searchParams;
   const store = getStore();
   const setup = await loadSimulationSetup(store);
   if (!setup.ok && setup.error === "signed_out") redirect("/login");
@@ -23,5 +24,5 @@ export default async function SimulatePage() {
       </Card>
     );
   }
-  return <Simulator t={t} lang={lang} currency={setup.business.currency} today={setup.today} presets={presetsFor(setup.today)} />;
+  return <Simulator t={t} lang={lang} currency={setup.business.currency} today={setup.today} presets={presetsFor(setup.today)} updated={Boolean(updated)} />;
 }

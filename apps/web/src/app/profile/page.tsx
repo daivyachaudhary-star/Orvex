@@ -8,11 +8,13 @@ import { basisCode } from "@/lib/onboarding/cafe";
 import { Card, HeroCard } from "@/components/ui/card";
 import { SourceBadge } from "@/components/ui/source-badge";
 import { buttonClass } from "@/components/ui/button";
+import { OPTIONAL_KEYS, findEditable } from "@/lib/profile/editable";
 
 /** Order facts are shown in. Unknown keys go last, so a new industry's facts still appear. */
-const ORDER = ["opening_hours", "customers_per_day", "avg_spend_gross", "revenue_monthly_gross", "staff_on_shift", "staff_hourly_cost", "fixed_costs_monthly", "food_cost_share", "vat_rate", "demand_day_shape"];
+const ORDER = ["opening_hours", "customers_per_day", "avg_spend_gross", "revenue_monthly_gross", "staff_on_shift", "staff_hourly_cost", "fixed_costs_monthly", "food_cost_share", "vat_rate", "covers_per_staff_hour", "running_cost_per_open_hour", "demand_day_shape"];
 
-export default async function ProfilePage() {
+export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ updated?: string }> }) {
+  const { updated } = await searchParams;
   const store = getStore();
   if (!(await store.getUser())) redirect("/login");
   const biz = await store.getMyBusiness();
@@ -29,6 +31,7 @@ export default async function ProfilePage() {
   facts.sort((a, b) => (ORDER.indexOf(a.key) + 1 || 99) - (ORDER.indexOf(b.key) + 1 || 99));
   const fmt = makeFormatter(t, lang, biz.currency);
   const assumed = facts.filter((f) => f.source === "default").length;
+  const missing = OPTIONAL_KEYS.filter((k) => !facts.some((f) => f.key === k));
 
   return (
     <div className="grid gap-4">
@@ -37,6 +40,11 @@ export default async function ProfilePage() {
         <h1 className="mt-2 text-[32px] font-extrabold tracking-[-0.03em]">{biz.name}</h1>
         <p className="mt-2 max-w-xl text-[15px] text-[#cfe6e7]">{assumed > 0 ? fill(t.profile.assumedCount, { n: assumed }) : t.profile.allYours}</p>
       </HeroCard>
+      {updated && (
+        <p role="status" className="rounded-[12px] bg-[var(--src-verified-bg)] px-4 py-3 text-[14px] font-bold text-[var(--src-verified)]">
+          {t.edit.saved}
+        </p>
+      )}
       <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
         <Card>
           <ul className="divide-y divide-border">
@@ -49,12 +57,37 @@ export default async function ProfilePage() {
                     <div className="mt-1 text-[12.5px] text-muted-foreground">{t.sources.basis}: {(() => { const c = basisCode(f.basis); return c ? t.sources.bases[c] : f.basis; })()}</div>
                   )}
                 </div>
-                <SourceBadge source={f.source} t={t} />
+                <div className="flex items-center gap-3 sm:flex-col sm:items-end sm:gap-1.5">
+                  <SourceBadge source={f.source} t={t} />
+                  {findEditable(f.key) ? (
+                    <Link href={`/profile/edit/${f.key}`} className={buttonClass("link")}>
+                      {f.source === "default" ? t.edit.replace : t.edit.change}
+                    </Link>
+                  ) : (
+                    <span className="text-[12px] text-muted-foreground">{t.edit.notEditable}</span>
+                  )}
+                </div>
               </li>
             ))}
           </ul>
         </Card>
         <div className="grid content-start gap-4">
+          {missing.length > 0 && (
+            <Card>
+              <h2 className="text-[15px] font-extrabold">{t.edit.optionalTitle}</h2>
+              <p className="mb-3 text-[13px] text-muted-foreground">{t.edit.optionalHelp}</p>
+              <ul className="grid gap-2">
+                {missing.map((k) => (
+                  <li key={k} className="flex items-center justify-between gap-3">
+                    <span className="text-[14px] font-semibold">{t.profile.facts[k] ?? k}</span>
+                    <Link href={`/profile/edit/${k}`} className={buttonClass("link")}>
+                      {t.edit.add}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
           <Card>
             <h2 className="mb-3 text-[15px] font-extrabold">{t.profile.goals}</h2>
             {goals.length === 0 ? (
