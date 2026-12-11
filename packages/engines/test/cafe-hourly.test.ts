@@ -145,6 +145,16 @@ describe("cafe-hourly: sample café", () => {
     expect(r.warnings.map((w) => w.code)).toContain("STAFF_CUT_LOOKS_FREE");
   });
 
+  it("warnings carry their values as params, so apps can translate them", () => {
+    const r = simulateCafe(sampleCafe, scenarios.oneStaffWeekdayAfternoons, RUNS);
+    for (const w of r.warnings.filter((x) => ["UNDERSTAFFED_HOURS", "BELOW_MIN_STAFF", "OPEN_WITHOUT_STAFF"].includes(x.code))) {
+      expect(w.params?.count).toBeGreaterThan(0);
+      expect(w.params?.slots?.[0]).toMatchObject({ day: expect.any(String), hour: expect.any(Number) });
+    }
+    const d = r.warnings.find((x) => x.code === "DEFAULTS_DOMINATE");
+    if (d) expect(d.params).toMatchObject({ count: expect.any(Number), total: expect.any(Number) });
+  });
+
   it("drivers are sorted by swing and name real assumptions", () => {
     const r = simulateCafe(sampleCafe, scenarios.sundayUntil17, RUNS);
     expect(r.drivers.length).toBeGreaterThan(0);

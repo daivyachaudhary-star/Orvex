@@ -8,6 +8,7 @@ import {
   buildPlan,
   evaluateWeek,
   resolveParams,
+  slotList,
   type Draw,
   type HourRow,
   type ResolvedParams,
@@ -173,14 +174,16 @@ function qualityWarnings(p: ResolvedParams, plan: WeekPlan, central: Draw): Warn
       code: "DEFAULTS_DOMINATE",
       severity: "caution",
       message: `${defaults} of ${p.assumptions.length} assumptions are platform defaults, not this café's numbers. Treat the result as a rough sketch.`,
+      params: { count: defaults, total: p.assumptions.length },
     });
   const rows = evaluateWeek(plan, "baseline", p, central, true).rows;
-  const short = rows.filter((r) => r.lostToCapacity > 0.5).map((r) => `${r.day} ${String(r.hour).padStart(2, "0")}:00`);
+  const short = rows.filter((r) => r.lostToCapacity > 0.5).map((r) => ({ day: r.day, hour: r.hour }));
   if (short.length)
     out.push({
       code: "UNDERSTAFFED_HOURS",
       severity: "caution",
-      message: `At most-likely values, demand exceeds staff capacity in ${short.length} baseline hour(s): ${short.slice(0, 6).join(", ")}${short.length > 6 ? "…" : ""}.`,
+      message: `At most-likely values, demand exceeds staff capacity in ${short.length} baseline hour(s): ${slotList(short)}.`,
+      params: { count: short.length, slots: short },
     });
   return out;
 }

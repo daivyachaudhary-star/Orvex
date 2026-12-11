@@ -34,7 +34,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <ThemeToggle labels={{ light: t.common.themeLight, dark: t.common.themeDark }} />
           </div>
         </header>
-        <main className="mx-auto max-w-5xl px-4 pb-16 sm:px-6">{children}</main>
+        <main className="mx-auto max-w-5xl px-4 pb-10 sm:px-6">{children}</main>
+        <footer className="mx-auto max-w-5xl px-4 pb-10 text-[12.5px] text-muted-foreground sm:px-6">{t.common.disclaimer}</footer>
       </body>
     </html>
   );
