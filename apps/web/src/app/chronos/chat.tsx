@@ -1,0 +1,269 @@
+"use client";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { AlertTriangle, Check, CircleAlert, Info, Send, Sparkles, Wrench, X } from "lucide-react";
+import { fill, LOCALE, type Dict, type Lang } from "@/i18n";
+import type { ChatState, PastTurn, ChronosReply, NumberFlag, Proposal, SimRef, SourcesUsed, TraceEntry } from "@/lib/chronos/types";
+import { Card, HeroCard } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { SourceBadge } from "@/components/ui/source-badge";
+import { cn } from "@/lib/cn";
+import { askChronos, confirmDecision, confirmFactUpdate } from "./actions";
+
+type ProposalState = "open" | "saving" | "saved" | "dismissed" | "failed";
+
+type Msg =
+  | { role: "user"; text: string }
+  | {
+      role: "assistant";
+      text: string;
+      flags: NumberFlag[];
+      revised: boolean;
+      trace: TraceEntry[];
+      proposals: Array<Proposal & { state: ProposalState }>;
+      sources: SourcesUsed;
+      allowed: number[];
+      mode: "demo" | "llm";
+      model: string;
+    }
+  | { role: "error"; text: string };
+
+/** The answer with every number the guard could not trace marked. */
+function Marked({ text, flags, title }: { text: string; flags: NumberFlag[]; title: string }) {
+  const parts: React.ReactNode[] = [];
+  let at = 0;
+  flags.forEach((f, i) => {
+    parts.push(text.slice(at, f.start));
+    parts.push(
+      <mark key={i} title={title} className="rounded bg-[var(--src-default-bg)] px-0.5 text-[var(--src-default)] underline decoration-wavy decoration-[var(--src-default)] underline-offset-2">
+        {text.slice(f.start, f.end)}
+      </mark>,
+    );
+    at = f.end;
+  });
+  parts.push(text.slice(at));
+  return <div className="whitespace-pre-wrap text-[15px] leading-relaxed">{parts}</div>;
+}
+
+function formatValue(v: unknown, lang: Lang, t: Dict): string {
+  const num = (n: number) => n.toLocaleString(LOCALE[lang], { maximumFractionDigits: 2 });
+  if (typeof v === "number") return num(v);
+  if (v && typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    const f = t.profile.format;
+    const part = (x: unknown) => (x === "closed" ? f.closed : x && typeof x === "object" && "open" in x ? `${(x as any).open}:00–${(x as any).close}:00` : typeof x === "number" ? num(x) : String(x));
+    if ("saturday" in o) return `${f.weekdays} ${part(o.weekday)} · ${f.sat} ${part(o.saturday)} · ${f.sun} ${part(o.sunday)}`;
+    if ("weekend" in o) return `${f.weekday} ${part(o.weekday)} · ${f.weekend} ${part(o.weekend)}`;
+  }
+  return String(v);
+}
+
+export function Chat({ t, lang, mode, modelLabel }: { t: Dict; lang: Lang; mode: "demo" | "llm"; modelLabel: string; currency: string }) {
+  const c = t.chronos;
+  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [sims, setSims] = useState<SimRef[]>([]);
+  const [draft, setDraft] = useState("");
+  const [pending, start] = useTransition();
+  const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [msgs.length, pending]);
+
+  function send(text: string) {
+    const q = text.trim();
+    if (!q || pending) return;
+    const state: ChatState = {
+      turns: msgs.flatMap((m): PastTurn[] => (m.role === "user" ? [{ role: "user" as const, text: m.text }] : m.role === "assistant" ? [{ role: "assistant" as const, text: m.text, allowed: m.allowed }] : [])),
+      sims,
+    };
+    setMsgs((m) => [...m, { role: "user", text: q }]);
+    setDraft("");
+    start(async () => {
+      let r: ChronosReply;
+      try {
+        r = await askChronos(state, q);
+      } catch {
+        r = { ok: false, error: "provider_failed" };
+      }
+      if (!r.ok) {
+        setMsgs((m) => [...m, { role: "error", text: c.errors[r.error] ?? c.errors.provider_failed! }]);
+        return;
+      }
+      setSims((s) => [...s, ...r.sims]);
+      setMsgs((m) => [...m, { role: "assistant", ...r, proposals: r.proposals.map((p) => ({ ...p, state: "open" as const })) }]);
+    });
+  }
+
+  function setProposal(msgIndex: number, id: string, state: ProposalState) {
+    setMsgs((all) => all.map((m, i) => (i === msgIndex && m.role === "assistant" ? { ...m, proposals: m.proposals.map((p) => (p.id === id ? { ...p, state } : p)) } : m)));
+  }
+
+  async function confirm(msgIndex: number, p: Proposal) {
+    setProposal(msgIndex, p.id, "saving");
+    try {
+      const res = p.kind === "fact_update" ? await confirmFactUpdate(p.key, p.value) : await confirmDecision(p);
+      setProposal(msgIndex, p.id, res.ok ? "saved" : "failed");
+    } catch {
+      setProposal(msgIndex, p.id, "failed");
+    }
+  }
+
+  return (
+    <div className="grid gap-4">
+      <HeroCard>
+        <p className="text-xs font-bold uppercase tracking-[0.08em] text-[#a9e3e6]">{c.eyebrow}</p>
+        <h1 className="mt-2 flex items-center gap-2.5 text-[30px] font-extrabold leading-[1.1] tracking-[-0.03em] sm:text-[36px]">
+          <Sparkles className="h-7 w-7" aria-hidden />
+          {c.title}
+        </h1>
+        <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-[#cfe6e7]">{c.subtitle}</p>
+        <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-[12.5px] font-semibold text-[#e3f1f1]">
+          <Info className="h-3.5 w-3.5" aria-hidden />
+          {mode === "demo" ? c.demoMode : fill(c.llmMode, { model: modelLabel })}
+        </p>
+      </HeroCard>
+
+      <Card className="grid gap-5">
+        {msgs.length === 0 && (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {c.suggestions.map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => send(s)}
+                className="rounded-[12px] bg-muted px-4 py-3 text-left text-[14px] font-semibold transition-colors hover:bg-[var(--accent-soft)]"
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {msgs.map((m, i) =>
+          m.role === "user" ? (
+            <div key={i} className="ml-auto max-w-[85%] rounded-[14px] rounded-br-[4px] bg-accent px-4 py-2.5 text-[15px] text-on-accent fade-up">
+              {m.text}
+            </div>
+          ) : m.role === "error" ? (
+            <p key={i} role="alert" className="flex items-center gap-2 rounded-[12px] bg-[var(--src-default-bg)] px-4 py-3 text-[14px] font-semibold text-[var(--src-default)]">
+              <CircleAlert className="h-4 w-4 shrink-0" aria-hidden />
+              {m.text}
+            </p>
+          ) : (
+            <div key={i} className="grid max-w-[95%] gap-3 fade-up">
+              <div className="flex flex-wrap items-center gap-2 text-[12.5px] font-bold text-muted-foreground">
+                <span className="grid h-6 w-6 place-items-center rounded-md text-on-accent" style={{ background: "linear-gradient(135deg,var(--accent-bright),var(--accent-deep))" }} aria-hidden>
+                  C
+                </span>
+                CHRONOS
+                {m.sources.simulations.length > 0 && <SourceBadge source="simulated" t={t} />}
+              </div>
+
+              {m.flags.length > 0 && (
+                <p className="flex items-start gap-2 rounded-[10px] bg-[var(--src-default-bg)] px-3 py-2 text-[13px] font-semibold text-[var(--src-default)]">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                  {c.flagged}
+                </p>
+              )}
+              <Marked text={m.text} flags={m.flags} title={c.flagged} />
+
+              {m.proposals.map((p) => (
+                <div key={p.id} className="rounded-[12px] p-4 shadow-[inset_0_0_0_1px_var(--border-strong)]">
+                  <p className="text-[13px] font-bold text-muted-foreground">{p.kind === "fact_update" ? c.proposal.factTitle : c.proposal.decisionTitle}</p>
+                  <p className="mt-1 text-[15px] font-bold">
+                    {p.kind === "fact_update" ? `${t.profile.facts[p.key] ?? p.key}: ${formatValue(p.value, lang, t)}` : p.title}
+                  </p>
+                  {p.kind === "decision" && p.simulationName && <p className="mt-0.5 text-[13px] text-muted-foreground">{fill(c.proposal.basedOn, { name: p.simulationName })}</p>}
+                  {p.kind === "fact_update" && <SourceBadge source="user_provided" t={t} className="mt-2" />}
+                  {p.state === "open" || p.state === "saving" ? (
+                    <div className="mt-3 flex gap-2">
+                      <Button disabled={p.state === "saving"} onClick={() => confirm(i, p)} className="h-9 px-4">
+                        <Check className="h-4 w-4" aria-hidden />
+                        {c.proposal.confirm}
+                      </Button>
+                      <Button variant="ghost" disabled={p.state === "saving"} onClick={() => setProposal(i, p.id, "dismissed")} className="h-9 px-4">
+                        <X className="h-4 w-4" aria-hidden />
+                        {c.proposal.dismiss}
+                      </Button>
+                    </div>
+                  ) : (
+                    <p role="status" className={cn("mt-3 text-[13.5px] font-bold", p.state === "saved" ? "text-[var(--src-verified)]" : "text-muted-foreground")}>
+                      {p.state === "saved" ? (p.kind === "fact_update" ? c.proposal.saved : c.proposal.decisionSaved) : p.state === "failed" ? c.proposal.failed : c.proposal.dismissed}
+                    </p>
+                  )}
+                </div>
+              ))}
+
+              <div className="grid gap-1.5 rounded-[12px] bg-muted px-4 py-3 text-[13px]">
+                <p className="font-bold">{c.sourcesTitle}</p>
+                {m.sources.profile && (
+                  <p className="flex flex-wrap items-center gap-1.5">
+                    <SourceBadge source="user_provided" t={t} />
+                    <SourceBadge source="default" t={t} />
+                    {fill(c.sourcesProfile, { own: m.sources.profile.user_provided + m.sources.profile.verified, assumed: m.sources.profile.default })}
+                  </p>
+                )}
+                {m.sources.simulations.map((s) => (
+                  <p key={s.id}>{fill(c.sourcesSim, { name: s.name })}</p>
+                ))}
+                {m.sources.assumedInSims.length > 0 && (
+                  <p className="text-[var(--src-default)]">
+                    {fill(c.sourcesAssumed, { list: m.sources.assumedInSims.map((k) => t.simulate.result.assumptions[k] ?? k).join(", ") })}
+                  </p>
+                )}
+                {!m.sources.profile && m.sources.simulations.length === 0 && <p className="text-muted-foreground">{c.sourcesNone}</p>}
+                {m.trace.length > 0 && (
+                  <p className="flex flex-wrap items-center gap-1.5 text-muted-foreground">
+                    <Wrench className="h-3.5 w-3.5" aria-hidden />
+                    {m.trace.map((x) => `${c.trace[x.tool] ?? x.tool}${x.ok ? "" : ` (${c.traceFailed})`}`).join(" · ")}
+                  </p>
+                )}
+                {m.revised && <p className="text-muted-foreground">{c.revised}</p>}
+              </div>
+              <p className="flex items-start gap-1.5 text-[12.5px] leading-snug text-muted-foreground">
+                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+                {c.disclaimer}
+              </p>
+            </div>
+          ),
+        )}
+
+        {pending && <p className="animate-pulse text-[14px] font-semibold text-muted-foreground">{c.thinking}</p>}
+        <div ref={endRef} />
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            send(draft);
+          }}
+          className="flex items-end gap-2 border-t border-[var(--border)] pt-4"
+        >
+          <textarea
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                send(draft);
+              }
+            }}
+            rows={2}
+            maxLength={2000}
+            placeholder={c.placeholder}
+            aria-label={c.placeholder}
+            className="min-h-[52px] flex-1 resize-none rounded-control bg-card px-3 py-2.5 text-[15px] shadow-[inset_0_0_0_1px_var(--border-strong)] outline-none focus-visible:shadow-[inset_0_0_0_1px_var(--ring),0_0_0_3px_color-mix(in_srgb,var(--ring)_20%,transparent)]"
+          />
+          <Button type="submit" disabled={pending || !draft.trim()} aria-label={c.send}>
+            <Send className="h-4 w-4" aria-hidden />
+            <span className="hidden sm:inline">{c.send}</span>
+          </Button>
+        </form>
+        {msgs.length > 0 && (
+          <button type="button" onClick={() => { setMsgs([]); setSims([]); }} className="justify-self-start text-[13px] font-bold text-accent-ink hover:underline underline-offset-[3px]">
+            {c.clear}
+          </button>
+        )}
+      </Card>
+    </div>
+  );
+}

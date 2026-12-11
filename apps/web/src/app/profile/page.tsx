@@ -103,7 +103,10 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           <Card className="bg-accent-soft">
             <h2 className="text-[15px] font-extrabold text-accent-ink">{t.profile.nextTitle}</h2>
             <p className="mt-1 text-[14px] text-muted-foreground">{t.profile.nextBody}</p>
-            <Link href="/simulate" className={buttonClass("primary", "mt-4")}>{t.profile.nextCta}</Link>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Link href="/simulate" className={buttonClass("primary")}>{t.profile.nextCta}</Link>
+              <Link href="/chronos" className={buttonClass("ghost")}>{t.chronos.navLink}</Link>
+            </div>
           </Card>
         </div>
       </div>
