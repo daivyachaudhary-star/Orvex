@@ -1,0 +1,59 @@
+/*
+ * THEME: every colour, radius and font choice lives here. Change the look by editing this file only.
+ * Direction (from Love's reference, not final): calm petrol accent, Manrope, soft 18px cards, light + dark.
+ */
+:root {
+  --accent: #12707a; /* petrol. Swap this one value to re-colour the app. */
+  --accent-deep: color-mix(in srgb, var(--accent) 44%, #000);
+  --accent-strong: color-mix(in srgb, var(--accent) 72%, #000);
+  --accent-bright: color-mix(in srgb, var(--accent) 62%, #fff);
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, #fff);
+  --on-accent: #f1f8f8;
+  --accent-ink: var(--accent);
+
+  --background: #f3f4f3;
+  --foreground: #111a1b;
+  --card: #ffffff;
+  --muted: #eceeed;
+  --muted-foreground: #5d6869;
+  --border: #e0e4e3;
+  --border-strong: #d2d8d7;
+  --ring: color-mix(in srgb, var(--accent) 88%, #fff);
+
+  /* Provenance colours: one per source, used on every badge. */
+  --src-verified: #1d7745;
+  --src-verified-bg: #e3f3e8;
+  --src-user: var(--accent);
+  --src-user-bg: var(--accent-soft);
+  --src-default: #a5620a;
+  --src-default-bg: #fdf2e0;
+  --src-simulated: #5340a8;
+  --src-simulated-bg: #eae6fb;
+
+  --radius-card: 18px;
+  --radius-control: 10px;
+  --shadow-card: 0 1px 2px rgb(17 26 27 / 0.04);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dark {
+  --accent-ink: var(--accent-bright);
+  --accent-soft: color-mix(in srgb, var(--accent-bright) 15%, #151b1c);
+  --background: #0d1112;
+  --foreground: #eef3f3;
+  --card: #151b1c;
+  --muted: #1f2628;
+  --muted-foreground: #a0abac;
+  --border: #263032;
+  --border-strong: #34403f;
+  --ring: var(--accent-bright);
+  --src-verified: #63c78d;
+  --src-verified-bg: rgb(99 199 141 / 0.13);
+  --src-user: var(--accent-bright);
+  --src-user-bg: var(--accent-soft);
+  --src-default: #e6a54a;
+  --src-default-bg: rgb(230 165 74 / 0.13);
+  --src-simulated: #a99bf0;
+  --src-simulated-bg: rgb(169 155 240 / 0.13);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+}

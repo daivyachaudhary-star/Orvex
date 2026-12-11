@@ -10,7 +10,7 @@ test/                     31 unit tests, incl. hand-checked arithmetic
 scripts/demo.ts           prints the sample scenarios
 ```
 
-Run: `npm install` (an `.npmrc` sets `legacy-peer-deps` to dodge an npm 10 resolver bug), then `npm test`, `npm run typecheck`, `npm run demo`.
+Run: `npm install` at the repo root (an `.npmrc` sets `legacy-peer-deps` to dodge an npm 10 resolver bug), then from here `npm test`, `npm run typecheck`, `npm run demo`.
 
 ## Shared core (not café-specific)
 
