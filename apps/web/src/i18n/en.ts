@@ -195,6 +195,31 @@ export const en = {
     },
     noBusiness: "You haven't set up a business yet.",
   },
+  legal: {
+    terms: "Terms of Service",
+    privacy: "Privacy Policy",
+    cookies: "Cookie Notice",
+    footerNote: "Simulations are estimates, not predictions or professional advice.",
+    draftBanner: "Draft for legal review. These texts have not yet been checked by a lawyer and the company details are placeholders.",
+    updated: "Last updated {date}",
+    version: "Version {v}",
+    contents: "Contents",
+    inShort: "In short",
+    otherDocs: "Related",
+    loginNotice: "New here? After you sign in for the first time we'll ask you to accept the {terms} and confirm you've read the {privacy}.",
+    accept: {
+      title: "Before you start",
+      subtitle: "Please read and accept these on behalf of your business. It takes a minute, and we keep a record of the version you accepted.",
+      updatedTitle: "Our terms have changed",
+      updatedSubtitle: "Please read and accept the new versions to continue.",
+      checkbox: "I have read and accept the {terms} on behalf of my business, and I have read the {privacy}.",
+      businessOnly: "I confirm I'm using Orvex for a business, not as a private consumer.",
+      submit: "Accept and continue",
+      required: "Please tick both boxes to continue.",
+      error: "Something went wrong saving your acceptance. Please try again.",
+      decline: "If you don't agree, just close this page. Nothing about your business has been saved yet.",
+    },
+  },
 };
 
 export type Dict = typeof en;
