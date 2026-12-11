@@ -9,6 +9,7 @@ import { Card, HeroCard } from "@/components/ui/card";
 import { SourceBadge } from "@/components/ui/source-badge";
 import { buttonClass } from "@/components/ui/button";
 import { OPTIONAL_KEYS, findEditable } from "@/lib/profile/editable";
+import { isSettingKey } from "@/lib/sales/mode";
 
 /** Order facts are shown in. Unknown keys go last, so a new industry's facts still appear. */
 const ORDER = ["opening_hours", "customers_per_day", "avg_spend_gross", "revenue_monthly_gross", "staff_on_shift", "staff_hourly_cost", "fixed_costs_monthly", "food_cost_share", "vat_rate", "covers_per_staff_hour", "running_cost_per_open_hour", "demand_day_shape"];
@@ -27,7 +28,9 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       </Card>
     );
   }
-  const [facts, goals] = await Promise.all([store.currentFacts(biz.id), store.goals(biz.id)]);
+  const [allFacts, goals] = await Promise.all([store.currentFacts(biz.id), store.goals(biz.id)]);
+  // Settings (e.g. how sales are entered) are stored as facts but are not facts about the business.
+  const facts = allFacts.filter((f) => !isSettingKey(f.key));
   facts.sort((a, b) => (ORDER.indexOf(a.key) + 1 || 99) - (ORDER.indexOf(b.key) + 1 || 99));
   const fmt = makeFormatter(t, lang, biz.currency);
   const assumed = facts.filter((f) => f.source === "default").length;
@@ -99,6 +102,11 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
                 ))}
               </ul>
             )}
+          </Card>
+          <Card>
+            <h2 className="text-[15px] font-extrabold">{t.profile.salesTitle}</h2>
+            <p className="mt-1 text-[14px] text-muted-foreground">{t.profile.salesBody}</p>
+            <Link href="/sales" className={buttonClass("ghost", "mt-4")}>{t.sales.navLink}</Link>
           </Card>
           <Card className="bg-accent-soft">
             <h2 className="text-[15px] font-extrabold text-accent-ink">{t.profile.nextTitle}</h2>

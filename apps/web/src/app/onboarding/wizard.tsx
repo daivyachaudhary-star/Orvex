@@ -23,10 +23,11 @@ import { Input, Label, Select } from "@/components/ui/field";
 import { Segmented } from "@/components/ui/segmented";
 import { SourceBadge } from "@/components/ui/source-badge";
 import { cn } from "@/lib/cn";
+import { MenuEditor, parsePrice, type MenuDraftItem } from "@/components/menu-editor";
 import { submitCafeOnboarding, submitWaitlist } from "./actions";
 
 /** Steps after the industry choice. Order = order asked. */
-const STEPS = ["name", "hours", "customers", "spend", "revenue", "staff", "wage", "fixed", "food", "goals", "review"] as const;
+const STEPS = ["name", "hours", "customers", "spend", "revenue", "staff", "wage", "fixed", "food", "menu", "goals", "review"] as const;
 type Step = (typeof STEPS)[number];
 /** Steps the owner may answer with "I don't know". */
 const SKIPPABLE = new Set<Step>(["hours", "customers", "spend", "revenue", "staff", "wage", "fixed", "food"]);
@@ -79,6 +80,7 @@ export function OnboardingWizard({ t, lang }: { t: Dict; lang: Lang }) {
   });
   const [skipped, setSkipped] = useState<Set<Step>>(new Set());
   const [goals, setGoals] = useState<GoalKind[]>([]);
+  const [menu, setMenu] = useState<MenuDraftItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [waitlistDone, setWaitlistDone] = useState(false);
@@ -109,13 +111,18 @@ export function OnboardingWizard({ t, lang }: { t: Dict; lang: Lang }) {
       fixedCostsMonthly: one("fixed", "fixed"),
       foodCostPercent: one("food", "food"),
       goals,
+      menu: menu.map((m) => {
+        const p = parsePrice(m.price);
+        return { name: m.name.trim(), unitPrice: typeof p === "number" ? p : null, madeAhead: m.madeAhead, category: m.category };
+      }),
     };
-  }, [name, region, city, hours, nums, skipped, goals]);
+  }, [name, region, city, hours, nums, skipped, goals, menu]);
 
   // ------------------------------------------------------------------ navigation
 
   function validate(s: Step): string | null {
     if (s === "name") return name.trim() ? null : o.name.nameRequired;
+    if (s === "menu") return menu.some((m) => !m.name.trim() || parsePrice(m.price) === "bad") ? t.menu.invalid : null;
     if (s === "hours" && !skipped.has("hours")) {
       if (DAY_TYPES.some((d) => hours[d].open && hours[d].to <= hours[d].from)) return o.hours.invalid;
       if (DAY_TYPES.every((d) => !hours[d].open)) return o.hours.invalid;
@@ -339,6 +346,16 @@ export function OnboardingWizard({ t, lang }: { t: Dict; lang: Lang }) {
       break;
     case "food":
       body = <>{header(o.food.title, o.food.help)}<div className="mt-5 max-w-xs">{numberField("food", o.food.label, "%", String(Math.round(defaults.foodCostShare.mode * 100)))}</div></>;
+      break;
+    case "menu":
+      body = (
+        <>
+          {header(t.menu.onboardingTitle, t.menu.onboardingHelp)}
+          <div className="mt-5">
+            <MenuEditor t={t} items={menu} onChange={setMenu} currencySymbol={cur} />
+          </div>
+        </>
+      );
       break;
     case "goals":
       body = (

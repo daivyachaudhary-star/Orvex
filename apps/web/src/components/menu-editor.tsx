@@ -1,0 +1,121 @@
+"use client";
+import { useState } from "react";
+import { Plus, X } from "lucide-react";
+import { fill, type Dict } from "@/i18n";
+import { MENU_PRESETS } from "@/lib/sales/presets";
+import { Button } from "@/components/ui/button";
+import { Input, Label } from "@/components/ui/field";
+import { cn } from "@/lib/cn";
+
+export interface MenuDraftItem {
+  id?: string;
+  name: string;
+  /** Text as typed, so "3,50" survives until saved. */
+  price: string;
+  madeAhead: boolean;
+  category: string | null;
+}
+
+export const parsePrice = (s: string): number | null | "bad" => {
+  if (s.trim() === "") return null;
+  const n = Number(s.replace(/\s/g, "").replace(",", ".").replace("€", ""));
+  return Number.isFinite(n) && n >= 0 && n <= 10000 ? n : "bad";
+};
+
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Build or edit a product list. Used in sign-up and on the menu page. */
+export function MenuEditor({ t, items, onChange, currencySymbol }: { t: Dict; items: MenuDraftItem[]; onChange: (items: MenuDraftItem[]) => void; currencySymbol: string }) {
+  const m = t.menu;
+  const [name, setName] = useState("");
+  const [price, setPrice] = useState("");
+  const [madeAhead, setMadeAhead] = useState(true);
+  const [err, setErr] = useState<string | null>(null);
+
+  const has = (n: string) => items.some((i) => same(i.name, n));
+  const add = (item: MenuDraftItem) => {
+    if (!item.name.trim()) return;
+    if (has(item.name)) return setErr(fill(m.duplicate, { name: item.name.trim() }));
+    setErr(null);
+    onChange([...items, { ...item, name: item.name.trim() }]);
+  };
+  const update = (i: number, patch: Partial<MenuDraftItem>) => onChange(items.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+
+  return (
+    <div className="grid gap-5">
+      <div>
+        <Label>{m.quickAdd}</Label>
+        <div className="flex flex-wrap gap-2">
+          {MENU_PRESETS.map((p) => {
+            const label = m.presets[p.key]!;
+            const on = has(label);
+            return (
+              <button
+                key={p.key}
+                type="button"
+                aria-pressed={on}
+                onClick={() => (on ? onChange(items.filter((i) => !same(i.name, label))) : add({ name: label, price: "", madeAhead: p.madeAhead, category: p.category }))}
+                className={cn(
+                  "inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[14px] font-bold transition-colors",
+                  on ? "bg-accent text-on-accent" : "bg-muted text-foreground hover:bg-accent-soft",
+                )}
+              >
+                {on ? <X className="h-3.5 w-3.5" aria-hidden /> : <Plus className="h-3.5 w-3.5" aria-hidden />}
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <form
+        className="grid gap-3 rounded-[14px] bg-muted/60 p-3 sm:grid-cols-[1.6fr_1fr_auto_auto] sm:items-end"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (parsePrice(price) === "bad") return setErr(m.invalid);
+          add({ name, price, madeAhead, category: null });
+          setName("");
+          setPrice("");
+        }}
+      >
+        <div>
+          <Label htmlFor="menu-name">{m.addOwn}</Label>
+          <Input id="menu-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={m.namePlaceholder} maxLength={80} />
+        </div>
+        <div>
+          <Label htmlFor="menu-price">{m.price}</Label>
+          <Input id="menu-price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder={`3,50 ${currencySymbol}`} />
+        </div>
+        <label className="flex h-[42px] items-center gap-2 text-[14px] font-semibold">
+          <input type="checkbox" checked={madeAhead} onChange={(e) => setMadeAhead(e.target.checked)} className="h-4 w-4 accent-[var(--accent)]" />
+          {m.madeAhead}
+        </label>
+        <Button type="submit" variant="ghost" disabled={!name.trim()}>
+          <Plus className="h-4 w-4" aria-hidden /> {m.add}
+        </Button>
+      </form>
+      <p className="-mt-3 text-[12.5px] text-muted-foreground">{m.madeAheadHelp}</p>
+      {err && <p role="alert" className="text-[13.5px] font-semibold text-[var(--src-default)]">{err}</p>}
+
+      {items.length === 0 ? (
+        <p className="text-muted-foreground">{m.empty}</p>
+      ) : (
+        <ul className="divide-y divide-border rounded-[14px] shadow-[inset_0_0_0_1px_var(--border)]">
+          {items.map((it, i) => (
+            <li key={it.id ?? `new-${i}-${it.name}`} className="grid grid-cols-[1fr_auto] items-center gap-2 px-3 py-2.5 sm:grid-cols-[1.6fr_1fr_auto_auto]">
+              <Input aria-label={m.name} value={it.name} onChange={(e) => update(i, { name: e.target.value })} maxLength={80} className="h-9" />
+              <Input aria-label={m.price} inputMode="decimal" value={it.price} onChange={(e) => update(i, { price: e.target.value })} placeholder={currencySymbol} className="col-start-1 h-9 sm:col-start-auto" />
+              <label className="flex items-center gap-2 text-[13px] font-semibold text-muted-foreground">
+                <input type="checkbox" checked={it.madeAhead} onChange={(e) => update(i, { madeAhead: e.target.checked })} className="h-4 w-4 accent-[var(--accent)]" />
+                {it.madeAhead ? m.madeAhead : m.madeToOrder}
+              </label>
+              <button type="button" onClick={() => onChange(items.filter((_, j) => j !== i))} className="row-start-1 col-start-2 grid h-9 w-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted sm:row-start-auto sm:col-start-auto" aria-label={`${m.remove} ${it.name}`}>
+                <X className="h-4 w-4" aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

@@ -13,3 +13,6 @@ export * as cafeHourly from "./engines/cafe-hourly";
 export function createDefaultRegistry(): EngineRegistry {
   return new EngineRegistry().register(cafeHourlyEngine);
 }
+
+// Daily sales tracking (not a simulation: arithmetic on what the business recorded)
+export * as sales from "./sales";

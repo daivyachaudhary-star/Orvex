@@ -25,6 +25,11 @@ export async function completeCafeOnboarding(store: Store, raw: unknown, today: 
     await store.addLocation(biz.id, { name: a.businessName, ...(a.city ? { city: a.city } : {}), country: region.country });
     await store.recordFacts(biz.id, buildCafeFacts(a, today));
     await store.addGoals(biz.id, a.goals);
+    if (a.menu?.length) {
+      const seen = new Set<string>();
+      const unique = a.menu.filter((m) => { const k = m.name.trim().toLowerCase(); return !seen.has(k) && seen.add(k); });
+      await store.saveOfferings(biz.id, unique.map(({ id: _id, ...m }) => m));
+    }
     // Only now is the profile complete. A failure above leaves it as "onboarding", never half "active".
     await store.setBusinessStatus(biz.id, "active");
     return { ok: true };
