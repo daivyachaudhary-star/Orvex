@@ -7,6 +7,7 @@ import { getI18n } from "@/i18n/server";
 import { getDict, LANGS, type Lang } from "@/i18n";
 import { isDemoMode } from "@/lib/supabase/config";
 import { LanguageSwitcher, ThemeToggle } from "@/components/preferences";
+import { LEGAL_DOCS } from "@/legal/types";
 
 const manrope = Manrope({ subsets: ["latin", "latin-ext", "cyrillic"], variable: "--font-manrope", display: "swap" });
 
@@ -47,7 +48,19 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           ))}
         </nav>
         <main className="mx-auto max-w-5xl px-4 pb-10 sm:px-6">{children}</main>
-        <footer className="mx-auto max-w-5xl px-4 pb-10 text-[12.5px] text-muted-foreground sm:px-6">{t.common.disclaimer}</footer>
+        <footer className="mx-auto max-w-5xl border-t border-[var(--border)] px-4 py-6 text-[13px] text-muted-foreground sm:px-6">
+          <p className="mb-3 text-[12.5px]">{t.common.disclaimer}</p>
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+            <p>{t.legal.footerNote}</p>
+            <nav aria-label={t.legal.contents} className="flex flex-wrap gap-x-4 gap-y-1">
+              {LEGAL_DOCS.map((k) => (
+                <Link key={k} href={`/legal/${k}`} className="font-semibold hover:text-foreground hover:underline underline-offset-[3px]">
+                  {t.legal[k]}
+                </Link>
+              ))}
+            </nav>
+          </div>
+        </footer>
       </body>
     </html>
   );

@@ -1,0 +1,48 @@
+# Legal texts and compliance checklist
+
+**These are drafts written by Claude, not legal advice.** Have an Estonian lawyer review them before you charge anyone money. No set of documents makes a business impossible to sue; the goal is to have no good grounds for a claim and to limit the damage if one comes.
+
+## Where things are
+
+```
+src/legal/content/{en,et,ru}.ts   the Terms, Privacy Policy and Cookie Notice (English is the source)
+src/legal/company.ts              company name, registry code, address, email: PLACEHOLDERS
+src/legal/versions.ts             version of each text + the "draft" banner flag
+supabase/migrations/20261213000000_legal_acceptance.sql   acceptance record (append-only, server-stamped)
+```
+
+Pages: `/legal/terms`, `/legal/privacy`, `/legal/cookies` (public), `/legal/accept` (after sign-in).
+
+How acceptance works: after the first sign-in, and again whenever `TERMS_VERSION` or `PRIVACY_VERSION` changes, the proxy sends the user to `/legal/accept`. They tick two boxes (accept the Terms for their business; confirm they are a business, not a consumer). The database stores the user, both versions, the language and the time; the user id and time are set by the database, so the browser cannot forge them, and rows cannot be edited or deleted by users. Until a row exists for the current versions, every page except the landing page, sign-in and the legal pages is blocked. If the check fails (for example the migration isn't applied), access is blocked, not allowed. Demo mode records acceptance in memory but does not enforce it.
+
+To change a text: edit all three languages, bump the version in `versions.ts`, and everyone accepts again on their next visit.
+
+## Compliance checklist
+
+Done = in the code now. Open = still to do, mostly outside the code.
+
+| Area | Item | State |
+|---|---|---|
+| Honesty | Every number labelled verified / you told us / assumed / simulated; simulations shown as ranges | Done (Part 2) |
+| Honesty | Terms say simulations are estimates, not predictions or advice; no guaranteed results; footer says so on every page | Done |
+| Honesty | Marketing (site, ads, posts) never says "predict", "guarantee" or "X% more profit" | Open: a habit, not code |
+| Contract | Terms of Service, B2B only, Estonian law, Harju County Court, liability cap, 30-day notice of changes | Done (draft) |
+| Contract | Clickwrap acceptance with version + timestamp, re-acceptance on new versions | Done |
+| Contract | Lawyer review (liability cap, English-prevails clause, Art. 28 terms, retention periods) | Open |
+| Contract | Native speaker check of Estonian and Russian texts | Open |
+| Company | Register an OÜ and fill in `company.ts` | Open: before charging money |
+| Company | Register for VAT once taxable turnover passes the threshold (€40,000 a year since 2025), or earlier voluntarily | Open |
+| Company | Professional liability insurance once there are paying customers | Open: recommended |
+| GDPR | Collect only what's needed: email + business figures; no passwords, no payment data | Done |
+| GDPR | Privacy Policy with roles, legal bases, sub-processors, retention, rights, complaint to AKI | Done (draft) |
+| GDPR | Data in the EU: Supabase project in Ireland (eu-west-1) | Done |
+| GDPR | Each account sees only its own data (row-level security, tested) | Done (Part 2) |
+| GDPR | Sign data processing agreements: Supabase, hosting provider, AI provider; confirm AI provider does not train on or keep data | Open |
+| GDPR | Name the hosting provider and AI provider in the Privacy Policy | Open: placeholders in the text |
+| GDPR | Answer access / export / deletion requests within one month | Open: manual by email for now; a self-serve "export" and "delete account" button is a good later step |
+| GDPR | One-page record of processing activities (what, why, where, how long) | Open |
+| GDPR | Breach plan: who checks, notify the Data Protection Inspectorate within 72 hours, tell affected customers | Open |
+| Cookies | Only strictly necessary cookies; font self-hosted; no banner needed | Done. Adding analytics later means adding a consent banner first |
+| Security | Passwordless email sign-in; anon key only in the app; HTTPS from the host | Done |
+| Security | Turn on 2FA for GitHub, Supabase and hosting accounts; use your own SMTP sender for sign-in emails before launch | Open |
+| AI | CHRONOS must clearly tell users they are talking to an AI (EU AI Act Art. 50, applies from 2 Aug 2026) and label AI answers | Open: when CHRONOS is built. Terms section 5 already covers it |
