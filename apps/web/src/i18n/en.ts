@@ -19,6 +19,7 @@ export const en = {
     perMonth: "per month",
     perHour: "per hour",
     perCustomer: "per customer",
+    disclaimer: "These are approximate estimates, not advice. Use them alongside your own judgement, not instead of it.",
   },
   landing: {
     eyebrow: "For small business owners",
@@ -234,6 +235,9 @@ export const en = {
       rangeHelp: "8 in 10 simulated weeks fall inside this range.",
       rangeFlat: "The same in every simulated week: nothing uncertain touches this change in the model.",
       seriousFirst: "Read the important warning below before you trust this.",
+      rangeLegend: "likely range",
+      buildUp: "How the difference builds up over the week",
+      buildUpHelp: "Running total, hour by hour, at the most likely values. Fixed costs don't change, so they're left out.",
       probability: "Profit was higher in {p}% of the 2,000 simulated weeks. That share comes from the model, not from the future.",
       compareTitle: "Today vs with this change",
       compareHelp: "Likely value first, with the range 8 in 10 simulated weeks fall in.",

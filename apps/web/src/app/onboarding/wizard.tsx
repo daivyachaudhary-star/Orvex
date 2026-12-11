@@ -373,6 +373,7 @@ export function OnboardingWizard({ t, lang }: { t: Dict; lang: Lang }) {
       body = (
         <>
           {header(o.review.title, o.review.subtitle)}
+          <p className="mt-3 rounded-[12px] bg-muted px-3 py-2.5 text-[13px] font-semibold text-muted-foreground">{t.common.disclaimer}</p>
           {cc && (
             <p className="mt-4 rounded-[12px] bg-[var(--src-default-bg)] p-3 text-[14px] font-semibold text-[var(--src-default)]">
               {fill(o.review.crossCheck, { implied: fmt.money(cc.implied), given: fmt.money(cc.given) })}
