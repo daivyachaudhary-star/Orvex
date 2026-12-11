@@ -10,6 +10,7 @@ export function makeFormatter(t: Dict, lang: Lang, currency: string) {
   const num = (n: number, dp = 0) => n.toLocaleString(locale, { maximumFractionDigits: dp });
   const money = (n: number) => n.toLocaleString(locale, { style: "currency", currency, maximumFractionDigits: n < 100 ? 2 : 0 });
   const pct = (n: number) => `${num(n * 100, 1)}%`;
+  const signedPct = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${num(Math.abs(n) * 100, 1)}%`;
   const f = t.profile.format;
 
   const ranged = (v: MaybeRange, one: (n: number) => string) =>
@@ -32,6 +33,8 @@ export function makeFormatter(t: Dict, lang: Lang, currency: string) {
       case "revenue_monthly_gross":
       case "running_cost_per_open_hour":
         return ranged(v, money);
+      case "price_test":
+        return fill(f.priceTest, { p: signedPct(v.priceChange), q: signedPct(v.itemsSoldChange) });
       case "covers_per_staff_hour":
         return ranged(v, (n) => fill(f.perStaffHour, { n: num(n, 1) }));
       case "vat_rate":

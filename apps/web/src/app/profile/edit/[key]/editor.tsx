@@ -65,9 +65,11 @@ export function FactEditor({
   const fmt = makeFormatter(t, lang, currency);
 
   const [hours, setHours] = useState<HoursDraft>(() => hoursDraft(initial));
-  const pairInit = (initial ?? {}) as { weekday?: unknown; weekend?: unknown };
-  const [a, setA] = useState(kind === "pair" || kind === "pairInt" ? str(pairInit.weekday) : str(initial));
-  const [b, setB] = useState(kind === "pair" || kind === "pairInt" ? str(pairInit.weekend) : "");
+  const pairInit = (initial ?? {}) as { weekday?: unknown; weekend?: unknown; priceChange?: unknown; itemsSoldChange?: unknown };
+  const [a, setA] = useState(
+    kind === "pair" || kind === "pairInt" ? str(pairInit.weekday) : kind === "priceTest" ? str(pairInit.priceChange) : str(initial),
+  );
+  const [b, setB] = useState(kind === "pair" || kind === "pairInt" ? str(pairInit.weekend) : kind === "priceTest" ? str(pairInit.itemsSoldChange) : "");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -75,6 +77,7 @@ export function FactEditor({
     if (kind === "hours")
       return Object.fromEntries(DAY_TYPES.map((d) => [d, hours[d].open ? { open: hours[d].from, close: hours[d].to } : "closed"]));
     if (kind === "pair" || kind === "pairInt") return { weekday: parseNum(a), weekend: parseNum(b) };
+    if (kind === "priceTest") return { priceChange: parseNum(a.replace("−", "-")), itemsSoldChange: parseNum(b.replace("−", "-")) };
     return parseNum(a);
   };
 
@@ -141,6 +144,24 @@ export function FactEditor({
                 )}
               </div>
             ))}
+          </div>
+        ) : kind === "priceTest" ? (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="priceChange">{e.priceTest.priceChange}</Label>
+              <div className="flex items-center gap-2">
+                <Input id="priceChange" inputMode="decimal" placeholder="10" value={a} onChange={(ev) => setA(ev.target.value)} />
+                <span className="text-[14px] font-semibold text-muted-foreground">%</span>
+              </div>
+            </div>
+            <div>
+              <Label htmlFor="itemsSoldChange">{e.priceTest.itemsSoldChange}</Label>
+              <div className="flex items-center gap-2">
+                <Input id="itemsSoldChange" inputMode="decimal" placeholder="-6" value={b} onChange={(ev) => setB(ev.target.value)} />
+                <span className="text-[14px] font-semibold text-muted-foreground">%</span>
+              </div>
+            </div>
+            <p className="text-[12.5px] text-muted-foreground sm:col-span-2">{e.priceTest.help}</p>
           </div>
         ) : kind === "pair" || kind === "pairInt" ? (
           <div className="grid gap-4 sm:grid-cols-2">
