@@ -34,6 +34,17 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <ThemeToggle labels={{ light: t.common.themeLight, dark: t.common.themeDark }} />
           </div>
         </header>
+        <nav aria-label="Main" className="mx-auto -mt-1 mb-3 flex max-w-5xl gap-1 overflow-x-auto px-3 sm:px-5">
+          {[
+            ["/profile", t.profile.title],
+            ["/simulate", t.simulate.navLink],
+            ["/decisions", t.decisions.navLink],
+          ].map(([href, label]) => (
+            <Link key={href} href={href!} className="whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13.5px] font-bold text-muted-foreground hover:bg-muted hover:text-foreground">
+              {label}
+            </Link>
+          ))}
+        </nav>
         <main className="mx-auto max-w-5xl px-4 pb-10 sm:px-6">{children}</main>
         <footer className="mx-auto max-w-5xl px-4 pb-10 text-[12.5px] text-muted-foreground sm:px-6">{t.common.disclaimer}</footer>
       </body>
