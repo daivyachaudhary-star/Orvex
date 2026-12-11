@@ -39,6 +39,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             ["/profile", t.profile.title],
             ["/simulate", t.simulate.navLink],
             ["/decisions", t.decisions.navLink],
+            ["/chronos", t.chronos.navLink],
           ].map(([href, label]) => (
             <Link key={href} href={href!} className="whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13.5px] font-bold text-muted-foreground hover:bg-muted hover:text-foreground">
               {label}
