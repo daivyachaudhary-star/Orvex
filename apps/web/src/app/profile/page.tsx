@@ -27,7 +27,9 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       </Card>
     );
   }
-  const [facts, goals] = await Promise.all([store.currentFacts(biz.id), store.goals(biz.id)]);
+  const [allFacts, goals] = await Promise.all([store.currentFacts(biz.id), store.goals(biz.id)]);
+  // Check-in numbers ("actual.*") belong to the decision log, not to the profile.
+  const facts = allFacts.filter((f) => !f.key.startsWith("actual."));
   facts.sort((a, b) => (ORDER.indexOf(a.key) + 1 || 99) - (ORDER.indexOf(b.key) + 1 || 99));
   const fmt = makeFormatter(t, lang, biz.currency);
   const assumed = facts.filter((f) => f.source === "default").length;

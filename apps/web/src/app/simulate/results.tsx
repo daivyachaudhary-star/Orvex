@@ -2,7 +2,9 @@
 import Link from "next/link";
 import { AlertTriangle, Info, OctagonAlert } from "lucide-react";
 import type { AssumptionRecord, Range, SimulatedRange, Slot, Warning } from "@platform/engines";
-import { fill, LOCALE, type Dict, type Lang } from "@/i18n";
+import { fill, type Dict, type Lang } from "@/i18n";
+import { ASSUMPTION_KIND, makeFmt, type Fmt } from "@/lib/simulate/fmt";
+import { daysLabel } from "@/lib/simulate/describe";
 import type { RunResult, ExplainedBasis } from "@/lib/simulate/run";
 import { isKnownWarning, sortWarnings } from "@/lib/simulate/warnings";
 import { Card } from "@/components/ui/card";
@@ -26,36 +28,6 @@ const METRICS: Array<{ key: string; kind: "money" | "count" | "share" | "hours";
   { key: "openHours", kind: "hours", good: "none" },
   { key: "staffHours", kind: "hours", good: "none" },
 ];
-
-/** How each assumption's value is written. */
-const ASSUMPTION_KIND: Record<string, "money" | "share" | "count" | "multiplier"> = {
-  demandLevel: "multiplier",
-  avgTicketNet: "money",
-  foodCostShare: "share",
-  coversPerStaffHour: "count",
-  closedHourRecapture: "share",
-  newHourDemandFactor: "share",
-  runningCostPerOpenHour: "money",
-  hourlyNoiseCv: "share",
-  staffHourlyCost: "money",
-  fixedCostsWeekly: "money",
-  minStaffWhenOpen: "count",
-};
-
-function makeFmt(lang: Lang, currency: string) {
-  const locale = LOCALE[lang];
-  const num = (n: number, dp = 0) => n.toLocaleString(locale, { maximumFractionDigits: dp });
-  const money = (n: number, signed = false) => {
-    const abs = Math.abs(n);
-    const s = abs.toLocaleString(locale, { style: "currency", currency, maximumFractionDigits: abs < 100 ? 2 : 0, minimumFractionDigits: 0 });
-    return n < 0 ? `−${s}` : signed && n > 0 ? `+${s}` : s;
-  };
-  const pct = (n: number, signed = false) => `${n < 0 ? "−" : signed && n > 0 ? "+" : ""}${num(Math.abs(n) * 100, 1)}%`;
-  const signedNum = (n: number, dp = 0) => `${n < 0 ? "−" : n > 0 ? "+" : ""}${num(Math.abs(n), dp)}`;
-  const byKind = (kind: "money" | "count" | "share" | "hours" | "multiplier", n: number, signed = false) =>
-    kind === "money" ? money(n, signed) : kind === "share" ? pct(n, signed) : kind === "multiplier" ? `×${num(n, 2)}` : signed ? signedNum(n) : num(n);
-  return { num, money, pct, byKind };
-}
 
 export function Results({ t, lang, currency, name, res }: { t: Dict; lang: Lang; currency: string; name: string; res: Ok }) {
   const r = res.result;
@@ -151,7 +123,6 @@ function RangeCell({ r, fmt, className }: { r: SimulatedRange; fmt: (n: number) 
   );
 }
 
-type Fmt = ReturnType<typeof makeFmt>;
 
 function ProfitBars({ t, today, withChange, f }: { t: Dict; today: SimulatedRange; withChange: SimulatedRange; f: Fmt }) {
   const s = t.simulate.result;
@@ -271,15 +242,6 @@ function DriversCard({ t, r, f }: { t: Dict; r: Ok; f: Fmt }) {
 }
 
 const DAY_ORDER = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
-
-/** "Mon–Fri" for a run of days, "Mon, Wed" otherwise. */
-function daysLabel(t: Dict, days: string[]): string {
-  const names = t.simulate.dayNames as Record<string, string>;
-  const idx = days.map((d) => DAY_ORDER.indexOf(d)).sort((a, b) => a - b);
-  const consecutive = idx.every((v, i) => i === 0 || v === idx[i - 1]! + 1);
-  if (idx.length > 2 && consecutive) return `${names[DAY_ORDER[idx[0]!]!]}–${names[DAY_ORDER[idx.at(-1)!]!]}`;
-  return idx.map((i) => names[DAY_ORDER[i]!]).join(", ");
-}
 
 function HourlyCard({ t, res, f }: { t: Dict; res: Ok; f: Fmt }) {
   const s = t.simulate.result;

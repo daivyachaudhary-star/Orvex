@@ -25,6 +25,7 @@ import { SourceBadge } from "@/components/ui/source-badge";
 import { cn } from "@/lib/cn";
 import { simulateDraft } from "./actions";
 import { Results } from "./results";
+import { RecordDecision } from "./record-decision";
 
 const STEP_BTN =
   "grid h-[42px] w-[42px] shrink-0 place-items-center rounded-control bg-card text-foreground shadow-[inset_0_0_0_1px_var(--border-strong)] hover:bg-muted";
@@ -46,6 +47,7 @@ export function Simulator({
   today,
   presets,
   updated = false,
+  todayDate,
 }: {
   t: Dict;
   lang: Lang;
@@ -53,6 +55,7 @@ export function Simulator({
   today: DayToday[];
   presets: Preset[];
   updated?: boolean;
+  todayDate: string;
 }) {
   const s = t.simulate;
   const [kind, setKind] = useState<ScenarioKind>("staffing");
@@ -167,7 +170,10 @@ export function Simulator({
       <div id="result" className="scroll-mt-4">
         {result ? (
           result.res.ok ? (
-            <Results t={t} lang={lang} currency={currency} name={result.name} res={result.res} />
+            <div className="grid gap-4">
+              <Results t={t} lang={lang} currency={currency} name={result.name} res={result.res} />
+              <RecordDecision key={`${result.name}-${JSON.stringify(result.draft)}`} t={t} lang={lang} draft={result.draft} name={result.name} todayDate={todayDate} />
+            </div>
           ) : (
             <Card className="text-[var(--src-default)]">{s.errors[result.res.error]}</Card>
           )

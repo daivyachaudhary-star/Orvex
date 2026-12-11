@@ -1,4 +1,5 @@
 import type { FactInput, StoredFact } from "../facts";
+import type { Decision, NewDecision, Outcome } from "../decisions/types";
 
 export type BusinessStatus = "onboarding" | "active" | "waitlist";
 
@@ -34,4 +35,11 @@ export interface Store {
   addGoals(businessId: string, kinds: string[]): Promise<void>;
   currentFacts(businessId: string): Promise<StoredFact[]>;
   goals(businessId: string): Promise<string[]>;
+  /** Decision log. A decision's prediction is pinned when it is created and never changes. */
+  createDecision(businessId: string, d: NewDecision): Promise<Decision>;
+  /** Newest first. */
+  listDecisions(businessId: string): Promise<Decision[]>;
+  getDecision(businessId: string, id: string): Promise<Decision | null>;
+  /** Stores the actual numbers as user_provided facts, then the check-in (with those fact ids) on the decision. */
+  recordOutcome(businessId: string, id: string, outcome: Omit<Outcome, "factIds">, facts: FactInput[]): Promise<void>;
 }
