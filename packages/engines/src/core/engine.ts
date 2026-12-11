@@ -18,10 +18,19 @@ export interface RunOptions {
   materialityShare?: number;
 }
 
+/** A day and clock hour a warning points at, e.g. { day: "mon", hour: 8 } for Monday 08:00–09:00. */
+export interface Slot {
+  day: string;
+  hour: number;
+}
+
 export interface Warning {
   code: string;
+  /** English text, for logs and as a fallback. Apps translate by `code` and `params`. */
   message: string;
   severity: "info" | "caution" | "serious";
+  /** The values inside `message`, so an app can show the warning in another language. */
+  params?: { count?: number; total?: number; slots?: Slot[]; day?: string; hours?: number[] };
 }
 
 /** How much one uncertain assumption moves the headline number, others held at their most-likely value. */

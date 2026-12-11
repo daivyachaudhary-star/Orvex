@@ -192,6 +192,13 @@ export function revenueCrossCheck(answers: CafeAnswers): { implied: number; give
 
 // ------------------------------------------------------------------ facts → engine input
 
+/** Basis texts added when owner answers are converted for the engine. Exported so screens can translate them. */
+export const OWN_DEMAND_BASIS = "Your daily customers, spread over the day with a typical café pattern (assumed).";
+export const WEEKLY_FIXED_BASIS = "Your monthly figure × 12 ÷ 52.";
+export const netSpendBasis = (vatPercent: number, vatAssumed: boolean) =>
+  `Your average spend minus VAT at ${vatPercent}% (${vatAssumed ? "assumed" : "yours"}).`;
+export const NET_SPEND_BASIS_RE = /^Your average spend minus VAT at ([\d.]+)% \((assumed|yours)\)\.$/;
+
 type EngineInput = z.input<typeof cafeHourly.CafeInputSchema>;
 type SourcedOut = { source: "verified" | "user_provided" | "default"; basis?: string; asOf?: string };
 
@@ -261,10 +268,7 @@ export function cafeFactsToEngineInput(
     return w.map((x) => (daily * x) / total);
   };
 
-  const demandBasis =
-    customersF.source === "default"
-      ? `${customersF.basis} Spread over the day with a typical café pattern.`
-      : "Your daily customers, spread over the day with a typical café pattern (assumed).";
+  const demandBasis = customersF.source === "default" ? `${customersF.basis} Spread over the day with a typical café pattern.` : OWN_DEMAND_BASIS;
 
   const input: EngineInput = {
     business: { name: business.name, currency: business.currency, ...(business.timezone ? { timezone: business.timezone } : {}) },
@@ -290,12 +294,12 @@ export function cafeFactsToEngineInput(
       }),
     },
     avgTicketNet: {
-      ...prov(spendF, `Your average spend minus VAT at ${Math.round(vat * 1000) / 10}% (${vatF.source === "default" ? "assumed" : "yours"}).`),
+      ...prov(spendF, netSpendBasis(Math.round(vat * 1000) / 10, vatF.source === "default")),
       value: scale(spendF.value as MaybeRange, 1 / (1 + vat)),
     },
     foodCostShare: { ...prov(foodF), value: foodF.value as MaybeRange },
     staffHourlyCost: { ...prov(wageF), value: wageF.value as number },
-    fixedCostsWeekly: { ...prov(fixedF, "Your monthly figure × 12 ÷ 52."), value: ((fixedF.value as number) * 12) / 52 },
+    fixedCostsWeekly: { ...prov(fixedF, WEEKLY_FIXED_BASIS), value: ((fixedF.value as number) * 12) / 52 },
     assumptions: {},
   };
 

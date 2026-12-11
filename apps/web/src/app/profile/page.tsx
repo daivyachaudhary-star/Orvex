@@ -70,6 +70,7 @@ export default async function ProfilePage() {
           <Card className="bg-accent-soft">
             <h2 className="text-[15px] font-extrabold text-accent-ink">{t.profile.nextTitle}</h2>
             <p className="mt-1 text-[14px] text-muted-foreground">{t.profile.nextBody}</p>
+            <Link href="/simulate" className={buttonClass("primary", "mt-4")}>{t.profile.nextCta}</Link>
           </Card>
         </div>
       </div>

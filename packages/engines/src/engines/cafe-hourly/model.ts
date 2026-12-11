@@ -1,6 +1,6 @@
 import type { AssumptionRecord, InputSource, Range, SourcedNumber, SourcedUncertain } from "../../core/provenance";
 import { toRange } from "../../core/provenance";
-import type { Warning } from "../../core/engine";
+import type { Slot, Warning } from "../../core/engine";
 import { WEEKDAYS, type CafeInput, type CafeScenario, type Weekday } from "./schema";
 
 /* ------------------------------------------------------------------ */
@@ -176,17 +176,19 @@ export function buildBaseline(input: CafeInput): { state: WeekState; baseCovers:
       code: "DEMAND_OUTSIDE_HOURS",
       severity: "info",
       message: `${round1(ignored)} weekly covers fall in closed hours and were ignored.`,
+      params: { count: round1(ignored) },
     });
 
-  const unstaffed: string[] = [];
+  const unstaffed: Slot[] = [];
   WEEKDAYS.forEach((d, i) => {
-    for (let h = 0; h < 24; h++) if (open[i]![h] && staff[i]![h] === 0) unstaffed.push(`${d} ${pad(h)}:00`);
+    for (let h = 0; h < 24; h++) if (open[i]![h] && staff[i]![h] === 0) unstaffed.push({ day: d, hour: h });
   });
   if (unstaffed.length)
     warnings.push({
       code: "OPEN_WITHOUT_STAFF",
       severity: "serious",
-      message: `Baseline has open hours with no staff: ${unstaffed.slice(0, 6).join(", ")}${unstaffed.length > 6 ? "…" : ""}. Those hours serve nobody.`,
+      message: `Baseline has open hours with no staff: ${slotList(unstaffed)}. Those hours serve nobody.`,
+      params: { count: unstaffed.length, slots: unstaffed },
     });
 
   return { state: { open, staff }, baseCovers, warnings };
@@ -219,16 +221,17 @@ export function buildPlan(input: CafeInput, scenario: CafeScenario, minStaff: nu
             code: "STAFF_IN_CLOSED_HOURS",
             severity: "info",
             message: `${d}: staff scheduled in closed hours ${closed.map((h) => `${pad(h)}:00`).join(", ")} (counted as cost, e.g. prep or cleaning).`,
+            params: { day: d, hours: closed },
           });
       }
     }
   }
 
   const newHours = new Map<string, NewHourDemand>();
-  const thin: string[] = [];
+  const thin: Slot[] = [];
   WEEKDAYS.forEach((d, i) => {
     for (let h = 0; h < 24; h++) {
-      if (open[i]![h] && staff[i]![h]! < minStaff) thin.push(`${d} ${pad(h)}:00`);
+      if (open[i]![h] && staff[i]![h]! < minStaff) thin.push({ day: d, hour: h });
       if (open[i]![h] && !baseline.open[i]![h]) {
         const own = ownEstimates.get(`${i}:${h}`);
         const anchor = nearestOpenCovers(baseline.open[i]!, baseCovers[i]!, h);
@@ -238,6 +241,7 @@ export function buildPlan(input: CafeInput, scenario: CafeScenario, minStaff: nu
             code: "NEW_DAY_NO_ANCHOR",
             severity: "serious",
             message: `${d} ${pad(h)}:00 opens on a day with no existing hours; assumed the café's average open hour. Give newHourCovers for a better answer.`,
+            params: { day: d, hours: [h] },
           });
         newHours.set(`${i}:${h}`, {
           anchorCovers: anchor ?? averageOpenCovers(baseline.open, baseCovers),
@@ -250,7 +254,8 @@ export function buildPlan(input: CafeInput, scenario: CafeScenario, minStaff: nu
     warnings.push({
       code: "BELOW_MIN_STAFF",
       severity: "caution",
-      message: `Scenario has open hours below the minimum staff: ${thin.slice(0, 6).join(", ")}${thin.length > 6 ? "…" : ""}.`,
+      message: `Scenario has open hours below the minimum staff: ${slotList(thin)}.`,
+      params: { count: thin.length, slots: thin },
     });
   if (estimatedDefault)
     warnings.push({
@@ -395,5 +400,6 @@ export function evaluateWeek(
 }
 
 const pad = (h: number) => String(h).padStart(2, "0");
+export const slotList = (s: Slot[]) => `${s.slice(0, 6).map((x) => `${x.day} ${pad(x.hour)}:00`).join(", ")}${s.length > 6 ? "…" : ""}`;
 const round1 = (x: number) => Math.round(x * 10) / 10;
 const round2 = (x: number) => Math.round(x * 100) / 100;
