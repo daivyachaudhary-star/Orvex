@@ -1,0 +1,399 @@
+import type { AssumptionRecord, InputSource, Range, SourcedNumber, SourcedUncertain } from "../../core/provenance";
+import { toRange } from "../../core/provenance";
+import type { Warning } from "../../core/engine";
+import { WEEKDAYS, type CafeInput, type CafeScenario, type Weekday } from "./schema";
+
+/* ------------------------------------------------------------------ */
+/* 1. Resolve inputs: fill defaults, record every assumption used.    */
+/* ------------------------------------------------------------------ */
+
+export const UNCERTAIN_KEYS = [
+  "demandLevel",
+  "avgTicketNet",
+  "foodCostShare",
+  "coversPerStaffHour",
+  "closedHourRecapture",
+  "newHourDemandFactor",
+  "runningCostPerOpenHour",
+] as const;
+export type UncertainKey = (typeof UNCERTAIN_KEYS)[number];
+
+export interface ResolvedParams {
+  ranges: Record<UncertainKey, Range>;
+  hourlyNoiseCv: number;
+  staffHourlyCost: number;
+  fixedCostsWeekly: number;
+  minStaffWhenOpen: number;
+  assumptions: AssumptionRecord[];
+}
+
+interface Meta {
+  label: string;
+  unit: string;
+}
+
+const META: Record<UncertainKey | "hourlyNoiseCv" | "staffHourlyCost" | "fixedCostsWeekly" | "minStaffWhenOpen", Meta> = {
+  demandLevel: { label: "Real traffic vs stated demand curve", unit: "multiplier" },
+  avgTicketNet: { label: "Average spend per cover (net of VAT)", unit: "CUR" },
+  foodCostShare: { label: "Food and drink cost share", unit: "share of revenue" },
+  coversPerStaffHour: { label: "Covers one staff member serves per hour", unit: "covers/staff-hour" },
+  closedHourRecapture: { label: "Customers of a closed hour who come another hour", unit: "share" },
+  newHourDemandFactor: { label: "New hour's traffic vs nearest existing hour", unit: "share" },
+  runningCostPerOpenHour: { label: "Running cost per open hour", unit: "CUR/hour" },
+  hourlyNoiseCv: { label: "Week-to-week variation per hour", unit: "coefficient of variation" },
+  staffHourlyCost: { label: "Loaded cost per staff hour", unit: "CUR/hour" },
+  fixedCostsWeekly: { label: "Fixed costs per week", unit: "CUR/week" },
+  minStaffWhenOpen: { label: "Minimum staff while open", unit: "staff" },
+};
+
+/**
+ * Platform defaults. [I'm guessing] on every value below: placeholders until
+ * Phase 0 interviews and till data replace them. Each one says so in its basis.
+ */
+export const DEFAULTS = {
+  foodCostShare: { value: { low: 0.27, mode: 0.3, high: 0.34 }, basis: "Typical café food-and-drink cost share; placeholder until owner or accounts data" },
+  coversPerStaffHour: { value: { low: 15, mode: 20, high: 26 }, basis: "Counter-service throughput guess; replace with the owner's busiest-hour till count per person" },
+  closedHourRecapture: { value: { low: 0.1, mode: 0.25, high: 0.4 }, basis: "Guess: most customers of a closed hour go elsewhere; no café-specific data" },
+  newHourDemandFactor: { value: { low: 0.3, mode: 0.5, high: 0.7 }, basis: "Guess: a new hour starts well below the nearest existing hour while customers learn of it" },
+  runningCostPerOpenHour: { value: { low: 2, mode: 4, high: 6 }, basis: "Guess for utilities and consumables per open hour; replace with energy bills" },
+  hourlyNoiseCv: { value: 0.15, basis: "Guess for normal week-to-week swing in one hour's covers" },
+  minStaffWhenOpen: { value: 1, basis: "Someone must be on the floor while open" },
+  demandLevelVerified: { value: { low: 0.95, mode: 1, high: 1.05 }, basis: "Demand curve is from till data; ±5% for drift since the export" },
+  demandLevelEstimated: { value: { low: 0.85, mode: 1, high: 1.15 }, basis: "Demand curve includes owner estimates; ±15% until till data replaces it" },
+} as const;
+
+function record(
+  key: keyof typeof META,
+  value: number | Range,
+  source: InputSource,
+  basis: string | undefined,
+  currency: string,
+): AssumptionRecord {
+  const m = META[key];
+  return {
+    key,
+    label: m.label,
+    value,
+    unit: m.unit.replace("CUR", currency),
+    source,
+    ...(basis ? { basis } : {}),
+  };
+}
+
+export function resolveParams(input: CafeInput): ResolvedParams {
+  const cur = input.business.currency;
+  const assumptions: AssumptionRecord[] = [];
+  const a = input.assumptions;
+
+  const uncertain = (key: UncertainKey, given: SourcedUncertain | undefined, def: { value: Range; basis: string }): Range => {
+    if (given) {
+      assumptions.push(record(key, given.value, given.source, given.basis, cur));
+      return toRange(given.value);
+    }
+    assumptions.push(record(key, def.value, "default", def.basis, cur));
+    return def.value;
+  };
+  const certain = (key: keyof typeof META, given: SourcedNumber | undefined, def?: { value: number; basis: string }): number => {
+    if (given) {
+      assumptions.push(record(key, given.value, given.source, given.basis, cur));
+      return given.value;
+    }
+    assumptions.push(record(key, def!.value, "default", def!.basis, cur));
+    return def!.value;
+  };
+
+  const allDemandVerified = input.demand.every((d) => d.source === "verified");
+  const ranges: Record<UncertainKey, Range> = {
+    demandLevel: uncertain("demandLevel", a.demandLevel, allDemandVerified ? DEFAULTS.demandLevelVerified : DEFAULTS.demandLevelEstimated),
+    avgTicketNet: uncertain("avgTicketNet", input.avgTicketNet, { value: { low: 0, mode: 0, high: 0 }, basis: "" }),
+    foodCostShare: uncertain("foodCostShare", input.foodCostShare, DEFAULTS.foodCostShare),
+    coversPerStaffHour: uncertain("coversPerStaffHour", a.coversPerStaffHour, DEFAULTS.coversPerStaffHour),
+    closedHourRecapture: uncertain("closedHourRecapture", a.closedHourRecapture, DEFAULTS.closedHourRecapture),
+    newHourDemandFactor: uncertain("newHourDemandFactor", a.newHourDemandFactor, DEFAULTS.newHourDemandFactor),
+    runningCostPerOpenHour: uncertain("runningCostPerOpenHour", input.runningCostPerOpenHour, DEFAULTS.runningCostPerOpenHour),
+  };
+
+  return {
+    ranges,
+    hourlyNoiseCv: certain("hourlyNoiseCv", a.hourlyNoiseCv, DEFAULTS.hourlyNoiseCv),
+    staffHourlyCost: certain("staffHourlyCost", input.staffHourlyCost),
+    fixedCostsWeekly: certain("fixedCostsWeekly", input.fixedCostsWeekly),
+    minStaffWhenOpen: certain("minStaffWhenOpen", input.minStaffWhenOpen, DEFAULTS.minStaffWhenOpen),
+    assumptions,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* 2. Week plan: which hours are open and staffed, before and after.  */
+/* ------------------------------------------------------------------ */
+
+export type Grid<T> = T[][]; // [dayIndex 0..6][hour 0..23]
+const grid = <T>(fill: T): Grid<T> => WEEKDAYS.map(() => Array.from({ length: 24 }, () => fill));
+const dayIdx = (d: Weekday) => WEEKDAYS.indexOf(d);
+
+export interface WeekState {
+  open: Grid<boolean>;
+  staff: Grid<number>;
+}
+
+export interface NewHourDemand {
+  /** Base covers of the nearest baseline-open hour that day (used with the default factor). */
+  anchorCovers: number;
+  /** Owner's own estimate for this new hour, if given. */
+  ownEstimate?: Range;
+}
+
+export interface WeekPlan {
+  /** Stated covers per hour, only where the baseline is open. */
+  baseCovers: Grid<number>;
+  baseline: WeekState;
+  scenario: WeekState;
+  /** Hours open in the scenario but not in the baseline. */
+  newHours: Map<string, NewHourDemand>;
+  warnings: Warning[];
+}
+
+export function buildBaseline(input: CafeInput): { state: WeekState; baseCovers: Grid<number>; warnings: Warning[] } {
+  const warnings: Warning[] = [];
+  const open = grid(false);
+  for (const b of input.openingHours.value)
+    for (const d of b.days) for (let h = b.open; h < b.close; h++) open[dayIdx(d)]![h] = true;
+
+  const staff = grid(0);
+  for (const b of input.staffing.value)
+    for (const d of b.days) for (let h = b.fromHour; h < b.toHour; h++) staff[dayIdx(d)]![h] = b.staff;
+
+  const baseCovers = grid(0);
+  let ignored = 0;
+  for (const b of input.demand)
+    for (const d of b.days)
+      b.coversByHour.forEach((c, h) => {
+        if (open[dayIdx(d)]![h]) baseCovers[dayIdx(d)]![h] = c;
+        else ignored += c;
+      });
+  if (ignored > 0)
+    warnings.push({
+      code: "DEMAND_OUTSIDE_HOURS",
+      severity: "info",
+      message: `${round1(ignored)} weekly covers fall in closed hours and were ignored.`,
+    });
+
+  const unstaffed: string[] = [];
+  WEEKDAYS.forEach((d, i) => {
+    for (let h = 0; h < 24; h++) if (open[i]![h] && staff[i]![h] === 0) unstaffed.push(`${d} ${pad(h)}:00`);
+  });
+  if (unstaffed.length)
+    warnings.push({
+      code: "OPEN_WITHOUT_STAFF",
+      severity: "serious",
+      message: `Baseline has open hours with no staff: ${unstaffed.slice(0, 6).join(", ")}${unstaffed.length > 6 ? "…" : ""}. Those hours serve nobody.`,
+    });
+
+  return { state: { open, staff }, baseCovers, warnings };
+}
+
+export function buildPlan(input: CafeInput, scenario: CafeScenario, minStaff: number): WeekPlan {
+  const { state: baseline, baseCovers, warnings } = buildBaseline(input);
+  const open = baseline.open.map((r) => [...r]);
+  const staff = baseline.staff.map((r) => [...r]);
+  const ownEstimates = new Map<string, Range>();
+  let estimatedDefault = false;
+
+  for (const c of scenario.changes) {
+    for (const d of c.days) {
+      const i = dayIdx(d);
+      if (c.kind === "set_hours") {
+        for (let h = 0; h < 24; h++) {
+          const nowOpen = c.open !== undefined && h >= c.open && h < c.close!;
+          if (open[i]![h] && !nowOpen) staff[i]![h] = 0; // closing an hour sends its staff home
+          if (!open[i]![h] && nowOpen) staff[i]![h] = Math.max(staff[i]![h]!, minStaff);
+          open[i]![h] = nowOpen;
+          if (nowOpen && !baseline.open[i]![h] && c.newHourCovers) ownEstimates.set(`${i}:${h}`, toRange(c.newHourCovers.value));
+        }
+      } else {
+        for (let h = c.fromHour; h < c.toHour; h++) staff[i]![h] = c.staff;
+        const closed = [];
+        for (let h = c.fromHour; h < c.toHour; h++) if (!open[i]![h] && c.staff > 0) closed.push(h);
+        if (closed.length)
+          warnings.push({
+            code: "STAFF_IN_CLOSED_HOURS",
+            severity: "info",
+            message: `${d}: staff scheduled in closed hours ${closed.map((h) => `${pad(h)}:00`).join(", ")} (counted as cost, e.g. prep or cleaning).`,
+          });
+      }
+    }
+  }
+
+  const newHours = new Map<string, NewHourDemand>();
+  const thin: string[] = [];
+  WEEKDAYS.forEach((d, i) => {
+    for (let h = 0; h < 24; h++) {
+      if (open[i]![h] && staff[i]![h]! < minStaff) thin.push(`${d} ${pad(h)}:00`);
+      if (open[i]![h] && !baseline.open[i]![h]) {
+        const own = ownEstimates.get(`${i}:${h}`);
+        const anchor = nearestOpenCovers(baseline.open[i]!, baseCovers[i]!, h);
+        if (!own) estimatedDefault = true;
+        if (!own && anchor === null)
+          warnings.push({
+            code: "NEW_DAY_NO_ANCHOR",
+            severity: "serious",
+            message: `${d} ${pad(h)}:00 opens on a day with no existing hours; assumed the café's average open hour. Give newHourCovers for a better answer.`,
+          });
+        newHours.set(`${i}:${h}`, {
+          anchorCovers: anchor ?? averageOpenCovers(baseline.open, baseCovers),
+          ...(own ? { ownEstimate: own } : {}),
+        });
+      }
+    }
+  });
+  if (thin.length && scenario.changes.length)
+    warnings.push({
+      code: "BELOW_MIN_STAFF",
+      severity: "caution",
+      message: `Scenario has open hours below the minimum staff: ${thin.slice(0, 6).join(", ")}${thin.length > 6 ? "…" : ""}.`,
+    });
+  if (estimatedDefault)
+    warnings.push({
+      code: "NEW_HOURS_ESTIMATED",
+      severity: "caution",
+      message: "Newly opened hours have no data; their traffic is a default share of the nearest hour. This is the weakest number in the result.",
+    });
+
+  return { baseCovers, baseline, scenario: { open, staff }, newHours, warnings };
+}
+
+function nearestOpenCovers(open: boolean[], covers: number[], h: number): number | null {
+  for (let dist = 1; dist < 24; dist++) {
+    for (const k of [h - dist, h + dist]) if (k >= 0 && k < 24 && open[k]) return covers[k]!;
+  }
+  return null;
+}
+
+function averageOpenCovers(open: Grid<boolean>, covers: Grid<number>): number {
+  let sum = 0;
+  let n = 0;
+  open.forEach((row, i) => row.forEach((o, h) => o && ((sum += covers[i]![h]!), n++)));
+  return n ? sum / n : 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* 3. Evaluate one week for one set of drawn values. Deterministic.   */
+/* ------------------------------------------------------------------ */
+
+export type Draw = Record<UncertainKey, number> & {
+  /** Standard-normal noise per [day][hour], shared by baseline and scenario. */
+  noise: Grid<number> | null;
+  /** Drawn own estimates for new hours, keyed "day:hour". */
+  newHourOwn: Map<string, number>;
+};
+
+export interface HourRow {
+  day: Weekday;
+  hour: number;
+  open: boolean;
+  staff: number;
+  demand: number;
+  capacity: number;
+  served: number;
+  lostToCapacity: number;
+  revenue: number;
+  labourCost: number;
+  /** Revenue minus food cost, labour and running cost for this hour. Excludes fixed costs. */
+  contribution: number;
+}
+
+export interface WeekTotals {
+  revenue: number;
+  foodCost: number;
+  labourCost: number;
+  runningCost: number;
+  fixedCosts: number;
+  contribution: number;
+  operatingProfit: number;
+  coversServed: number;
+  coversLostToCapacity: number;
+  coversLostToClosedHours: number;
+  labourShareOfRevenue: number;
+  openHours: number;
+  staffHours: number;
+}
+
+export function evaluateWeek(
+  plan: WeekPlan,
+  which: "baseline" | "scenario",
+  p: ResolvedParams,
+  draw: Draw,
+  withRows = false,
+): { totals: WeekTotals; rows: HourRow[] } {
+  const state = which === "baseline" ? plan.baseline : plan.scenario;
+  const cv = p.hourlyNoiseCv;
+  const noiseAt = (i: number, h: number) => (draw.noise ? Math.max(0, 1 + cv * draw.noise[i]![h]!) : 1);
+  const rows: HourRow[] = [];
+  const t: WeekTotals = {
+    revenue: 0, foodCost: 0, labourCost: 0, runningCost: 0, fixedCosts: p.fixedCostsWeekly, contribution: 0,
+    operatingProfit: 0, coversServed: 0, coversLostToCapacity: 0, coversLostToClosedHours: 0,
+    labourShareOfRevenue: 0, openHours: 0, staffHours: 0,
+  };
+
+  WEEKDAYS.forEach((day, i) => {
+    const demand = new Array<number>(24).fill(0);
+    let closedDemand = 0;
+    for (let h = 0; h < 24; h++) {
+      const stated = plan.baseCovers[i]![h]!;
+      const natural = stated * draw.demandLevel * noiseAt(i, h);
+      if (plan.baseline.open[i]![h] && state.open[i]![h]) demand[h] = natural;
+      else if (plan.baseline.open[i]![h]) closedDemand += natural;
+      else if (state.open[i]![h]) {
+        const key = `${i}:${h}`;
+        const nh = plan.newHours.get(key)!;
+        const level = draw.newHourOwn.has(key)
+          ? draw.newHourOwn.get(key)!
+          : nh.anchorCovers * draw.newHourDemandFactor * draw.demandLevel;
+        demand[h] = level * noiseAt(i, h);
+      }
+    }
+    // A share of customers from closed hours come in during the day's remaining baseline hours.
+    const keptHours = [...Array(24).keys()].filter((h) => plan.baseline.open[i]![h] && state.open[i]![h]);
+    const keptDemand = keptHours.reduce((s, h) => s + demand[h]!, 0);
+    const recaptured = keptDemand > 0 ? closedDemand * draw.closedHourRecapture : 0;
+    for (const h of keptHours) demand[h]! += recaptured * (demand[h]! / keptDemand);
+    t.coversLostToClosedHours += closedDemand - recaptured;
+
+    for (let h = 0; h < 24; h++) {
+      const isOpen = state.open[i]![h]!;
+      const staff = state.staff[i]![h]!;
+      const d = isOpen ? demand[h]! : 0;
+      const capacity = staff * draw.coversPerStaffHour;
+      const served = Math.min(d, capacity);
+      const revenue = served * draw.avgTicketNet;
+      const food = revenue * draw.foodCostShare;
+      const labour = staff * p.staffHourlyCost;
+      const running = isOpen ? draw.runningCostPerOpenHour : 0;
+
+      t.revenue += revenue;
+      t.foodCost += food;
+      t.labourCost += labour;
+      t.runningCost += running;
+      t.coversServed += served;
+      t.coversLostToCapacity += d - served;
+      t.openHours += isOpen ? 1 : 0;
+      t.staffHours += staff;
+
+      if (withRows && (isOpen || staff > 0))
+        rows.push({
+          day, hour: h, open: isOpen, staff,
+          demand: round1(d), capacity: round1(capacity), served: round1(served), lostToCapacity: round1(d - served),
+          revenue: round2(revenue), labourCost: round2(labour), contribution: round2(revenue - food - labour - running),
+        });
+    }
+  });
+
+  t.contribution = t.revenue - t.foodCost - t.labourCost - t.runningCost;
+  t.operatingProfit = t.contribution - t.fixedCosts;
+  t.labourShareOfRevenue = t.revenue > 0 ? t.labourCost / t.revenue : 0;
+  return { totals: t, rows };
+}
+
+const pad = (h: number) => String(h).padStart(2, "0");
+const round1 = (x: number) => Math.round(x * 10) / 10;
+const round2 = (x: number) => Math.round(x * 100) / 100;
