@@ -1,11 +1,12 @@
 "use client";
 import Link from "next/link";
-import { AlertTriangle, FlaskConical, Info, OctagonAlert, TrendingDown, TrendingUp, Minus } from "lucide-react";
+import { AlertTriangle, FlaskConical, Info, OctagonAlert } from "lucide-react";
 import type { AssumptionRecord, Range, SimulatedRange, Slot, Warning } from "@platform/engines";
 import { fill, LOCALE, type Dict, type Lang } from "@/i18n";
 import type { RunResult, ExplainedBasis } from "@/lib/simulate/run";
 import { isKnownWarning, sortWarnings } from "@/lib/simulate/warnings";
-import { Card, HeroCard } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
+import { ResultHero } from "./result-hero";
 import { SourceBadge } from "@/components/ui/source-badge";
 import { cn } from "@/lib/cn";
 import { ASSUMPTION_FACT } from "@/lib/profile/editable";
@@ -64,45 +65,22 @@ export function Results({ t, lang, currency, name, res }: { t: Dict; lang: Lang;
   const s = t.simulate.result;
   const f = makeFmt(lang, currency);
   const d = r.delta.operatingProfit!;
-  const Trend = r.verdict === "likely_better" ? TrendingUp : r.verdict === "likely_worse" ? TrendingDown : Minus;
 
   return (
     <div className="grid gap-4 fade-up">
-      <HeroCard>
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-xs font-bold uppercase tracking-[0.08em] text-[#a9e3e6]">{fill(s.eyebrow, { name })}</p>
-          <SourceBadge source="simulated" t={t} />
-        </div>
-        <h2 className="mt-3 flex items-center gap-2.5 text-[26px] font-extrabold leading-tight tracking-[-0.03em] sm:text-[32px]">
-          <Trend className="h-7 w-7 shrink-0" aria-hidden />
-          {s.verdicts[r.verdict]}
-        </h2>
-        <div className="mt-5 grid gap-6 sm:grid-cols-[auto_1fr] sm:items-end">
-          <div>
-            <p className="text-[13px] font-bold text-[#cfe6e7]">{s.likelyChange}</p>
-            <p className="text-[44px] font-extrabold leading-none tracking-[-0.04em] tabular-nums">
-              {f.money(d.p50, true)}
-              <span className="ml-2 text-[16px] font-bold tracking-normal text-[#cfe6e7]">{s.perWeek}</span>
-            </p>
-            {d.p10 === d.p90 ? (
-              <p className="mt-2 max-w-xs text-[13px] text-[#cfe6e7]">{s.rangeFlat}</p>
-            ) : (
-              <>
-                <p className="mt-2 text-[14px] font-semibold tabular-nums text-[#eef7f7]">{fill(s.range, { low: f.money(d.p10, true), high: f.money(d.p90, true) })}</p>
-                <p className="text-[12.5px] text-[#cfe6e7]">{s.rangeHelp}</p>
-              </>
-            )}
-          </div>
-          <div className="grid max-w-md gap-3 sm:justify-self-end">
-            <p className="text-[14px] leading-relaxed text-[#cfe6e7]">{fill(s.probability, { p: f.num(d.probabilityPositive * 100) })}</p>
-            {r.warnings.some((w) => w.severity === "serious") && (
-              <p className="flex items-start gap-2 rounded-[12px] bg-white/10 px-3 py-2 text-[13.5px] font-bold text-white">
-                <OctagonAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> {s.seriousFirst}
-              </p>
-            )}
-          </div>
-        </div>
-      </HeroCard>
+      <ResultHero
+        t={t}
+        name={name}
+        verdict={r.verdict}
+        delta={d}
+        hourly={r.detail.hourlyAtMostLikely}
+        hasSerious={r.warnings.some((w) => w.severity === "serious")}
+        money={f.money}
+        num={(n) => f.num(n)}
+      />
+      <p className="flex items-start gap-2 rounded-[12px] bg-muted px-4 py-3 text-[13.5px] font-semibold text-muted-foreground">
+        <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> {t.common.disclaimer}
+      </p>
 
       {r.warnings.length > 0 && <WarningsCard t={t} warnings={r.warnings} f={f} />}
       {r.detail.pricing && <PricingCard t={t} res={res} f={f} />}

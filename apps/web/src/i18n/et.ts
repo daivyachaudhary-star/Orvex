@@ -18,6 +18,7 @@ export const et: Dict = {
     perMonth: "kuus",
     perHour: "tunnis",
     perCustomer: "kliendi kohta",
+    disclaimer: "Need on ligikaudsed hinnangud, mitte nõuanne. Kasuta neid koos oma otsustusvõimega, mitte selle asemel.",
   },
   landing: {
     eyebrow: "Väikeettevõtete omanikele",
@@ -272,6 +273,9 @@ export const et: Dict = {
       rangeHelp: "8 simuleeritud nädalat 10-st jäävad sellesse vahemikku.",
       rangeFlat: "Sama igal simuleeritud nädalal: mudelis ei mõjuta seda muudatust ükski ebakindel number.",
       seriousFirst: "Loe enne usaldamist allolevat olulist hoiatust.",
+      rangeLegend: "tõenäoline vahemik",
+      buildUp: "Kuidas vahe nädala jooksul kujuneb",
+      buildUpHelp: "Jooksev summa tund-tunnilt kõige tõenäolisemate väärtuste juures. Püsikulud ei muutu, seega on need välja jäetud.",
       probability: "Kasum oli suurem {p}% 2000 simuleeritud nädalast. See osakaal tuleb mudelist, mitte tulevikust.",
       compareTitle: "Täna vs muudatusega",
       compareHelp: "Esmalt tõenäoline väärtus, siis vahemik, kuhu jäävad 8 simuleeritud nädalat 10-st.",
