@@ -1,6 +1,6 @@
 /** Runs core + daily-sales migrations on PGlite and checks the rules that protect sales data. */
 import { PGlite } from "@electric-sql/pglite";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 
 const read = (f: string) => readFileSync(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8");
@@ -27,8 +27,8 @@ let biz = "", bun = "", bobBiz = "";
 beforeAll(async () => {
   db = new PGlite();
   await db.exec(STUB);
-  await db.exec(read("20261211000000_core.sql"));
-  await db.exec(read("20261213000000_daily_sales.sql"));
+  // Every migration in order, so this also checks the daily-sales one fits after the others.
+  for (const f of readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((f) => f.endsWith(".sql")).sort()) await db.exec(read(f));
   await db.exec(`insert into auth.users values ('${ALICE}'), ('${BOB}');`);
   await as(ALICE, async (q) => {
     biz = (await q(`insert into business (name, industry) values ('A', 'cafe_restaurant') returning id`))[0].id;

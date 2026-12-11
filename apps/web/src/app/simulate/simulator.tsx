@@ -6,11 +6,13 @@ import {
   WEEKDAYS,
   WEEKDAYS_MON_FRI,
   WEEKEND,
+  PRICE_PERCENT,
   blankChange,
   draftProblems,
   type ChangeDraft,
   type DayToday,
   type HoursChangeDraft,
+  type PriceChangeDraft,
   type Preset,
   type ScenarioDraft,
   type ScenarioKind,
@@ -25,6 +27,7 @@ import { SourceBadge } from "@/components/ui/source-badge";
 import { cn } from "@/lib/cn";
 import { simulateDraft } from "./actions";
 import { Results } from "./results";
+import { RecordDecision } from "./record-decision";
 
 const STEP_BTN =
   "grid h-[42px] w-[42px] shrink-0 place-items-center rounded-control bg-card text-foreground shadow-[inset_0_0_0_1px_var(--border-strong)] hover:bg-muted";
@@ -46,6 +49,7 @@ export function Simulator({
   today,
   presets,
   updated = false,
+  todayDate,
 }: {
   t: Dict;
   lang: Lang;
@@ -53,14 +57,16 @@ export function Simulator({
   today: DayToday[];
   presets: Preset[];
   updated?: boolean;
+  todayDate: string;
 }) {
   const s = t.simulate;
   const [kind, setKind] = useState<ScenarioKind>("staffing");
   const [drafts, setDrafts] = useState<Record<ScenarioKind, ChangeDraft[]>>(() => ({
     staffing: [blankChange("staffing", today)],
     hours: [blankChange("hours", today)],
+    price: [blankChange("price", today)],
   }));
-  const [name, setName] = useState<Record<ScenarioKind, string | null>>({ staffing: null, hours: null });
+  const [name, setName] = useState<Record<ScenarioKind, string | null>>({ staffing: null, hours: null, price: null });
   const [result, setResult] = useState<{ res: RunResult; draft: ScenarioDraft; name: string } | null>(null);
   const [pending, start] = useTransition();
 
@@ -83,7 +89,7 @@ export function Simulator({
   const pickPreset = (p: Preset) => {
     const label = fill(s.presets[p.id] ?? p.id, p.values);
     setKind(p.kind);
-    setDrafts((d) => ({ ...d, [p.kind]: p.changes.map((c) => ({ ...c, days: [...c.days] })) }));
+    setDrafts((d) => ({ ...d, [p.kind]: p.changes.map((c) => ("days" in c ? { ...c, days: [...c.days] } : { ...c })) }));
     setName((n) => ({ ...n, [p.kind]: label }));
     run({ kind: p.kind, changes: p.changes }, label);
   };
@@ -136,6 +142,7 @@ export function Simulator({
             options={[
               { value: "staffing", label: s.kinds.staffing },
               { value: "hours", label: s.kinds.hours },
+              { value: "price", label: s.kinds.price },
             ]}
           />
         </div>
@@ -155,9 +162,13 @@ export function Simulator({
           ))}
         </div>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <Button variant="ghost" type="button" onClick={() => setChanges([...changes, blankChange(kind, today)])} disabled={changes.length >= 6}>
-            <Plus className="h-4 w-4" aria-hidden /> {s.addChange}
-          </Button>
+          {kind === "price" ? (
+            <p className="max-w-md text-[12.5px] text-muted-foreground">{s.price.onePerRun}</p>
+          ) : (
+            <Button variant="ghost" type="button" onClick={() => setChanges([...changes, blankChange(kind, today)])} disabled={changes.length >= 6}>
+              <Plus className="h-4 w-4" aria-hidden /> {s.addChange}
+            </Button>
+          )}
           <Button type="button" disabled={pending || problems.length > 0} onClick={() => run(draft, label)}>
             <Play className="h-4 w-4" aria-hidden /> {pending ? s.running : s.run}
           </Button>
@@ -167,7 +178,10 @@ export function Simulator({
       <div id="result" className="scroll-mt-4">
         {result ? (
           result.res.ok ? (
-            <Results t={t} lang={lang} currency={currency} name={result.name} res={result.res} />
+            <div className="grid gap-4">
+              <Results t={t} lang={lang} currency={currency} name={result.name} res={result.res} />
+              <RecordDecision key={`${result.name}-${JSON.stringify(result.draft)}`} t={t} lang={lang} draft={result.draft} name={result.name} todayDate={todayDate} />
+            </div>
           ) : (
             <Card className="text-[var(--src-default)]">{s.errors[result.res.error]}</Card>
           )
@@ -245,9 +259,10 @@ function ChangeEditor({
 }) {
   const s = t.simulate;
   const id = (k: string) => `c${index}-${k}`;
+  const days: Weekday[] = "days" in change ? change.days : [];
   const toggleDay = (d: Weekday) =>
-    onChange({ days: change.days.includes(d) ? change.days.filter((x) => x !== d) : WEEKDAYS.filter((x) => x === d || change.days.includes(x)) });
-  const same = (a: Weekday[]) => a.length === change.days.length && a.every((d) => change.days.includes(d));
+    onChange({ days: days.includes(d) ? days.filter((x) => x !== d) : WEEKDAYS.filter((x) => x === d || days.includes(x)) } as Partial<ChangeDraft>);
+  const same = (a: Weekday[]) => a.length === days.length && a.every((d) => days.includes(d));
 
   return (
     <fieldset className="rounded-[14px] bg-muted/60 p-4 shadow-[inset_0_0_0_1px_var(--border)]">
@@ -260,6 +275,10 @@ function ChangeEditor({
         )}
       </div>
 
+      {change.kind === "set_price" ? (
+        <PriceEditor t={t} change={change} id={id} onChange={onChange} />
+      ) : (
+      <>
       <div className="mb-3">
         <span className="mb-1.5 block text-[13px] font-bold text-muted-foreground">{s.days}</span>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -346,6 +365,8 @@ function ChangeEditor({
           {opensNewHours(change, today) && <OwnGuess t={t} change={change} id={id} onChange={onChange} />}
         </div>
       )}
+      </>
+      )}
       {problems.length > 0 && (
         <ul className="mt-3 text-[13px] font-semibold text-[var(--src-default)]">
           {problems.map((p) => (
@@ -381,6 +402,93 @@ function OwnGuess({ t, change, id, onChange }: { t: Dict; change: HoursChangeDra
           <Input id={id("high")} inputMode="decimal" value={high} onChange={(e) => (setHigh(e.target.value), commit(low, e.target.value))} />
         </div>
       </div>
+    </div>
+  );
+}
+
+const PRICE_STEPS = [-10, -5, 3, 5, 10, 15];
+
+function PriceEditor({ t, change, id, onChange }: { t: Dict; change: PriceChangeDraft; id: (k: string) => string; onChange: (patch: Partial<ChangeDraft>) => void }) {
+  const s = t.simulate;
+  const p = s.price;
+  const [pct, setPct] = useState(String(change.percent));
+  const [share, setShare] = useState(String(change.sharePercent));
+  const num = (v: string) => {
+    const n = Number(v.replace(",", ".").replace("−", "-"));
+    return v.trim() !== "" && Number.isFinite(n) ? n : NaN;
+  };
+  // A preset can replace the change from outside: show its value unless the box holds what is being typed.
+  const shown = (text: string, v: number) => (Number.isFinite(v) && num(text) !== v ? String(v) : text);
+  const setPercent = (n: number) => (setPct(String(n)), onChange({ percent: n } as Partial<PriceChangeDraft>));
+  return (
+    <div className="grid gap-4">
+      <div>
+        <Label htmlFor={id("pct")}>{p.changeBy}</Label>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
+          <div className="flex items-center gap-2">
+          <button type="button" className={STEP_BTN} aria-label="−1%" onClick={() => setPercent(Math.max(PRICE_PERCENT.min, (Number.isFinite(change.percent) ? change.percent : 0) - 1))}>
+            <Minus className="h-4 w-4" aria-hidden />
+          </button>
+          <div className="w-20 shrink-0">
+          <Input
+            id={id("pct")}
+            inputMode="decimal"
+            className="text-center tabular-nums"
+            value={shown(pct, change.percent)}
+            onChange={(e) => (setPct(e.target.value), onChange({ percent: num(e.target.value) } as Partial<PriceChangeDraft>))}
+          />
+          </div>
+          <span className="text-[14px] font-bold text-muted-foreground">%</span>
+          <button type="button" className={STEP_BTN} aria-label="+1%" onClick={() => setPercent(Math.min(PRICE_PERCENT.max, (Number.isFinite(change.percent) ? change.percent : 0) + 1))}>
+            <Plus className="h-4 w-4" aria-hidden />
+          </button>
+          </div>
+          <span className="mx-1 hidden h-5 w-px bg-border-strong sm:block" aria-hidden />
+          <div className="flex flex-wrap items-center">
+          {PRICE_STEPS.map((n) => (
+            <button
+              key={n}
+              type="button"
+              onClick={() => setPercent(n)}
+              className={cn("h-9 rounded-[10px] px-2.5 text-[12.5px] font-bold tabular-nums", change.percent === n ? "text-accent-ink underline underline-offset-4" : "text-muted-foreground hover:text-foreground")}
+            >
+              {n > 0 ? `+${n}` : `−${Math.abs(n)}`}%
+            </button>
+          ))}
+          </div>
+        </div>
+        <p className="mt-1.5 text-[12.5px] text-muted-foreground">{p.changeHelp}</p>
+      </div>
+      <div>
+        <span className="mb-1.5 block text-[13px] font-bold text-muted-foreground">{p.onWhat}</span>
+        <Segmented
+          label={p.onWhat}
+          value={change.scope}
+          onChange={(v) => onChange({ scope: v } as Partial<PriceChangeDraft>)}
+          options={[
+            { value: "all", label: p.scopeAll },
+            { value: "part", label: p.scopePart },
+          ]}
+        />
+      </div>
+      {change.scope === "part" && (
+        <div className="rounded-[12px] bg-card p-3 shadow-[inset_0_0_0_1px_var(--border)]">
+          <Label htmlFor={id("share")}>{p.shareLabel}</Label>
+          <div className="flex items-center gap-2">
+            <div className="w-20 shrink-0">
+            <Input
+              id={id("share")}
+              inputMode="decimal"
+              className="text-center tabular-nums"
+              value={shown(share, change.sharePercent)}
+              onChange={(e) => (setShare(e.target.value), onChange({ sharePercent: num(e.target.value) } as Partial<PriceChangeDraft>))}
+            />
+            </div>
+            <span className="text-[14px] font-bold text-muted-foreground">{p.shareUnit}</span>
+          </div>
+          <p className="mt-1.5 text-[12.5px] text-muted-foreground">{p.shareHelp}</p>
+        </div>
+      )}
     </div>
   );
 }

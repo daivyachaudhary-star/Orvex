@@ -1,4 +1,5 @@
 import type { FactInput, StoredFact } from "../facts";
+import type { Decision, NewDecision, Outcome } from "../decisions/types";
 
 export type BusinessStatus = "onboarding" | "active" | "waitlist";
 
@@ -78,4 +79,12 @@ export interface Store {
   upsertSales(businessId: string, rows: SalesInput[], origin: Exclude<SalesOrigin, "till">): Promise<number>;
   /** "Enter with each sale": log one tap (qty 1, or -1 to undo) with its time; returns today's new total. */
   recordSale(businessId: string, offeringId: string, qty: number): Promise<number>;
+
+  /** Decision log. A decision's prediction is pinned when it is created and never changes. */
+  createDecision(businessId: string, d: NewDecision): Promise<Decision>;
+  /** Newest first. */
+  listDecisions(businessId: string): Promise<Decision[]>;
+  getDecision(businessId: string, id: string): Promise<Decision | null>;
+  /** Stores the actual numbers as user_provided facts, then the check-in (with those fact ids) on the decision. */
+  recordOutcome(businessId: string, id: string, outcome: Omit<Outcome, "factIds">, facts: FactInput[]): Promise<void>;
 }

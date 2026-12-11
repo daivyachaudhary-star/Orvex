@@ -1,6 +1,7 @@
 import "server-only";
 import { createSupabaseServer } from "../supabase/server";
 import type { FactInput, StoredFact } from "../facts";
+import type { Decision, NewDecision, Outcome } from "../decisions/types";
 import type { Business, BusinessStatus, NewBusiness, Offering, SalesRow, Store } from "./types";
 
 type Row = Record<string, any>;
@@ -24,6 +25,27 @@ const toOffering = (r: Row): Offering => ({
   madeAhead: r.made_ahead,
   position: r.position,
 });
+
+const toDecision = (r: Row): Decision => ({
+  id: r.id,
+  title: r.title,
+  description: r.description,
+  status: r.status,
+  decidedOn: r.decided_on,
+  kind: r.kind,
+  startsOn: r.starts_on,
+  checkInOn: r.check_in_on,
+  scenario: r.scenario,
+  prediction: r.prediction,
+  assumptions: r.assumptions,
+  engine: r.engine,
+  factsUsed: r.facts_used,
+  outcome: r.outcome,
+  outcomeRecordedAt: r.outcome_recorded_at,
+  createdAt: r.created_at,
+});
+
+const DECISION_COLS = "*";
 
 function check<T>(res: { data: T; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
@@ -144,5 +166,67 @@ export const supabaseStore: Store = {
   async recordSale(_businessId, offeringId, qty) {
     const sb = await createSupabaseServer();
     return check(await sb.rpc("record_sale", { p_offering: offeringId, p_qty: qty })) as number;
+  },
+  async createDecision(businessId: string, d: NewDecision) {
+    const sb = await createSupabaseServer();
+    const row = check(
+      await sb
+        .from("decision")
+        .insert({
+          business_id: businessId,
+          title: d.title,
+          description: d.description,
+          status: d.status,
+          decided_on: d.decidedOn,
+          kind: d.kind,
+          starts_on: d.startsOn,
+          check_in_on: d.checkInOn,
+          scenario: d.scenario,
+          prediction: d.prediction,
+          assumptions: d.assumptions,
+          engine: d.engine,
+          facts_used: d.factsUsed,
+        })
+        .select(DECISION_COLS)
+        .single(),
+    );
+    return toDecision(row);
+  },
+  async listDecisions(businessId: string) {
+    const sb = await createSupabaseServer();
+    const rows = check(
+      await sb.from("decision").select(DECISION_COLS).eq("business_id", businessId).not("prediction", "is", null).order("created_at", { ascending: false }),
+    );
+    return (rows ?? []).map(toDecision);
+  },
+  async getDecision(businessId: string, id: string) {
+    const sb = await createSupabaseServer();
+    const rows = check(await sb.from("decision").select(DECISION_COLS).eq("business_id", businessId).eq("id", id).not("prediction", "is", null).limit(1));
+    return rows?.[0] ? toDecision(rows[0]) : null;
+  },
+  async recordOutcome(businessId: string, id: string, outcome: Omit<Outcome, "factIds">, facts: FactInput[]) {
+    const sb = await createSupabaseServer();
+    const factIds: string[] = [];
+    for (const f of facts) {
+      const row = check(
+        await sb.rpc("record_fact", {
+          p_business: businessId,
+          p_key: f.key,
+          p_value: f.value,
+          p_unit: f.unit,
+          p_source: f.source,
+          p_basis: f.basis ?? null,
+          p_as_of: f.asOf ?? null,
+        }),
+      ) as Row;
+      factIds.push(row.id);
+    }
+    check(
+      await sb
+        .from("decision")
+        .update({ outcome: { ...outcome, factIds }, outcome_recorded_at: new Date().toISOString() })
+        .eq("business_id", businessId)
+        .eq("id", id),
+    );
   },
 };

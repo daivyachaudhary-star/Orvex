@@ -17,7 +17,7 @@ export interface InputProvenance {
 export type ExplainedBasis = { code: BasisCode; values: Record<string, string | number> } | null;
 
 export type LoadResult =
-  | { ok: true; business: { name: string; currency: string }; today: DayToday[] }
+  | { ok: true; business: { name: string; currency: string; timezone: string | null }; today: DayToday[] }
   | { ok: false; error: "signed_out" | "no_business" | "not_cafe" | "bad_profile" };
 
 export type RunResult =
@@ -56,7 +56,7 @@ export function weekToday(input: cafeHourly.CafeInput): DayToday[] {
 export async function loadSimulationSetup(store: Store): Promise<LoadResult> {
   const r = await loadInput(store);
   if (!r.ok) return r;
-  return { ok: true, business: { name: r.biz.name, currency: r.biz.currency }, today: weekToday(r.input) };
+  return { ok: true, business: { name: r.biz.name, currency: r.biz.currency, timezone: r.biz.timezone }, today: weekToday(r.input) };
 }
 
 /**

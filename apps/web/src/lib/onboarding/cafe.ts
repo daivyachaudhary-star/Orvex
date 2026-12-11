@@ -147,7 +147,24 @@ export const CAFE_FACT_KEYS = {
   /** Optional, added from the profile later. Without them the engine uses its defaults. */
   coversPerStaffHour: "covers_per_staff_hour",
   runningCostPerOpenHour: "running_cost_per_open_hour",
+  /** Result of the owner's own price test: { priceChange, itemsSoldChange } as shares (0.1 = +10%). */
+  priceTest: "price_test",
 } as const;
+
+/** How much wider than the point estimate a two-week price test is treated: ±50%. [I'm guessing] on the width. */
+export const PRICE_TEST_SPREAD = 0.5;
+export const priceTestBasis = (pricePct: number, itemsPct: number) =>
+  `Your price test: price ${pricePct > 0 ? "+" : ""}${pricePct}%, items sold ${itemsPct > 0 ? "+" : ""}${itemsPct}%. Widened ±50% because a short test is noisy.`;
+export const PRICE_TEST_BASIS_RE = /^Your price test: price ([+-]?[\d.]+)%, items sold ([+-]?[\d.]+)%\. Widened ±50% because a short test is noisy\.$/;
+
+/**
+ * Elasticity from one price test: ln(1 + items change) / ln(1 + price change), kept between -10 and 0.
+ * A test where a rise sold more (or a cut sold fewer) is noise; it counts as "nobody reacted" (0).
+ */
+export function elasticityFromTest(priceChange: number, itemsSoldChange: number): number {
+  const e = Math.log(1 + itemsSoldChange) / Math.log(1 + priceChange);
+  return Math.min(0, Math.max(-10, e));
+}
 
 /** Turn answers into facts. `today` is the as-of date for owner answers (YYYY-MM-DD). */
 export function buildCafeFacts(answers: CafeAnswers, today: string): FactInput[] {
@@ -320,6 +337,19 @@ export function cafeFactsToEngineInput(
   if (throughput) assumptions.coversPerStaffHour = { ...prov(throughput), value: throughput.value as MaybeRange };
   const running = byKey.get(K.runningCostPerOpenHour);
   if (running) input.runningCostPerOpenHour = { ...prov(running), value: running.value as MaybeRange };
+  const test = byKey.get(K.priceTest);
+  if (test) {
+    const v = test.value as { priceChange: number; itemsSoldChange: number };
+    const e = elasticityFromTest(v.priceChange, v.itemsSoldChange);
+    const r4 = (x: number) => Math.round(x * 10000) / 10000;
+    const pct = (x: number) => Math.round(x * 1000) / 10;
+    assumptions.priceElasticity = {
+      source: test.source,
+      basis: priceTestBasis(pct(v.priceChange), pct(v.itemsSoldChange)),
+      ...(test.asOf ? { asOf: test.asOf } : {}),
+      value: { low: r4(Math.max(-10, e * (1 + PRICE_TEST_SPREAD))), mode: r4(e), high: r4(e * (1 - PRICE_TEST_SPREAD)) },
+    };
+  }
   input.assumptions = assumptions;
 
   return cafeHourly.CafeInputSchema.parse(input);

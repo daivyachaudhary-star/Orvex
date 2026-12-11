@@ -12,7 +12,7 @@ import { OPTIONAL_KEYS, findEditable } from "@/lib/profile/editable";
 import { isSettingKey } from "@/lib/sales/mode";
 
 /** Order facts are shown in. Unknown keys go last, so a new industry's facts still appear. */
-const ORDER = ["opening_hours", "customers_per_day", "avg_spend_gross", "revenue_monthly_gross", "staff_on_shift", "staff_hourly_cost", "fixed_costs_monthly", "food_cost_share", "vat_rate", "covers_per_staff_hour", "running_cost_per_open_hour", "demand_day_shape"];
+const ORDER = ["opening_hours", "customers_per_day", "avg_spend_gross", "revenue_monthly_gross", "staff_on_shift", "staff_hourly_cost", "fixed_costs_monthly", "food_cost_share", "vat_rate", "covers_per_staff_hour", "running_cost_per_open_hour", "price_test", "demand_day_shape"];
 
 export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ updated?: string }> }) {
   const { updated } = await searchParams;
@@ -29,8 +29,9 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
     );
   }
   const [allFacts, goals] = await Promise.all([store.currentFacts(biz.id), store.goals(biz.id)]);
-  // Settings (e.g. how sales are entered) are stored as facts but are not facts about the business.
-  const facts = allFacts.filter((f) => !isSettingKey(f.key));
+  // Check-in numbers ("actual.*") belong to the decision log, and settings (e.g. how sales are
+  // entered) are not facts about the business: neither is shown on the profile.
+  const facts = allFacts.filter((f) => !f.key.startsWith("actual.") && !isSettingKey(f.key));
   facts.sort((a, b) => (ORDER.indexOf(a.key) + 1 || 99) - (ORDER.indexOf(b.key) + 1 || 99));
   const fmt = makeFormatter(t, lang, biz.currency);
   const assumed = facts.filter((f) => f.source === "default").length;
@@ -111,7 +112,10 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           <Card className="bg-accent-soft">
             <h2 className="text-[15px] font-extrabold text-accent-ink">{t.profile.nextTitle}</h2>
             <p className="mt-1 text-[14px] text-muted-foreground">{t.profile.nextBody}</p>
-            <Link href="/simulate" className={buttonClass("primary", "mt-4")}>{t.profile.nextCta}</Link>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Link href="/simulate" className={buttonClass("primary")}>{t.profile.nextCta}</Link>
+              <Link href="/chronos" className={buttonClass("ghost")}>{t.chronos.navLink}</Link>
+            </div>
           </Card>
         </div>
       </div>
