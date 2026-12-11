@@ -1,0 +1,140 @@
+/**
+ * The CHRONOS loop: model ↔ tools until the model answers, then the number guard.
+ * Provider-neutral: works the same with the scripted demo model and with a real LLM.
+ */
+import type { Lang } from "@/i18n";
+import type { Store } from "../store/types";
+import { checkNumbers, collectNumbers, extractNumbers } from "./guard";
+import { revisePrompt, systemPrompt } from "./prompt";
+import { takeQuestion } from "./limit";
+import { executeTool, toolSpecs, type ToolContext } from "./tools";
+import type { ChatModel, ChatState, ChronosReply, ModelTurn, Proposal, SimRef, SourcesUsed, ToolResult, TraceEntry } from "./types";
+
+export const MAX_MESSAGE_CHARS = 2000;
+/** Model calls per owner message, tool rounds and the one rewrite included. */
+const MAX_STEPS = 8;
+/** Earlier messages sent along. Older ones are dropped; simulations stay reachable by id. */
+const HISTORY_TURNS = 12;
+
+export interface RunArgs {
+  store: Store;
+  model: ChatModel;
+  lang: Lang;
+  state: ChatState;
+  message: string;
+  today: string;
+  /** Paid-model questions per business per day. */
+  dailyLimit?: number;
+}
+
+export async function runChronos({ store, model, lang, state, message, today, dailyLimit }: RunArgs): Promise<ChronosReply> {
+  const text = (message ?? "").trim();
+  if (!text) return { ok: false, error: "empty" };
+  if (text.length > MAX_MESSAGE_CHARS) return { ok: false, error: "too_long" };
+  if (!(await store.getUser())) return { ok: false, error: "signed_out" };
+  const biz = await store.getMyBusiness();
+  if (!biz || biz.status !== "active") return { ok: false, error: "no_business" };
+  if (biz.economicModel !== "capacity_service") return { ok: false, error: "not_cafe" };
+  if (model.kind === "llm" && !takeQuestion(biz.id, today, dailyLimit)) return { ok: false, error: "daily_limit" };
+
+  const sims: SimRef[] = [...(state.sims ?? [])].slice(-20);
+  let propSeq = 0;
+  const ctx: ToolContext = {
+    store,
+    currency: biz.currency,
+    today,
+    sims,
+    nextId: (prefix) => (prefix === "sim" ? `sim_${sims.length + 1}` : `prop_${Date.now().toString(36)}_${propSeq++}`),
+  };
+
+  // What the answer may cite: tool inputs and outputs of this turn, earlier turns' tool numbers, and the owner's own words.
+  const allowedThisTurn = new Set<number>();
+  const allowed = new Set<number>();
+  for (const t of state.turns ?? []) {
+    if (t.role === "user") for (const n of extractNumbers(t.text, lang)) allowed.add(n.value);
+    for (const n of t.allowed ?? []) if (Number.isFinite(n)) allowed.add(n);
+  }
+  for (const n of extractNumbers(text, lang)) allowed.add(n.value);
+
+  const turns: ModelTurn[] = (state.turns ?? []).slice(-HISTORY_TURNS).map((t) =>
+    t.role === "user" ? { role: "user" as const, text: t.text } : { role: "assistant" as const, text: t.text, toolCalls: [] },
+  );
+  // A history must start with the owner.
+  while (turns[0] && turns[0].role !== "user") turns.shift();
+  if (sims.length) {
+    const list = sims.map((s) => `${s.id}: ${s.name}`).join("; ");
+    turns.push({ role: "user", text: `[App note, not from the owner] Simulations earlier in this conversation: ${list}. Use get_result to see one again.` });
+  }
+  turns.push({ role: "user", text });
+
+  const system = systemPrompt(lang);
+  const tools = toolSpecs();
+  const trace: TraceEntry[] = [];
+  const proposals: Proposal[] = [];
+  const newSims: SimRef[] = [];
+  let profile: SourcesUsed["profile"] = null;
+  const assumed = new Set<string>();
+  const usedSims = new Map<string, string>();
+  let revised = false;
+
+  for (let step = 0; step < MAX_STEPS; step++) {
+    let reply;
+    try {
+      reply = await model.reply({ system, turns, tools, lang });
+    } catch {
+      return { ok: false, error: "provider_failed" };
+    }
+    if (reply.stop === "refusal") return { ok: false, error: "refused" };
+
+    if (reply.toolCalls.length > 0) {
+      turns.push({ role: "assistant", text: reply.text, toolCalls: reply.toolCalls, raw: reply.raw });
+      const results: ToolResult[] = [];
+      for (const call of reply.toolCalls) {
+        const out = await executeTool(ctx, call.name, call.input);
+        trace.push({ tool: call.name, ok: !out.isError, summary: out.summary });
+        if (!out.isError) {
+          collectNumbers(call.input, allowedThisTurn);
+          collectNumbers(out.output, allowedThisTurn);
+        }
+        if (out.sim) {
+          newSims.push(out.sim);
+          usedSims.set(out.sim.id, out.sim.name);
+        }
+        if (call.name === "get_result" && !out.isError) {
+          const id = (call.input as { simulationId: string }).simulationId;
+          usedSims.set(id, sims.find((s) => s.id === id)?.name ?? id);
+        }
+        if (out.proposal) proposals.push(out.proposal);
+        if (out.profileSources) profile = out.profileSources;
+        for (const k of out.assumedKeys ?? []) assumed.add(k);
+        results.push({ id: call.id, name: call.name, output: out.output, isError: out.isError });
+      }
+      turns.push({ role: "tool", results });
+      continue;
+    }
+
+    const answer = reply.text.trim().replace(/\*\*(.+?)\*\*/g, "$1");
+    const guard = checkNumbers(answer, lang, [...allowed, ...allowedThisTurn]);
+    // One rewrite for a real model. The demo model is scripted from tool results, so it cannot drift.
+    if (!guard.ok && model.kind === "llm" && !revised && step < MAX_STEPS - 1) {
+      revised = true;
+      turns.push({ role: "assistant", text: answer, toolCalls: [], raw: reply.raw });
+      turns.push({ role: "user", text: revisePrompt(guard.flags.map((f) => f.text)) });
+      continue;
+    }
+    return {
+      ok: true,
+      text: answer,
+      flags: guard.flags,
+      revised,
+      trace,
+      proposals,
+      sims: newSims,
+      sources: { profile, assumedInSims: [...assumed], simulations: [...usedSims].map(([id, name]) => ({ id, name })) },
+      allowed: [...allowedThisTurn].slice(0, 400),
+      mode: model.kind,
+      model: model.label,
+    };
+  }
+  return { ok: false, error: "provider_failed" };
+}
