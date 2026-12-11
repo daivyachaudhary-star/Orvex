@@ -1,0 +1,78 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getI18n } from "@/i18n/server";
+import { fill } from "@/i18n";
+import { getStore } from "@/lib/store";
+import { makeFormatter } from "@/lib/format";
+import { basisCode } from "@/lib/onboarding/cafe";
+import { Card, HeroCard } from "@/components/ui/card";
+import { SourceBadge } from "@/components/ui/source-badge";
+import { buttonClass } from "@/components/ui/button";
+
+/** Order facts are shown in. Unknown keys go last, so a new industry's facts still appear. */
+const ORDER = ["opening_hours", "customers_per_day", "avg_spend_gross", "revenue_monthly_gross", "staff_on_shift", "staff_hourly_cost", "fixed_costs_monthly", "food_cost_share", "vat_rate", "demand_day_shape"];
+
+export default async function ProfilePage() {
+  const store = getStore();
+  if (!(await store.getUser())) redirect("/login");
+  const biz = await store.getMyBusiness();
+  const { lang, t } = await getI18n();
+  if (!biz || biz.status !== "active") {
+    return (
+      <Card className="mx-auto mt-8 max-w-md text-center">
+        <p className="mb-4">{t.profile.noBusiness}</p>
+        <Link href="/onboarding" className={buttonClass("primary")}>{t.landing.cta}</Link>
+      </Card>
+    );
+  }
+  const [facts, goals] = await Promise.all([store.currentFacts(biz.id), store.goals(biz.id)]);
+  facts.sort((a, b) => (ORDER.indexOf(a.key) + 1 || 99) - (ORDER.indexOf(b.key) + 1 || 99));
+  const fmt = makeFormatter(t, lang, biz.currency);
+  const assumed = facts.filter((f) => f.source === "default").length;
+
+  return (
+    <div className="grid gap-4">
+      <HeroCard>
+        <p className="text-xs font-bold uppercase tracking-[0.08em] text-[#a9e3e6]">{t.profile.title}</p>
+        <h1 className="mt-2 text-[32px] font-extrabold tracking-[-0.03em]">{biz.name}</h1>
+        <p className="mt-2 max-w-xl text-[15px] text-[#cfe6e7]">{assumed > 0 ? fill(t.profile.assumedCount, { n: assumed }) : t.profile.allYours}</p>
+      </HeroCard>
+      <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+        <Card>
+          <ul className="divide-y divide-border">
+            {facts.map((f) => (
+              <li key={f.key} className="grid gap-1.5 py-3.5 first:pt-0 last:pb-0 sm:grid-cols-[1fr_auto] sm:items-start">
+                <div>
+                  <div className="text-[13px] font-bold text-muted-foreground">{t.profile.facts[f.key] ?? f.key}</div>
+                  <div className="text-[15.5px] font-semibold">{fmt.formatFact(f)}</div>
+                  {f.source === "default" && f.basis && (
+                    <div className="mt-1 text-[12.5px] text-muted-foreground">{t.sources.basis}: {(() => { const c = basisCode(f.basis); return c ? t.sources.bases[c] : f.basis; })()}</div>
+                  )}
+                </div>
+                <SourceBadge source={f.source} t={t} />
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <div className="grid content-start gap-4">
+          <Card>
+            <h2 className="mb-3 text-[15px] font-extrabold">{t.profile.goals}</h2>
+            {goals.length === 0 ? (
+              <p className="text-muted-foreground">{t.profile.noGoals}</p>
+            ) : (
+              <ul className="flex flex-wrap gap-2">
+                {goals.map((g) => (
+                  <li key={g} className="rounded-full bg-accent-soft px-3 py-1 text-[13px] font-bold text-accent-ink">{t.onboarding.goals.options[g] ?? g}</li>
+                ))}
+              </ul>
+            )}
+          </Card>
+          <Card className="bg-accent-soft">
+            <h2 className="text-[15px] font-extrabold text-accent-ink">{t.profile.nextTitle}</h2>
+            <p className="mt-1 text-[14px] text-muted-foreground">{t.profile.nextBody}</p>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

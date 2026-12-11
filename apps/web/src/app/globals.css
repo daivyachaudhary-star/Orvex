@@ -1,0 +1,44 @@
+@import "tailwindcss";
+@import "./theme.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-deep: var(--accent-deep);
+  --color-on-accent: var(--on-accent);
+  --radius-card: var(--radius-card);
+  --radius-control: var(--radius-control);
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+html { background: var(--background); color: var(--foreground); }
+body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; transition: background-color .45s var(--ease), color .45s var(--ease); }
+:where(button, a, input, select, [tabindex]):focus-visible { outline: none; box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ring); }
+
+/* Dark hero card with a faint grid and a glow in the corner. */
+.hero-grid {
+  color: #eef7f7;
+  background:
+    linear-gradient(90deg, rgb(255 255 255 / .05) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(rgb(255 255 255 / .05) 1px, transparent 1px) 0 0 / 28px 28px,
+    radial-gradient(80% 120% at 100% 0%, color-mix(in srgb, var(--accent-bright) 55%, transparent), transparent 70%),
+    var(--accent-deep);
+}
+
+/* Titles rise in word by word. */
+@keyframes rise { from { opacity: 0; transform: translateY(0.4em); } to { opacity: 1; transform: none; } }
+.rise > span { display: inline-block; animation: rise .7s var(--ease) both; }
+@keyframes fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.fade-up { animation: fade-up .45s var(--ease) both; }
+@media (prefers-reduced-motion: reduce) { .rise > span, .fade-up { animation: none; } }

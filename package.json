@@ -1,0 +1,11 @@
+{
+  "name": "orvex",
+  "private": true,
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "dev": "npm run dev -w @platform/web",
+    "build": "npm run build -w @platform/web",
+    "test": "npm test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  }
+}
