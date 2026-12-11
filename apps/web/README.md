@@ -1,4 +1,4 @@
-# Web app (Parts 2 and 3)
+# Web app (Parts 2, 3 and 4)
 
 Next.js 16 + Supabase. Owner signs in with an email link, picks their business type, answers about ten questions, and gets a business profile where every number is tagged **You told us**, **Assumed** or **Verified**.
 
@@ -17,7 +17,13 @@ src/app/simulate/      the "Try a change" screen: staffing and opening-hours sce
 
 `/simulate` loads the owner's current facts, turns them into the café engine's input (`cafeFactsToEngineInput`), and runs one what-if as a server action. The engine does every calculation; the app only formats. Each result shows today vs the change with p10/p50/p90, the engine's verdict, its warnings (translated by code and `params`), the assumptions that move the answer most, the hours that change, and every assumption with its source tag and basis. Every profile number can be changed at `/profile/edit/<key>` (linked from the profile and from each assumption in a result). A change is stored as a new fact version tagged `user_provided`; the old version is kept. Two optional numbers, customers one person serves per hour and running cost per open hour, replace the engine's own defaults once the owner adds them.
 
-Nothing is saved yet: storing runs with the fact versions they used comes with the decision log (Part 4).
+Runs are not saved on their own; a run is saved when the owner records it as a decision (Part 4).
+
+## Decision log (Part 4)
+
+Under a result, **Record this decision** saves the change, a start date and a check-in date (14/30/60/90 days, default 30). The server runs the scenario again (the engine is deterministic for the same inputs and seed) and pins that result, never the browser's copy: p10/p50/p90 for profit, revenue, staff cost, customers served, customers not served and staff hours, with and without the change; every assumption with its source tag and basis; the engine id, version, seed and input digest; and the id and version of every fact read. A database trigger refuses any later edit to the pinned prediction.
+
+`/decisions` lists them with their check-in state. On `/decisions/<id>` the owner enters actual numbers (revenue, staff cost; customers and staff hours optional), as an average week or as totals for the period, revenue with or without VAT. They are stored per week as `user_provided` facts (`actual.*`, `as_of` = end of the period) and as a snapshot on the decision. The comparison (`src/lib/decisions/compare.ts`, pure) says inside / below / above the 80% range for each number (±5% where the model gave a single number, e.g. staff cost from a fixed rota), and ranks likely explanations: numbers the owner gave beat guesses, our own guesses (`default`) come before the owner's numbers, then by how much each assumption moved profit in the original run. Customers and staff hours let it tell "fewer customers" from "smaller spend" and "different rota" from "different hourly cost"; without them it says so. A check-in needs at least one full week since the start and can be corrected later.
 
 ## Run it
 
@@ -29,7 +35,7 @@ Tests: `npm test` (from `apps/web`) runs the migration on an in-process Postgres
 
 ## Connect Supabase
 
-1. In the Supabase dashboard: **SQL Editor → New query**, paste the whole of `supabase/migrations/20261211000000_core.sql`, **Run**.
+1. In the Supabase dashboard: **SQL Editor → New query**, paste the whole of `supabase/migrations/20261211000000_core.sql`, **Run**. Then do the same with `20261212000000_decision_log.sql`.
 2. **Authentication → URL Configuration**: set Site URL to the app's address and add `<address>/auth/callback` to Redirect URLs.
 3. **Project Settings → API**: copy the Project URL and the `anon` `public` key into the hosting environment (or `.env.local` locally) as `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and set `NEXT_PUBLIC_SITE_URL`. See `.env.example`.
 
@@ -44,4 +50,6 @@ Never use the `service_role` key in this app. The `anon` key is safe in the brow
 - Estonian and Russian text is a draft by Claude: have a native speaker read it before real owners see it.
 - Regional defaults are placeholders, labelled as such. Only Estonia and a generic EU set exist.
 - Customers are spread over the day with a typical café pattern until hourly till data exists.
-- Simulation runs are not stored; the decision log (Part 4) will store them with the fact versions they used.
+- Only runs recorded as decisions are stored. A decision can't yet be marked reverted or dropped from the screens (the database allows it).
+- The comparison checks one average week against the engine's weekly range. Seasonality (December vs March) is not modelled, so a check-in across holidays can land outside for reasons no assumption explains.
+- Check-in numbers are not yet fed back into the profile; they are stored as `actual.*` facts so a later part can calibrate customer numbers from them.
