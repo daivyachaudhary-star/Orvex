@@ -1,10 +1,12 @@
 import type { Driver, Engine, EngineResult, RunOptions, Verdict, Warning } from "../../core/engine";
 import { digest } from "../../core/digest";
-import { isUncertain } from "../../core/provenance";
+import { isUncertain, type Range } from "../../core/provenance";
 import { createRng, sampleNormal, sampleTriangular } from "../../core/random";
 import { summarize, summarizeDelta, type SimulatedDelta, type SimulatedRange } from "../../core/stats";
 import {
   UNCERTAIN_KEYS,
+  priceFactors,
+  resolvePricing,
   buildPlan,
   evaluateWeek,
   resolveParams,
@@ -20,12 +22,32 @@ import { CafeInputSchema, CafeScenarioSchema, WEEKDAYS, type CafeInput, type Caf
 
 export const ENGINE_ID = "cafe-hourly";
 /** Bump on any change that can move a number. Stored with every result. */
-export const ENGINE_VERSION = "0.1.0";
+export const ENGINE_VERSION = "0.2.0";
 export const DEFAULT_SEED = 20261211;
 export const DEFAULT_RUNS = 2000;
 
+/** What a price scenario rests on, for the screens to explain and to suggest a test. */
+export interface PricingDetail {
+  priceChange: number;
+  /** False when the scenario changes staffing or hours too; then there is no price-only break-even. */
+  priceOnly: boolean;
+  /** Change in items sold of the repriced items at the low, most-likely and high elasticity. */
+  itemsSoldChange: { atLow: number; atMostLikely: number; atHigh: number };
+  /**
+   * The elasticity at which the whole scenario breaks even on weekly profit, other assumptions at
+   * their most-likely value. Null when the scenario has other changes too, or no break-even exists
+   * between -10 and 0.
+   */
+  breakEvenElasticity: number | null;
+  /** The same break-even as a change in items sold of the repriced items: what a price test should measure. */
+  breakEvenItemsSoldChange: number | null;
+  elasticitySource: "verified" | "user_provided" | "default";
+}
+
 export interface CafeDetail {
   period: "week";
+  /** Present only for scenarios with a price change. */
+  pricing?: PricingDetail;
   /** Hour-by-hour view at the most-likely value of every assumption, no random noise. Not a percentile. */
   hourlyAtMostLikely: { basis: "most_likely_assumptions"; baseline: HourRow[]; scenario: HourRow[] };
 }
@@ -42,6 +64,7 @@ const METRICS: Array<{ key: keyof WeekTotals; unit: (cur: string) => string; dp?
   { key: "coversLostToCapacity", unit: () => "covers/week", dp: 0 },
   { key: "coversLostToClosedHours", unit: () => "covers/week", dp: 0 },
   { key: "labourShareOfRevenue", unit: () => "share", dp: 4 },
+  { key: "avgSpendPerCover", unit: (c) => `${c}/cover` },
   { key: "openHours", unit: () => "hours/week", dp: 0 },
   { key: "staffHours", unit: () => "staff-hours/week", dp: 0 },
 ];
@@ -52,7 +75,8 @@ function mostLikelyDraw(p: ResolvedParams, plan: WeekPlan): Draw {
   const d = Object.fromEntries(UNCERTAIN_KEYS.map((k) => [k, p.ranges[k].mode])) as Record<UncertainKey, number>;
   const newHourOwn = new Map<string, number>();
   for (const [k, nh] of plan.newHours) if (nh.ownEstimate) newHourOwn.set(k, nh.ownEstimate.mode);
-  return { ...d, noise: null, newHourOwn };
+  const price = p.pricing ? { elasticity: p.pricing.elasticity.mode, salesShare: p.pricing.salesShare.mode } : undefined;
+  return { ...d, noise: null, newHourOwn, ...(price ? { price } : {}) };
 }
 
 function randomDraw(rng: () => number, p: ResolvedParams, plan: WeekPlan): Draw {
@@ -60,7 +84,11 @@ function randomDraw(rng: () => number, p: ResolvedParams, plan: WeekPlan): Draw 
   const noise = WEEKDAYS.map(() => Array.from({ length: 24 }, () => sampleNormal(rng)));
   const newHourOwn = new Map<string, number>();
   for (const [k, nh] of plan.newHours) if (nh.ownEstimate) newHourOwn.set(k, sampleTriangular(rng, nh.ownEstimate));
-  return { ...d, noise, newHourOwn };
+  // Drawn last, so scenarios without a price change see exactly the random stream of engine 0.1.0.
+  const price = p.pricing
+    ? { elasticity: sampleTriangular(rng, p.pricing.elasticity), salesShare: sampleTriangular(rng, p.pricing.salesShare) }
+    : undefined;
+  return { ...d, noise, newHourOwn, ...(price ? { price } : {}) };
 }
 
 /** One-at-a-time swing: each uncertain assumption at low and high, others at most-likely, no noise. */
@@ -80,6 +108,21 @@ function drivers(plan: WeekPlan, p: ResolvedParams, compare: boolean, cur: strin
     const swing = Math.abs(atHigh - atLow);
     if (swing < 0.005) continue;
     out.push({ key: k, label: meta.get(k) ?? k, atLow: r2(atLow), atHigh: r2(atHigh), swing: r2(swing), unit: `${cur}/week` });
+  }
+  if (p.pricing && base.price) {
+    const pr = p.pricing;
+    const swings: Array<[string, Range, (v: number) => Draw]> = [
+      ["priceElasticity", pr.elasticity, (v) => ({ ...base, price: { ...base.price!, elasticity: v } })],
+      ["priceSalesShare", pr.salesShare, (v) => ({ ...base, price: { ...base.price!, salesShare: v } })],
+    ];
+    for (const [key, r, at] of swings) {
+      if (!isUncertain(r)) continue;
+      const atLow = headline(at(r.low));
+      const atHigh = headline(at(r.high));
+      const swing = Math.abs(atHigh - atLow);
+      if (swing < 0.005) continue;
+      out.push({ key, label: meta.get(key) ?? key, atLow: r2(atLow), atHigh: r2(atHigh), swing: r2(swing), unit: `${cur}/week` });
+    }
   }
   return out.sort((a, b) => b.swing - a.swing);
 }
@@ -102,6 +145,7 @@ export function simulateCafe(rawInput: unknown, rawScenario: unknown, options: R
 
   const cur = input.business.currency;
   const p = resolveParams(input);
+  resolvePricing(input, scenario, p);
   const plan = buildPlan(input, scenario, p.minStaffWhenOpen);
   const hasChanges = scenario.changes.length > 0;
 
@@ -140,6 +184,29 @@ export function simulateCafe(rawInput: unknown, rawScenario: unknown, options: R
         "This cut saves wages with no lost sales in the model, because the model only sees serving capacity. It does not see prep, cleaning, breaks, queue length or service quality. Check those with the owner before trusting the saving.",
     });
 
+  const pricing = p.pricing ? pricingDetail(plan, p, central, scenario) : undefined;
+  if (p.pricing) warnings.push(...pricingWarnings(p, input));
+
+  let verdict = verdictFor(delta[HEADLINE]!, hasChanges, (options.materialityShare ?? 0.005) * baselinePack.revenue!.p50);
+  // With an unmeasured elasticity whose guessed range contains the break-even, the sign of the answer
+  // is decided by that guess. Say "could go either way" rather than lend the guess false confidence.
+  const be = pricing?.breakEvenElasticity;
+  const el = p.pricing?.elasticity;
+  if (
+    pricing &&
+    pricing.elasticitySource === "default" &&
+    be != null && el && be >= el.low && be <= el.high &&
+    (verdict === "likely_better" || verdict === "likely_worse")
+  ) {
+    verdict = "uncertain";
+    warnings.push({
+      code: "PRICE_VERDICT_HELD_BACK",
+      severity: "serious",
+      message:
+        "Whether this pays depends on how your customers react, and the break-even point sits inside our guessed range. We hold back a verdict until you have measured it.",
+    });
+  }
+
   return {
     source: "simulated",
     engine: { id: ENGINE_ID, version: ENGINE_VERSION, economicModel: "capacity_service" },
@@ -151,12 +218,13 @@ export function simulateCafe(rawInput: unknown, rawScenario: unknown, options: R
     baseline: baselinePack,
     scenario: pack("scenario"),
     delta,
-    verdict: verdictFor(delta[HEADLINE]!, hasChanges, (options.materialityShare ?? 0.005) * baselinePack.revenue!.p50),
+    verdict,
     drivers: drivers(plan, p, hasChanges, cur),
     assumptionsUsed: p.assumptions,
     warnings,
     detail: {
       period: "week",
+      ...(pricing ? { pricing } : {}),
       hourlyAtMostLikely: {
         basis: "most_likely_assumptions",
         baseline: evaluateWeek(plan, "baseline", p, central, true).rows,
@@ -188,13 +256,74 @@ function qualityWarnings(p: ResolvedParams, plan: WeekPlan, central: Draw): Warn
   return out;
 }
 
+function pricingDetail(plan: WeekPlan, p: ResolvedParams, central: Draw, scenario: CafeScenario): PricingDetail {
+  const pr = p.pricing!;
+  const items = (e: number) => r4(priceFactors(pr.priceChange, 1, e).itemsSold - 1);
+  const elasticitySource = p.assumptions.find((a) => a.key === "priceElasticity")!.source;
+  let breakEven: number | null = null;
+  // Only a price-only scenario has a break-even that is about the price alone.
+  const priceOnly = scenario.changes.every((c) => c.kind === "set_price");
+  if (priceOnly) {
+    const delta = (e: number) => {
+      const d: Draw = { ...central, price: { ...central.price!, elasticity: e } };
+      return evaluateWeek(plan, "scenario", p, d).totals[HEADLINE] - evaluateWeek(plan, "baseline", p, d).totals[HEADLINE];
+    };
+    let lo = -10;
+    let hi = 0;
+    const fLo = delta(lo);
+    const fHi = delta(hi);
+    if (fLo !== 0 && fHi !== 0 && Math.sign(fLo) !== Math.sign(fHi)) {
+      for (let i = 0; i < 60; i++) {
+        const mid = (lo + hi) / 2;
+        if (Math.sign(delta(mid)) === Math.sign(fLo)) lo = mid;
+        else hi = mid;
+      }
+      breakEven = r4((lo + hi) / 2);
+    }
+  }
+  return {
+    priceChange: pr.priceChange,
+    priceOnly,
+    // Low elasticity (most negative) loses the most items on a rise.
+    itemsSoldChange: { atLow: items(pr.elasticity.low), atMostLikely: items(pr.elasticity.mode), atHigh: items(pr.elasticity.high) },
+    breakEvenElasticity: breakEven,
+    breakEvenItemsSoldChange: breakEven === null ? null : items(breakEven),
+    elasticitySource,
+  };
+}
+
+function pricingWarnings(p: ResolvedParams, input: CafeInput): Warning[] {
+  const out: Warning[] = [];
+  const pr = p.pricing!;
+  if (!input.assumptions.priceElasticity)
+    out.push({
+      code: "PRICE_REACTION_ASSUMED",
+      severity: "serious",
+      message:
+        "This result rests on a guess about how your customers react to a price change. Nobody has measured it for your café. Test the price on a few items for two weeks before changing the whole menu.",
+    });
+  if (Math.abs(pr.priceChange) > 0.25)
+    out.push({
+      code: "PRICE_CHANGE_LARGE",
+      severity: "caution",
+      message: "A change this large is outside what elasticity studies measure. Customers may react much more strongly than the range used here.",
+    });
+  out.push({
+    code: "PRICE_STEADY_STATE",
+    severity: "info",
+    message: "Shows a typical week after customers have adjusted. The first weeks can differ, and regulars may react slowly.",
+  });
+  return out;
+}
+
 const r2 = (x: number) => Math.round(x * 100) / 100;
+const r4 = (x: number) => Math.round(x * 10000) / 10000;
 
 export const cafeHourlyEngine: Engine<CafeInput, CafeScenario, CafeDetail> = {
   id: ENGINE_ID,
   version: ENGINE_VERSION,
   economicModel: "capacity_service",
-  description: "Hourly café economics: demand vs staffing capacity, labour and running costs, for staffing and opening-hours scenarios.",
+  description: "Hourly café economics: demand vs staffing capacity, labour and running costs, for staffing, opening-hours and price scenarios.",
   inputSchema: CafeInputSchema as any,
   scenarioSchema: CafeScenarioSchema as any,
   simulate: simulateCafe,
@@ -203,3 +332,4 @@ export const cafeHourlyEngine: Engine<CafeInput, CafeScenario, CafeDetail> = {
 export * from "./schema";
 export { DEFAULTS } from "./model";
 export type { HourRow, WeekTotals } from "./model";
+export { priceFactors } from "./model";

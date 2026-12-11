@@ -3,7 +3,7 @@
  * Anything not recognised is shown as stored, so nothing is ever hidden.
  */
 import { cafeHourly, type Warning } from "@platform/engines";
-import { NET_SPEND_BASIS_RE, OWN_DEMAND_BASIS, WEEKLY_FIXED_BASIS, basisCode } from "../onboarding/cafe";
+import { NET_SPEND_BASIS_RE, OWN_DEMAND_BASIS, PRICE_TEST_BASIS_RE, WEEKLY_FIXED_BASIS, basisCode } from "../onboarding/cafe";
 
 export type BasisCode =
   | "placeholder"
@@ -22,7 +22,9 @@ export type BasisCode =
   | "hourlyNoiseCv"
   | "minStaffWhenOpen"
   | "demandLevelVerified"
-  | "demandLevelEstimated";
+  | "demandLevelEstimated"
+  | "priceElasticity"
+  | "priceTestOwn";
 
 const ENGINE_DEFAULT_CODES = [
   "foodCostShare",
@@ -34,6 +36,7 @@ const ENGINE_DEFAULT_CODES = [
   "minStaffWhenOpen",
   "demandLevelVerified",
   "demandLevelEstimated",
+  "priceElasticity",
 ] as const;
 
 export function explainBasis(basis: string | undefined): { code: BasisCode; values: Record<string, string | number> } | null {
@@ -44,6 +47,8 @@ export function explainBasis(basis: string | undefined): { code: BasisCode; valu
   if (basis === WEEKLY_FIXED_BASIS) return { code: "fixedWeekly", values: {} };
   const spend = NET_SPEND_BASIS_RE.exec(basis);
   if (spend) return { code: spend[2] === "assumed" ? "spendNetAssumedVat" : "spendNetOwnVat", values: { vat: spend[1]! } };
+  const test = PRICE_TEST_BASIS_RE.exec(basis);
+  if (test) return { code: "priceTestOwn", values: { p: test[1]!, q: test[2]! } };
   for (const k of ENGINE_DEFAULT_CODES) if (cafeHourly.DEFAULTS[k].basis === basis) return { code: k, values: {} };
   return null;
 }

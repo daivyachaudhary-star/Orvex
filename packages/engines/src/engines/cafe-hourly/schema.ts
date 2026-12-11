@@ -53,6 +53,20 @@ export const CafeAssumptionsSchema = z
     closedHourRecapture: SourcedUncertainSchema.optional(),
     /** Covers in a newly opened hour, as a share of the nearest existing hour's covers. */
     newHourDemandFactor: SourcedUncertainSchema.optional(),
+    /**
+     * Price elasticity of demand for the café's items: % change in items sold per 1% change in price.
+     * Negative (a price rise sells fewer). Used only by price scenarios. Replace the default once
+     * the owner has measured it (for example with a two-week price test).
+     */
+    priceElasticity: SourcedUncertainSchema.optional(),
+  })
+  .superRefine((a, ctx) => {
+    const v = a.priceElasticity?.value;
+    if (v === undefined) return;
+    const hi = typeof v === "number" ? v : v.high;
+    const lo = typeof v === "number" ? v : v.low;
+    if (hi > 0 || lo < -10)
+      ctx.addIssue({ code: "custom", path: ["priceElasticity"], message: "price elasticity must be between -10 and 0" });
   })
   .default({});
 
@@ -104,6 +118,9 @@ export type CafeInput = z.infer<typeof CafeInputSchema>;
 
 const NewHourCoversSchema = SourcedUncertainSchema;
 
+/** Largest price cut and rise a scenario accepts. Elasticity estimates mean little far outside ±25%. */
+export const PRICE_CHANGE_LIMITS = { min: -0.5, max: 1 } as const;
+
 export const ScenarioChangeSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("set_staff"),
@@ -121,6 +138,16 @@ export const ScenarioChangeSchema = z.discriminatedUnion("kind", [
     /** Owner's own estimate of covers in each newly opened hour. Without it a default factor is used. */
     newHourCovers: NewHourCoversSchema.optional(),
   }),
+  z.object({
+    kind: z.literal("set_price"),
+    /** Relative price change on the affected items, e.g. 0.1 for +10%, -0.05 for −5%. Applies every day. */
+    priceChange: z.number().min(PRICE_CHANGE_LIMITS.min).max(PRICE_CHANGE_LIMITS.max),
+    /**
+     * Share of today's sales (excl. VAT) that the changed items make up, e.g. 0.6 for "coffee is
+     * about 60% of what we sell". Omit for the whole menu (1).
+     */
+    salesShare: SourcedUncertainSchema.optional(),
+  }),
 ]);
 
 export const CafeScenarioSchema = z.object({
@@ -136,7 +163,19 @@ export const CafeScenarioSchema = z.object({
       else if (c.open !== undefined && c.close! <= c.open)
         ctx.addIssue({ code: "custom", path: ["changes", i, "close"], message: "close must be after open" });
     }
+    if (c.kind === "set_price") {
+      if (c.priceChange === 0) ctx.addIssue({ code: "custom", path: ["changes", i, "priceChange"], message: "a price change of 0 changes nothing" });
+      const v = c.salesShare?.value;
+      if (v !== undefined) {
+        const lo = typeof v === "number" ? v : v.low;
+        const hi = typeof v === "number" ? v : v.high;
+        if (lo <= 0 || hi > 1)
+          ctx.addIssue({ code: "custom", path: ["changes", i, "salesShare"], message: "salesShare must be above 0 and at most 1" });
+      }
+    }
   });
+  if (s.changes.filter((c) => c.kind === "set_price").length > 1)
+    ctx.addIssue({ code: "custom", path: ["changes"], message: "one price change per scenario; run several scenarios to compare" });
 });
 
 export type ScenarioChange = z.infer<typeof ScenarioChangeSchema>;

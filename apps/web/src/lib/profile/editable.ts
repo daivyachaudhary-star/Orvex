@@ -11,7 +11,7 @@ import type { FactInput } from "../facts";
 const K = CAFE_FACT_KEYS;
 
 /** How a fact is edited. "pair" = weekday and weekend values. */
-export type EditKind = "hours" | "pair" | "pairInt" | "money" | "percent" | "number";
+export type EditKind = "hours" | "pair" | "pairInt" | "money" | "percent" | "number" | "priceTest";
 
 export interface EditableFact {
   key: string;
@@ -29,6 +29,11 @@ const Pair = z.object({ weekday: z.number().min(0).max(10_000), weekend: z.numbe
 const PairInt = z.object({ weekday: z.number().int().min(1).max(50), weekend: z.number().int().min(1).max(50) });
 const Money = (max: number) => z.number().positive().max(max);
 const Percent = (min: number, max: number) => z.number().min(min).max(max).transform((p) => p / 100);
+/** Entered as percentages; a price change under 2% is too small to read anything from two weeks of sales. */
+const PriceTest = z
+  .object({ priceChange: z.number().min(-50).max(100), itemsSoldChange: z.number().min(-95).max(200) })
+  .refine((v) => Math.abs(v.priceChange) >= 2, { message: "price change too small to measure" })
+  .transform((v) => ({ priceChange: v.priceChange / 100, itemsSoldChange: v.itemsSoldChange / 100 }));
 
 export const EDITABLE: EditableFact[] = [
   { key: K.openingHours, kind: "hours", unit: "hours", schema: Hours },
@@ -43,12 +48,13 @@ export const EDITABLE: EditableFact[] = [
   // Not asked at onboarding; the engine uses a default until the owner gives their own.
   { key: K.coversPerStaffHour, kind: "number", unit: "customers/staff-hour", schema: z.number().positive().max(200) },
   { key: K.runningCostPerOpenHour, kind: "money", unit: "CUR/hour", schema: z.number().min(0).max(1_000) },
+  { key: K.priceTest, kind: "priceTest", unit: "share change", schema: PriceTest },
 ];
 
 export const findEditable = (key: string) => EDITABLE.find((e) => e.key === key);
 
 /** Optional facts the profile offers to add when they are missing. */
-export const OPTIONAL_KEYS: string[] = [K.revenueMonthlyGross, K.coversPerStaffHour, K.runningCostPerOpenHour];
+export const OPTIONAL_KEYS: string[] = [K.revenueMonthlyGross, K.coversPerStaffHour, K.runningCostPerOpenHour, K.priceTest];
 
 /** Engine assumption or input → the profile fact that sets it. */
 export const ASSUMPTION_FACT: Record<string, string> = {
@@ -61,6 +67,7 @@ export const ASSUMPTION_FACT: Record<string, string> = {
   fixedCostsWeekly: K.fixedCostsMonthly,
   coversPerStaffHour: K.coversPerStaffHour,
   runningCostPerOpenHour: K.runningCostPerOpenHour,
+  priceElasticity: K.priceTest,
 };
 
 const mid = (v: unknown): unknown => (typeof v === "object" && v !== null && "mode" in v ? (v as Range).mode : v);
@@ -73,6 +80,10 @@ export function formValue(e: EditableFact, current: unknown): unknown {
     return { weekday: mid(c.weekday), weekend: mid(c.weekend) };
   }
   if (e.kind === "percent") return Math.round((mid(current) as number) * 1000) / 10;
+  if (e.kind === "priceTest") {
+    const c = current as { priceChange: number; itemsSoldChange: number };
+    return { priceChange: Math.round(c.priceChange * 1000) / 10, itemsSoldChange: Math.round(c.itemsSoldChange * 1000) / 10 };
+  }
   return mid(current);
 }
 

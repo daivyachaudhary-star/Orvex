@@ -8,7 +8,7 @@ export type Weekday = (typeof WEEKDAYS)[number];
 export const WEEKDAYS_MON_FRI: Weekday[] = ["mon", "tue", "wed", "thu", "fri"];
 export const WEEKEND: Weekday[] = ["sat", "sun"];
 
-export type ScenarioKind = "staffing" | "hours";
+export type ScenarioKind = "staffing" | "hours" | "price";
 
 export interface StaffChangeDraft {
   kind: "set_staff";
@@ -29,7 +29,20 @@ export interface HoursChangeDraft {
   newHourCovers?: { low: number; high: number } | null;
 }
 
-export type ChangeDraft = StaffChangeDraft | HoursChangeDraft;
+export interface PriceChangeDraft {
+  kind: "set_price";
+  /** Price change in percent, e.g. 10 for +10%. */
+  percent: number;
+  /** Whole menu, or part of it (e.g. coffee and drinks). */
+  scope: "all" | "part";
+  /** For "part": the share of today's sales those items make up, in percent. */
+  sharePercent: number;
+}
+
+/** Price changes the screens accept, in percent. The engine accepts more, but beyond ±30% its studies say little. */
+export const PRICE_PERCENT = { min: -30, max: 30 } as const;
+
+export type ChangeDraft = StaffChangeDraft | HoursChangeDraft | PriceChangeDraft;
 
 export interface ScenarioDraft {
   kind: ScenarioKind;
@@ -96,6 +109,15 @@ export function presetsFor(today: DayToday[]): Preset[] {
   const sun = today.find((d) => d.day === "sun");
   if (sun && !sun.closed) out.push({ id: "hoursCloseSunday", kind: "hours", values: {}, changes: [{ kind: "set_hours", days: ["sun"], closed: true, open: sun.open, close: sun.close }] });
   else if (sun) out.push({ id: "hoursOpenSunday", kind: "hours", values: { open: 10, close: 16 }, changes: [{ kind: "set_hours", days: ["sun"], closed: false, open: 10, close: 16 }] });
+
+  // Prices: always offered; they don't depend on the week's shape.
+  const price = (id: string, percent: number, scope: "all" | "part" = "all", sharePercent = 50): Preset => ({
+    id,
+    kind: "price",
+    values: { p: percent, share: sharePercent },
+    changes: [{ kind: "set_price", percent, scope, sharePercent }],
+  });
+  out.push(price("priceAllPlus5", 5), price("priceAllPlus10", 10), price("priceDrinksPlus10", 10, "part", 50), price("priceAllMinus5", -5));
   return out;
 }
 
@@ -106,14 +128,24 @@ export function blankChange(kind: ScenarioKind, today: DayToday[]): ChangeDraft 
   const days = wk.length ? wk.map((d) => d.day) : first ? [first.day] : (["mon"] as Weekday[]);
   const open = first?.open ?? 9;
   const close = first?.close ?? 17;
+  if (kind === "price") return { kind: "set_price", percent: 5, scope: "all", sharePercent: 50 };
   if (kind === "staffing") return { kind: "set_staff", days, fromHour: open, toHour: close, staff: first?.staff ?? 1 };
   return { kind: "set_hours", days, closed: false, open, close };
 }
 
 /** Problems the owner can fix before running. Keys are translation keys. */
-export function draftProblems(draft: ScenarioDraft): Array<{ index: number; problem: "noDays" | "hoursOrder" | "coversOrder" }> {
-  const out: Array<{ index: number; problem: "noDays" | "hoursOrder" | "coversOrder" }> = [];
+export type DraftProblem = "noDays" | "hoursOrder" | "coversOrder" | "priceZero" | "priceRange" | "shareRange" | "onePrice";
+
+export function draftProblems(draft: ScenarioDraft): Array<{ index: number; problem: DraftProblem }> {
+  const out: Array<{ index: number; problem: DraftProblem }> = [];
   draft.changes.forEach((c, index) => {
+    if (c.kind === "set_price") {
+      if (!Number.isFinite(c.percent) || c.percent === 0) out.push({ index, problem: "priceZero" });
+      else if (c.percent < PRICE_PERCENT.min || c.percent > PRICE_PERCENT.max) out.push({ index, problem: "priceRange" });
+      if (c.scope === "part" && (!Number.isFinite(c.sharePercent) || c.sharePercent < 1 || c.sharePercent > 100)) out.push({ index, problem: "shareRange" });
+      if (draft.changes.filter((x) => x.kind === "set_price").length > 1) out.push({ index, problem: "onePrice" });
+      return;
+    }
     if (c.days.length === 0) out.push({ index, problem: "noDays" });
     if (c.kind === "set_staff" && c.toHour <= c.fromHour) out.push({ index, problem: "hoursOrder" });
     if (c.kind === "set_hours" && !c.closed && c.close <= c.open) out.push({ index, problem: "hoursOrder" });
@@ -128,6 +160,12 @@ export function draftToEngineScenario(draft: ScenarioDraft, name: string) {
     name,
     changes: draft.changes.map((c) => {
       if (c.kind === "set_staff") return { kind: c.kind, days: c.days, fromHour: c.fromHour, toHour: c.toHour, staff: c.staff };
+      if (c.kind === "set_price")
+        return {
+          kind: c.kind,
+          priceChange: c.percent / 100,
+          ...(c.scope === "part" ? { salesShare: { value: c.sharePercent / 100, source: "user_provided" as const } } : {}),
+        };
       if (c.closed) return { kind: c.kind, days: c.days };
       const own = c.newHourCovers;
       return {

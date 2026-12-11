@@ -20,6 +20,8 @@ export type UncertainKey = (typeof UNCERTAIN_KEYS)[number];
 
 export interface ResolvedParams {
   ranges: Record<UncertainKey, Range>;
+  /** Present only when the scenario changes prices. */
+  pricing?: ResolvedPricing;
   hourlyNoiseCv: number;
   staffHourlyCost: number;
   fixedCostsWeekly: number;
@@ -27,12 +29,24 @@ export interface ResolvedParams {
   assumptions: AssumptionRecord[];
 }
 
+export interface ResolvedPricing {
+  /** e.g. 0.1 for +10%. */
+  priceChange: number;
+  /** Share of today's net sales the changed items make up. 1 = whole menu. */
+  salesShare: Range;
+  /** Negative: % change in items sold per 1% price change. */
+  elasticity: Range;
+}
+
+export const PRICE_KEYS = ["priceElasticity", "priceSalesShare"] as const;
+export type PriceKey = (typeof PRICE_KEYS)[number];
+
 interface Meta {
   label: string;
   unit: string;
 }
 
-const META: Record<UncertainKey | "hourlyNoiseCv" | "staffHourlyCost" | "fixedCostsWeekly" | "minStaffWhenOpen", Meta> = {
+const META: Record<UncertainKey | PriceKey | "hourlyNoiseCv" | "staffHourlyCost" | "fixedCostsWeekly" | "minStaffWhenOpen", Meta> = {
   demandLevel: { label: "Real traffic vs stated demand curve", unit: "multiplier" },
   avgTicketNet: { label: "Average spend per cover (net of VAT)", unit: "CUR" },
   foodCostShare: { label: "Food and drink cost share", unit: "share of revenue" },
@@ -44,6 +58,8 @@ const META: Record<UncertainKey | "hourlyNoiseCv" | "staffHourlyCost" | "fixedCo
   staffHourlyCost: { label: "Loaded cost per staff hour", unit: "CUR/hour" },
   fixedCostsWeekly: { label: "Fixed costs per week", unit: "CUR/week" },
   minStaffWhenOpen: { label: "Minimum staff while open", unit: "staff" },
+  priceElasticity: { label: "How strongly customers react to price (price elasticity)", unit: "% sold per 1% price" },
+  priceSalesShare: { label: "Share of sales the repriced items make up", unit: "share of sales" },
 };
 
 /**
@@ -60,7 +76,48 @@ export const DEFAULTS = {
   minStaffWhenOpen: { value: 1, basis: "Someone must be on the floor while open" },
   demandLevelVerified: { value: { low: 0.95, mode: 1, high: 1.05 }, basis: "Demand curve is from till data; ±5% for drift since the export" },
   demandLevelEstimated: { value: { low: 0.85, mode: 1, high: 1.15 }, basis: "Demand curve includes owner estimates; ±15% until till data replaces it" },
+  /**
+   * [Most likely] a fair starting range, [I'm guessing] for any one café. Andreyeva, Long & Brownell
+   * (2010, Am J Public Health 100:216, doi:10.2105/AJPH.2008.151415) review 13 US estimates for
+   * "food away from home": mean -0.81, range -0.23 to -1.76. Those are whole-category numbers;
+   * a single café competes with the one next door, so its own customers can react more strongly,
+   * hence the low end of -2.0.
+   */
+  priceElasticity: {
+    value: { low: -2, mode: -0.8, high: -0.2 },
+    basis: "Studies of eating out average -0.8 (range -0.2 to -1.8, Andreyeva et al. 2010); one café can be more sensitive. A guess about your customers until you test a price",
+  },
 } as const;
+
+/**
+ * Constant-elasticity demand on the repriced items: items sold × (1 + priceChange)^elasticity.
+ * The lost (or gained) items come as fewer (or more) customers; the rest of the menu is untouched.
+ * Returns the multiplier on customers and on spend per customer. Food cost per customer does not
+ * change, because ingredients cost the same whatever the menu price.
+ */
+export function priceFactors(priceChange: number, salesShare: number, elasticity: number): { volume: number; spend: number; itemsSold: number } {
+  const itemsSold = Math.pow(1 + priceChange, elasticity);
+  const volume = 1 - salesShare + salesShare * itemsSold;
+  const spend = (1 - salesShare + salesShare * (1 + priceChange) * itemsSold) / volume;
+  return { volume, spend, itemsSold };
+}
+
+/** Adds the price assumptions to the resolved parameters when the scenario has a price change. */
+export function resolvePricing(input: CafeInput, scenario: CafeScenario, p: ResolvedParams): void {
+  const change = scenario.changes.find((c) => c.kind === "set_price");
+  if (!change || change.kind !== "set_price") return;
+  const cur = input.business.currency;
+  const given = input.assumptions.priceElasticity;
+  const elasticity = given ? toRange(given.value) : DEFAULTS.priceElasticity.value;
+  p.assumptions.push(
+    given
+      ? record("priceElasticity", given.value, given.source, given.basis, cur)
+      : record("priceElasticity", DEFAULTS.priceElasticity.value, "default", DEFAULTS.priceElasticity.basis, cur),
+  );
+  const share = change.salesShare;
+  if (share) p.assumptions.push(record("priceSalesShare", share.value, share.source, share.basis, cur));
+  p.pricing = { priceChange: change.priceChange, salesShare: share ? toRange(share.value) : { low: 1, mode: 1, high: 1 }, elasticity };
+}
 
 function record(
   key: keyof typeof META,
@@ -202,6 +259,7 @@ export function buildPlan(input: CafeInput, scenario: CafeScenario, minStaff: nu
   let estimatedDefault = false;
 
   for (const c of scenario.changes) {
+    if (c.kind === "set_price") continue; // prices change demand, not the week's shape; see evaluateWeek
     for (const d of c.days) {
       const i = dayIdx(d);
       if (c.kind === "set_hours") {
@@ -290,6 +348,8 @@ export type Draw = Record<UncertainKey, number> & {
   noise: Grid<number> | null;
   /** Drawn own estimates for new hours, keyed "day:hour". */
   newHourOwn: Map<string, number>;
+  /** Drawn price assumptions; only when the scenario changes prices. */
+  price?: { elasticity: number; salesShare: number };
 };
 
 export interface HourRow {
@@ -319,6 +379,8 @@ export interface WeekTotals {
   coversLostToCapacity: number;
   coversLostToClosedHours: number;
   labourShareOfRevenue: number;
+  /** Net sales per customer served. */
+  avgSpendPerCover: number;
   openHours: number;
   staffHours: number;
 }
@@ -332,12 +394,16 @@ export function evaluateWeek(
 ): { totals: WeekTotals; rows: HourRow[] } {
   const state = which === "baseline" ? plan.baseline : plan.scenario;
   const cv = p.hourlyNoiseCv;
+  const pf =
+    which === "scenario" && p.pricing && draw.price
+      ? priceFactors(p.pricing.priceChange, draw.price.salesShare, draw.price.elasticity)
+      : { volume: 1, spend: 1 };
   const noiseAt = (i: number, h: number) => (draw.noise ? Math.max(0, 1 + cv * draw.noise[i]![h]!) : 1);
   const rows: HourRow[] = [];
   const t: WeekTotals = {
     revenue: 0, foodCost: 0, labourCost: 0, runningCost: 0, fixedCosts: p.fixedCostsWeekly, contribution: 0,
     operatingProfit: 0, coversServed: 0, coversLostToCapacity: 0, coversLostToClosedHours: 0,
-    labourShareOfRevenue: 0, openHours: 0, staffHours: 0,
+    labourShareOfRevenue: 0, avgSpendPerCover: 0, openHours: 0, staffHours: 0,
   };
 
   WEEKDAYS.forEach((day, i) => {
@@ -363,6 +429,8 @@ export function evaluateWeek(
     const recaptured = keptDemand > 0 ? closedDemand * draw.closedHourRecapture : 0;
     for (const h of keptHours) demand[h]! += recaptured * (demand[h]! / keptDemand);
     t.coversLostToClosedHours += closedDemand - recaptured;
+    // A price change moves how many customers come in every open hour.
+    if (pf.volume !== 1) for (let h = 0; h < 24; h++) demand[h]! *= pf.volume;
 
     for (let h = 0; h < 24; h++) {
       const isOpen = state.open[i]![h]!;
@@ -370,8 +438,8 @@ export function evaluateWeek(
       const d = isOpen ? demand[h]! : 0;
       const capacity = staff * draw.coversPerStaffHour;
       const served = Math.min(d, capacity);
-      const revenue = served * draw.avgTicketNet;
-      const food = revenue * draw.foodCostShare;
+      const revenue = served * draw.avgTicketNet * pf.spend;
+      const food = served * draw.avgTicketNet * draw.foodCostShare;
       const labour = staff * p.staffHourlyCost;
       const running = isOpen ? draw.runningCostPerOpenHour : 0;
 
@@ -396,6 +464,7 @@ export function evaluateWeek(
   t.contribution = t.revenue - t.foodCost - t.labourCost - t.runningCost;
   t.operatingProfit = t.contribution - t.fixedCosts;
   t.labourShareOfRevenue = t.revenue > 0 ? t.labourCost / t.revenue : 0;
+  t.avgSpendPerCover = t.coversServed > 0 ? t.revenue / t.coversServed : 0;
   return { totals: t, rows };
 }
 

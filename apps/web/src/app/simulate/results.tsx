@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { AlertTriangle, Info, OctagonAlert } from "lucide-react";
+import { AlertTriangle, FlaskConical, Info, OctagonAlert } from "lucide-react";
 import type { AssumptionRecord, Range, SimulatedRange, Slot, Warning } from "@platform/engines";
 import { fill, type Dict, type Lang } from "@/i18n";
 import { ASSUMPTION_KIND, makeFmt, type Fmt } from "@/lib/simulate/fmt";
@@ -22,6 +22,7 @@ const METRICS: Array<{ key: string; kind: "money" | "count" | "share" | "hours";
   { key: "labourCost", kind: "money", good: "down" },
   { key: "foodCost", kind: "money", good: "none" },
   { key: "labourShareOfRevenue", kind: "share", good: "down" },
+  { key: "avgSpendPerCover", kind: "money", good: "none" },
   { key: "coversServed", kind: "count", good: "up" },
   { key: "coversLostToCapacity", kind: "count", good: "down" },
   { key: "coversLostToClosedHours", kind: "count", good: "down" },
@@ -52,6 +53,7 @@ export function Results({ t, lang, currency, name, res }: { t: Dict; lang: Lang;
       </p>
 
       {r.warnings.length > 0 && <WarningsCard t={t} warnings={r.warnings} f={f} />}
+      {r.detail.pricing && <PricingCard t={t} res={res} f={f} />}
 
       <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
         <Card>
@@ -278,6 +280,8 @@ function HourlyCard({ t, res, f }: { t: Dict; res: Ok; f: Fmt }) {
   );
   const hh = (h: number) => String(h).padStart(2, "0");
 
+  // A price change alters no hour's staffing or opening: the table would only say "no hour changes".
+  if (rows.length === 0 && res.result.detail.pricing) return null;
   return (
     <Card>
       <h3 className="text-[15px] font-extrabold">{s.hourlyTitle}</h3>
@@ -313,6 +317,48 @@ function HourlyCard({ t, res, f }: { t: Dict; res: Ok; f: Fmt }) {
           </table>
         </div>
       )}
+    </Card>
+  );
+}
+
+function PricingCard({ t, res, f }: { t: Dict; res: Ok; f: Fmt }) {
+  const p = t.simulate.price;
+  const pr = res.result.detail.pricing!;
+  const rise = pr.priceChange > 0;
+  const share = res.result.assumptionsUsed.find((a) => a.key === "priceSalesShare");
+  const signed = (n: number) => f.pct(n, true);
+  const scope = share ? fill(p.scopePartText, { share: f.pct(share.value as number) }) : p.scopeAllText;
+  const be = pr.breakEvenItemsSoldChange;
+  const own = pr.elasticitySource !== "default";
+  return (
+    <Card>
+      <h3 className="text-[15px] font-extrabold">{p.cardTitle}</h3>
+      <p className="mt-1 text-[14px] leading-relaxed">
+        {fill(p.reaction, { p: signed(pr.priceChange), scope, likely: signed(pr.itemsSoldChange.atMostLikely), low: signed(pr.itemsSoldChange.atLow), high: signed(pr.itemsSoldChange.atHigh) })}
+      </p>
+      <p className="mt-1 text-[12.5px] text-muted-foreground">{own ? p.reactionOwn : p.reactionGuess}</p>
+      <div className="mt-4 rounded-[14px] bg-accent-soft px-4 py-3">
+        <p className="text-[12px] font-extrabold uppercase tracking-[0.06em] text-accent-ink">{p.breakEvenTitle}</p>
+        <p className="mt-1 text-[15px] font-bold leading-snug">
+          {be === null
+            ? pr.priceOnly ? p.breakEvenNone : p.breakEvenMixed
+            : fill(rise ? p.breakEvenRise : p.breakEvenCut, { q: f.pct(Math.abs(be)) })}
+        </p>
+      </div>
+      <div className="mt-4 flex gap-3 rounded-[14px] p-4 shadow-[inset_0_0_0_1px_var(--border-strong)]">
+        <FlaskConical className="mt-0.5 h-5 w-5 shrink-0 text-accent-ink" aria-hidden />
+        <div>
+          <p className="text-[14.5px] font-extrabold">{p.testTitle}</p>
+          <ol className="mt-1.5 grid list-decimal gap-1 pl-5 text-[13.5px] leading-relaxed">
+            <li>{fill(rise ? p.testStep1Rise : p.testStep1Cut, { p: f.pct(Math.abs(pr.priceChange)) })}</li>
+            <li>{p.testStep2}</li>
+            <li>{be === null ? p.testStep3NoBreakEven : fill(rise ? p.testStep3Rise : p.testStep3Cut, { q: f.pct(Math.abs(be)) })}</li>
+          </ol>
+          <Link href="/profile/edit/price_test?from=simulate" className="mt-2 inline-block text-[13.5px] font-bold text-accent-ink hover:underline underline-offset-[3px]">
+            {own ? p.testUpdate : p.testEnter}
+          </Link>
+        </div>
+      </div>
     </Card>
   );
 }

@@ -11,7 +11,7 @@ import { buttonClass } from "@/components/ui/button";
 import { OPTIONAL_KEYS, findEditable } from "@/lib/profile/editable";
 
 /** Order facts are shown in. Unknown keys go last, so a new industry's facts still appear. */
-const ORDER = ["opening_hours", "customers_per_day", "avg_spend_gross", "revenue_monthly_gross", "staff_on_shift", "staff_hourly_cost", "fixed_costs_monthly", "food_cost_share", "vat_rate", "covers_per_staff_hour", "running_cost_per_open_hour", "demand_day_shape"];
+const ORDER = ["opening_hours", "customers_per_day", "avg_spend_gross", "revenue_monthly_gross", "staff_on_shift", "staff_hourly_cost", "fixed_costs_monthly", "food_cost_share", "vat_rate", "covers_per_staff_hour", "running_cost_per_open_hour", "price_test", "demand_day_shape"];
 
 export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ updated?: string }> }) {
   const { updated } = await searchParams;
