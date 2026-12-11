@@ -36,6 +36,7 @@ export type ExplanationCode =
   | "recapture" // fewer / more customers came back at another time after hours were cut
   | "newHours" // a newly opened hour brought fewer / more customers than assumed
   | "ticket" // customers spent less / more each than assumed
+  | "priceReaction" // after a price change, customers reacted more / less than assumed
   | "wage" // a staff hour cost less / more than assumed
   | "schedule" // staff hours worked differ from the plan: the change was not run as simulated
   | "needCustomers" // revenue is off; entering customers would tell demand from spend
@@ -156,6 +157,7 @@ function explain(d: Pick<Decision, "prediction" | "assumptions" | "kind" | "scen
     add("demand", direction, "demandLevel", values);
     if (d.kind === "staffing" && direction === "lower") add("capacity", direction, "coversPerStaffHour");
     if (d.kind === "hours") add(closes ? "recapture" : "newHours", direction, closes ? "closedHourRecapture" : "newHourDemandFactor");
+    if (d.kind === "price") add("priceReaction", direction, "priceElasticity");
   };
 
   // Revenue = customers × spend. With customers we can tell which half moved.

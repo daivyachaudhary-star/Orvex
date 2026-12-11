@@ -489,6 +489,7 @@ export const et: Dict = {
       staff: "{days}, {from}–{to}: vahetuses {n}",
       closed: "{days}: suletud",
       hours: "{days}: avatud {open}–{close}",
+      price: "Hinnad {p}: {scope}",
     },
     detail: {
       back: "Kõik otsused",
@@ -580,6 +581,7 @@ export const et: Dict = {
           higher: "Uued lahtiolekutunnid tõid rohkem kliente, kui eeldati.",
         },
         ticket: { lower: "Kliendid kulutasid igaüks vähem, kui eeldati.", higher: "Kliendid kulutasid igaüks rohkem, kui eeldati." },
+        priceReaction: { lower: "Pärast hinnamuutust ostsid kliendid vähem, kui oletatud reaktsioon eeldas.", higher: "Pärast hinnamuutust ostsid kliendid rohkem, kui oletatud reaktsioon eeldas." },
         wage: { lower: "Töötunni hind oli eeldatust madalam.", higher: "Töötunni hind oli eeldatust kõrgem." },
         schedule: {
           lower: "Töötati vähem tunde, kui muudatus ette nägi, seega ei viidud seda läbi päris nii nagu simuleeritud.",

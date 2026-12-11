@@ -498,6 +498,7 @@ export const en = {
       staff: "{days}, {from}–{to}: {n} on shift",
       closed: "{days}: closed",
       hours: "{days}: open {open}–{close}",
+      price: "Prices {p} on {scope}",
     },
     detail: {
       back: "All decisions",
@@ -594,6 +595,10 @@ export const en = {
         ticket: {
           lower: "Customers spent less each than assumed.",
           higher: "Customers spent more each than assumed.",
+        },
+        priceReaction: {
+          lower: "Customers bought less after the price change than the guessed reaction assumed.",
+          higher: "Customers bought more after the price change than the guessed reaction assumed.",
         },
         wage: {
           lower: "A staff hour cost less than assumed.",

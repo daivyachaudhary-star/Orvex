@@ -16,6 +16,11 @@ export function daysLabel(t: Dict, days: string[]): string {
 
 export function describeChange(t: Dict, c: ChangeDraft): string {
   const s = t.decisions.change;
+  if (c.kind === "set_price") {
+    const p = `${c.percent > 0 ? "+" : c.percent < 0 ? "−" : ""}${Math.abs(c.percent)}%`;
+    const scope = c.scope === "all" ? t.simulate.price.scopeAllText : fill(t.simulate.price.scopePartText, { share: `${c.sharePercent}%` });
+    return fill(s.price, { p, scope });
+  }
   const days = daysLabel(t, c.days);
   if (c.kind === "set_staff") return fill(s.staff, { days, from: hh(c.fromHour), to: hh(c.toHour), n: c.staff });
   if (c.closed) return fill(s.closed, { days });
