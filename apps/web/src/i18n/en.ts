@@ -35,6 +35,7 @@ export const en = {
       "Tell us about your business once. Then try out changes, like opening an hour later or adding a person at lunch, and see the likely range of outcomes.",
     cta: "Set up my business",
     ctaContinue: "Open my profile",
+    sampleCta: "Try a sample café",
     honesty:
       "Every number shows where it came from: your own data, your answers, our assumptions, or a simulation. Simulations are ranges, not predictions.",
     pillars: [
@@ -220,8 +221,28 @@ export const en = {
     otherLocations: "Other locations are kept, but the simulations use the main one for now.",
     checkedOn: "Read on {date}",
   },
+  sample: {
+    banner: "Sample café. Made-up starting numbers for a small café in Tallinn, not a real business. Nothing you do here is saved.",
+    own: "Set up my own café",
+  },
   simulate: {
     navLink: "Try a change",
+    quick: {
+      title: "Quick what-if",
+      help: "Drag the slider. Every position was run through the simulator, so the number is real, not a guess.",
+      staff: "Staff in the afternoon",
+      close: "Closing time",
+      staffValue: "{n} on shift from {from}:00 on weekdays",
+      closeValue: "Close at {h}:00 on weekdays",
+      today: "today",
+      likely: "Likely change in weekly profit",
+      range: "8 in 10 simulated weeks: {lo} to {hi}",
+      same: "The same in every simulated week",
+      note: "Simulated, not a prediction. Based on your numbers and our assumptions.",
+      open: "See the full result",
+      loading: "Simulating every option",
+      unavailable: "This needs at least one weekday that is open.",
+    },
     eyebrow: "What if…",
     title: "Try a change before you make it",
     subtitle:

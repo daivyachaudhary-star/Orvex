@@ -44,7 +44,7 @@ export async function proxy(req: NextRequest) {
 }
 
 /** Pages anyone can open without signing in. Everything else needs a signed-in user who has accepted the Terms. */
-const PUBLIC_PREFIXES = ["/login", "/auth", "/legal/terms", "/legal/privacy", "/legal/cookies"];
+const PUBLIC_PREFIXES = ["/sample", "/login", "/auth", "/legal/terms", "/legal/privacy", "/legal/cookies"];
 export function isPublicPath(path: string): boolean {
   return path === "/" || PUBLIC_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`));
 }

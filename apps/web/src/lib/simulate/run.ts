@@ -1,6 +1,6 @@
 import { cafeHourly, type EngineResult, type InputSource } from "@platform/engines";
 import type { Store } from "../store/types";
-import { cafeFactsToEngineInput } from "../onboarding/cafe";
+import { buildCafeFacts, cafeFactsToEngineInput, REGION_DEFAULTS } from "../onboarding/cafe";
 import { explainBasis, type BasisCode } from "./explain";
 import { WEEKDAYS, draftProblems, draftToEngineScenario, type DayToday, type ScenarioDraft } from "./scenario";
 
@@ -53,6 +53,38 @@ export function weekToday(input: cafeHourly.CafeInput): DayToday[] {
   });
 }
 
+/**
+ * The sample café: every number is our starting assumption for a small Estonian café (labelled "default"
+ * everywhere), not a real business. Used for the one-tap demo; nothing about it is stored.
+ */
+export const SAMPLE_NAME = "Sample café";
+export function sampleInput(today: string): cafeHourly.CafeInput {
+  const facts = buildCafeFacts(
+    {
+      businessName: SAMPLE_NAME,
+      region: "EE",
+      city: "Tallinn",
+      openingHours: null,
+      customersPerDay: null,
+      avgSpendGross: null,
+      revenueMonthlyGross: null,
+      staffOnShift: null,
+      staffHourlyCost: null,
+      fixedCostsMonthly: null,
+      foodCostPercent: null,
+      goals: [],
+    },
+    today,
+  );
+  const d = REGION_DEFAULTS.EE;
+  return cafeFactsToEngineInput({ name: SAMPLE_NAME, currency: d.currency, timezone: d.timezone }, facts);
+}
+
+export function sampleSetup(today: string): Extract<LoadResult, { ok: true }> {
+  const d = REGION_DEFAULTS.EE;
+  return { ok: true, business: { name: SAMPLE_NAME, currency: d.currency, timezone: d.timezone }, today: weekToday(sampleInput(today)) };
+}
+
 export async function loadSimulationSetup(store: Store): Promise<LoadResult> {
   const r = await loadInput(store);
   if (!r.ok) return r;
@@ -66,8 +98,18 @@ export async function loadSimulationSetup(store: Store): Promise<LoadResult> {
 export async function runScenario(store: Store, draft: ScenarioDraft, name: string): Promise<RunResult> {
   const r = await loadInput(store);
   if (!r.ok) return r;
+  return runOnInput(r.input, draft, name);
+}
+
+/** The same what-if on the sample café. */
+export function runSampleScenario(draft: ScenarioDraft, name: string, today: string): RunResult {
+  return runOnInput(sampleInput(today), draft, name);
+}
+
+function runOnInput(input: cafeHourly.CafeInput, draft: ScenarioDraft, name: string): RunResult {
+  const r = { input };
   if (!draft || !Array.isArray(draft.changes) || draft.changes.length === 0 || draftProblems(draft).length > 0) return { ok: false, error: "invalid" };
-  const scenario = cafeHourly.CafeScenarioSchema.safeParse(draftToEngineScenario(draft, name.slice(0, 120) || "What if"));
+  const scenario = cafeHourly.CafeScenarioSchema.safeParse(draftToEngineScenario(draft, String(name ?? "").slice(0, 120) || "What if"));
   if (!scenario.success) return { ok: false, error: "invalid" };
   try {
     const result = cafeHourly.simulateCafe(r.input, scenario.data);
@@ -83,4 +125,59 @@ export async function runScenario(store: Store, draft: ScenarioDraft, name: stri
   } catch {
     return { ok: false, error: "failed" };
   }
+}
+
+// ------------------------------------------------------------------ quick what-if slider
+
+export type SweepKind = "staff" | "close";
+export interface SweepPoint {
+  /** People on shift, or the closing hour. */
+  value: number;
+  /** Weekly operating-profit change against today: p10, most likely, p90. Zero at today's value. */
+  p10: number;
+  p50: number;
+  p90: number;
+}
+export type SweepResult =
+  | { ok: true; kind: SweepKind; current: number; fromHour: number; points: SweepPoint[] }
+  | { ok: false; error: "signed_out" | "no_business" | "not_cafe" | "bad_profile" | "no_weekdays" | "failed" };
+
+/**
+ * Every position of the slider, run through the engine once up front, so dragging is instant and every
+ * number shown is real engine output. Staff: weekday afternoons (14:00 to closing). Close: weekday closing hour.
+ */
+export function sweepOnInput(input: cafeHourly.CafeInput, kind: SweepKind): SweepResult {
+  const wk = weekToday(input).filter((d): d is Extract<DayToday, { closed: false }> => !d.closed && ["mon", "tue", "wed", "thu", "fri"].includes(d.day));
+  if (!wk.length) return { ok: false, error: "no_weekdays" };
+  const days = wk.map((d) => d.day);
+  const open = Math.min(...wk.map((d) => d.open));
+  const close = Math.max(...wk.map((d) => d.close));
+  const staff = Math.max(...wk.map((d) => d.staff));
+  const fromHour = Math.min(close - 1, Math.max(14, open + 1));
+  const current = kind === "staff" ? staff : close;
+  const values =
+    kind === "staff"
+      ? Array.from({ length: Math.max(staff + 2, 4) }, (_, i) => i + 1)
+      : Array.from({ length: Math.min(24, close + 3) - (open + 3) + 1 }, (_, i) => open + 3 + i);
+  try {
+    const points = values.map((value): SweepPoint => {
+      if (value === current) return { value, p10: 0, p50: 0, p90: 0 };
+      const changes =
+        kind === "staff"
+          ? [{ kind: "set_staff" as const, days, fromHour, toHour: close, staff: value }]
+          : [{ kind: "set_hours" as const, days, open, close: value }];
+      const res = cafeHourly.simulateCafe(input, { name: "slider", changes }, { runs: 400 });
+      const d = res.delta.operatingProfit!;
+      return { value, p10: d.p10, p50: d.p50, p90: d.p90 };
+    });
+    return { ok: true, kind, current, fromHour, points };
+  } catch {
+    return { ok: false, error: "failed" };
+  }
+}
+
+export async function sweepScenario(store: Store, kind: SweepKind): Promise<SweepResult> {
+  const r = await loadInput(store);
+  if (!r.ok) return r;
+  return sweepOnInput(r.input, kind);
 }
