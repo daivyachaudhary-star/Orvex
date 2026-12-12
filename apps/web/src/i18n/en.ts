@@ -100,6 +100,7 @@ export const en = {
       title: "What's the café called, and where is it?",
       name: "Business name",
       namePlaceholder: "e.g. Kohvik Lumi",
+      cta: "Name your café",
       region: "Country",
       regions: { EE: "Estonia", OTHER_EU: "Elsewhere in the EU" },
       city: "Town or city",

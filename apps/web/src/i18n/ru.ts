@@ -99,6 +99,7 @@ export const ru: Dict = {
       title: "Как называется кафе и где оно находится?",
       name: "Название бизнеса",
       namePlaceholder: "например, Kohvik Lumi",
+      cta: "Назовите своё кафе",
       region: "Страна",
       regions: { EE: "Эстония", OTHER_EU: "Другая страна ЕС" },
       city: "Город или населённый пункт",

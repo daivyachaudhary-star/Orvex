@@ -23,6 +23,7 @@ import { Input, Label, Select } from "@/components/ui/field";
 import { Segmented } from "@/components/ui/segmented";
 import { SourceBadge } from "@/components/ui/source-badge";
 import { cn } from "@/lib/cn";
+import { NamePill } from "./name-pill";
 import { MenuEditor, parsePrice, type MenuDraftItem } from "@/components/menu-editor";
 import { submitCafeOnboarding, submitWaitlist } from "./actions";
 
@@ -72,6 +73,7 @@ export function OnboardingWizard({ t, lang }: { t: Dict; lang: Lang }) {
   const [industry, setIndustry] = useState<string | null>(null);
   const [stepIdx, setStepIdx] = useState(0);
   const [name, setName] = useState("");
+  const [nameDone, setNameDone] = useState(false);
   const [region, setRegion] = useState<Region>("EE");
   const [city, setCity] = useState("");
   const [hours, setHours] = useState<HoursDraft>(() => hoursFromDefaults("EE"));
@@ -258,12 +260,22 @@ export function OnboardingWizard({ t, lang }: { t: Dict; lang: Lang }) {
       body = (
         <>
           {header(o.name.title)}
-          <div className="mt-5 grid gap-4">
-            <div>
-              <Label htmlFor="name">{o.name.name}</Label>
-              <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder={o.name.namePlaceholder} maxLength={120} autoFocus />
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+          <div className="mt-6 grid gap-5">
+            <NamePill
+              value={name}
+              onChange={setName}
+              onDone={() => {
+                if (!name.trim()) return;
+                setNameDone(true);
+                requestAnimationFrame(() => document.getElementById("city")?.focus());
+              }}
+              label={o.name.name}
+              cta={o.name.cta}
+              placeholder={o.name.namePlaceholder}
+              next={t.common.next}
+            />
+            {(nameDone || Boolean(error)) && (
+            <div className="fade-up grid gap-4 sm:grid-cols-2">
               <div>
                 <Label htmlFor="region">{o.name.region}</Label>
                 <Select id="region" value={region} onChange={(e) => { const r = e.target.value as Region; setRegion(r); if (skipped.has("hours")) setHours(hoursFromDefaults(r)); }}>
@@ -275,6 +287,7 @@ export function OnboardingWizard({ t, lang }: { t: Dict; lang: Lang }) {
                 <Input id="city" value={city} onChange={(e) => setCity(e.target.value)} maxLength={80} required aria-required="true" />
               </div>
             </div>
+            )}
           </div>
         </>
       );
