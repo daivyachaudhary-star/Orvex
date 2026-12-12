@@ -1,7 +1,12 @@
 /*
  * THEME: every colour, radius and font choice lives here. Change the look by editing this file only.
- * Direction (Love, 2026-12-12): frosted glass panels over a warm, softly lit backdrop, beige and brown
- * palette, pill-shaped navigation, Manrope. Light + dark. Our own values; no code or photo copied.
+ * Direction (Love, 2026-12-12): frosted glass panels over a softly lit backdrop, pill-shaped navigation, Manrope.
+ * Four themes the owner picks from (cookie "theme", see src/lib/theme.ts):
+ *   brown-light  :root                          light beige and brown glass (default)
+ *   brown-dark   .dark                          dark brown glass
+ *   black        .dark[data-theme="black"]      near-black with the original petrol accent
+ *   silver       [data-theme="silver"]          silver and grey glass with a yellow accent
+ * Our own values; no code or photo copied.
  */
 :root {
   --accent: #0b6652; /* deep teal-green. Swap this one value to re-colour links, icons and highlights. */
@@ -22,7 +27,7 @@
   --card: rgb(252 245 236 / 0.58);
   --card-solid: #f3e7da;
   --muted: rgb(255 250 244 / 0.42);
-  --muted-foreground: #4f4038;
+  --muted-foreground: #463830;
   --border: rgb(74 49 33 / 0.13);
   --border-strong: rgb(74 49 33 / 0.22);
   --ring: #194b48;
@@ -54,12 +59,22 @@
   --hero-eyebrow: #f2c9a4;
   --hero-good: #75dac0;
 
+  --hero-rim: rgb(255 236 212 / 0.2);
+  --hero-glow-a: rgb(117 218 192 / 0.22);
+  --hero-glow-b: rgb(214 140 90 / 0.22);
+  --glowcard-top: #1c1411;
+  --glowcard-mid: #241a16;
+  --tone-better: #4fd1ad;
+  --tone-worse: #ff7a59;
+  --tone-unsure: #e0b25c;
+  --orb: radial-gradient(circle at 32% 30%, #fff7ea, #f2c9a4 35%, #75dac0 70%, #0b6652);
+
   /* Provenance colours: one per source, used on every badge. */
-  --src-verified: #136a3d;
+  --src-verified: #0f5a33;
   --src-verified-bg: rgb(29 119 69 / 0.13);
-  --src-user: var(--accent);
+  --src-user: #08503f;
   --src-user-bg: var(--accent-soft);
-  --src-default: #8a5000;
+  --src-default: #744300;
   --src-default-bg: rgb(190 120 20 / 0.15);
   --src-simulated: #4a3796;
   --src-simulated-bg: rgb(83 64 168 / 0.12);
@@ -119,4 +134,137 @@
   --src-simulated: #b8abf5;
   --src-simulated-bg: rgb(169 155 240 / 0.15);
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+}
+
+/* ------------------------------------------------------------------ black: the original petrol look, in glass */
+.dark[data-theme="black"] {
+  --accent: #12707a;
+  --accent-ink: #5fc4cd;
+  --accent-deep: #072d31;
+  --accent-strong: #0e5c64;
+  --accent-bright: #5fc4cd;
+  --accent-soft: rgb(95 196 205 / 0.14);
+  --on-accent: #f1f8f8;
+
+  --primary: #12707a;
+  --primary-hover: #188591;
+  --primary-ink: #f1f8f8;
+
+  --background: #0d1112;
+  --foreground: #eef3f3;
+  --card: rgb(21 27 28 / 0.66);
+  --card-solid: #151b1c;
+  --muted: rgb(60 76 78 / 0.3);
+  --muted-foreground: #a9b5b6;
+  --border: rgb(200 235 235 / 0.1);
+  --border-strong: rgb(200 235 235 / 0.2);
+  --ring: #5fc4cd;
+
+  --glass-rim: rgb(200 240 240 / 0.16);
+  --glass-edge-light: rgb(220 245 245 / 0.22);
+  --glass-edge-shade: rgb(0 0 0 / 0.4);
+  --glass-gloss: rgb(220 245 245 / 0.06);
+  --glass-frame: rgb(14 19 20 / 0.55);
+  --glass-rail: rgb(18 24 25 / 0.7);
+  --glass-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
+  --pick: #eef7f7;
+  --pick-ink: #0d1112;
+
+  --scene-base: #0a0e0f;
+  --scene-light: rgb(18 112 122 / 0.35);
+  --scene-warm: rgb(18 112 122 / 0.18);
+  --scene-cool: rgb(60 90 160 / 0.14);
+  --scene-shade: rgb(0 0 0 / 0.6);
+
+  --hero-bg: rgb(7 45 49 / 0.82);
+  --hero-ink: #eef7f7;
+  --hero-muted: #cfe6e7;
+  --hero-faint: #9fc4c6;
+  --hero-eyebrow: #a9e3e6;
+  --hero-good: #7fe0d0;
+  --hero-rim: rgb(200 240 240 / 0.16);
+  --hero-glow-a: rgb(95 196 205 / 0.3);
+  --hero-glow-b: rgb(18 112 122 / 0.25);
+  --glowcard-top: #071315;
+  --glowcard-mid: #0a1a1d;
+  --tone-better: #2fd3a6;
+  --tone-unsure: #9d8cff;
+  --orb: radial-gradient(circle at 32% 30%, #eefbfb, #a9e3e6 35%, #12707a 70%, #072d31);
+
+  --src-verified: #63c78d;
+  --src-verified-bg: rgb(99 199 141 / 0.13);
+  --src-user: #5fc4cd;
+  --src-user-bg: rgb(95 196 205 / 0.14);
+  --src-default: #e6a54a;
+  --src-default-bg: rgb(230 165 74 / 0.13);
+  --src-simulated: #a99bf0;
+  --src-simulated-bg: rgb(169 155 240 / 0.14);
+}
+
+/* ------------------------------------------------------------------ silver: silver and grey glass, yellow accent
+   Yellow is a fill colour only (dock pick, selected chips, bars). Text and icons use a dark gold that keeps
+   4.5:1 on the glass. */
+[data-theme="silver"] {
+  --accent: #f2c200;
+  --accent-ink: #6f5300;
+  --accent-deep: #2a2d33;
+  --accent-strong: #d9ad00;
+  --accent-bright: #ffd84a;
+  --accent-soft: rgb(242 194 0 / 0.22);
+  --on-accent: #1b1d21;
+
+  --primary: #24272c;
+  --primary-hover: #3a3e45;
+  --primary-ink: #fafbfc;
+
+  --background: #b4b8be;
+  --foreground: #1a1c20;
+  --card: rgb(246 247 249 / 0.6);
+  --card-solid: #e8eaed;
+  --muted: rgb(255 255 255 / 0.45);
+  --muted-foreground: #3d424a;
+  --border: rgb(30 34 40 / 0.12);
+  --border-strong: rgb(30 34 40 / 0.22);
+  --ring: #1a1c20;
+
+  --glass-rim: rgb(255 255 255 / 0.6);
+  --glass-edge-light: rgb(255 255 255 / 0.9);
+  --glass-edge-shade: rgb(30 34 40 / 0.16);
+  --glass-gloss: rgb(255 255 255 / 0.45);
+  --glass-frame: rgb(236 238 241 / 0.26);
+  --glass-rail: rgb(236 238 241 / 0.58);
+  --glass-shadow: 0 8px 26px rgb(20 24 30 / 0.16);
+  --pick: #ffd84a;
+  --pick-ink: #1b1d21;
+
+  --scene-base: #9ea3aa;
+  --scene-light: rgb(255 255 255 / 0.75);
+  --scene-warm: rgb(255 210 40 / 0.3);
+  --scene-cool: rgb(80 92 110 / 0.28);
+  --scene-shade: rgb(28 32 38 / 0.38);
+
+  --hero-bg: rgb(32 35 40 / 0.86);
+  --hero-ink: #f7f8fa;
+  --hero-muted: #d4d7dc;
+  --hero-faint: #a9aeb6;
+  --hero-eyebrow: #ffd84a;
+  --hero-good: #ffd84a;
+  --hero-rim: rgb(255 255 255 / 0.18);
+  --hero-glow-a: rgb(255 216 74 / 0.22);
+  --hero-glow-b: rgb(170 178 190 / 0.2);
+  --glowcard-top: #15171a;
+  --glowcard-mid: #1d2024;
+  --tone-better: #7dd6a3;
+  --tone-worse: #ff8a6b;
+  --tone-unsure: #ffd84a;
+  --orb: radial-gradient(circle at 32% 30%, #ffffff, #d7dbe0 35%, #ffd84a 70%, #8a6a00);
+
+  --src-verified: #0f5a33;
+  --src-verified-bg: rgb(29 119 69 / 0.13);
+  --src-user: #6f5300;
+  --src-user-bg: rgb(242 194 0 / 0.2);
+  --src-default: #7a4200;
+  --src-default-bg: rgb(220 120 20 / 0.14);
+  --src-simulated: #4a3796;
+  --src-simulated-bg: rgb(83 64 168 / 0.12);
 }

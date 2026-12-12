@@ -1,32 +1,38 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
-import { BorderBeam } from "border-beam";
+import { BorderBeam, type BorderBeamColorVariant } from "border-beam";
 
-/** Follows the app's own light/dark switch (the `dark` class on <html>), not the system setting. */
-function useDarkClass() {
-  const [dark, setDark] = useState(false);
+type Look = { dark: boolean; variant: BorderBeamColorVariant };
+
+/** Follows the app's own theme picker (`dark` class and data-theme on <html>), not the system setting. */
+function useLook(): Look {
+  const [look, setLook] = useState<Look>({ dark: false, variant: "sunset" });
   useEffect(() => {
     const el = document.documentElement;
-    const read = () => setDark(el.classList.contains("dark"));
+    const read = () => {
+      const t = el.dataset.theme;
+      // Warm glow for the brown themes, petrol-blue for black, gold for silver.
+      setLook({ dark: el.classList.contains("dark"), variant: t === "black" ? "ice" : t === "silver" ? "gold" : "sunset" });
+    };
     read();
     const obs = new MutationObserver(read);
-    obs.observe(el, { attributes: true, attributeFilter: ["class"] });
+    obs.observe(el, { attributes: true, attributeFilter: ["class", "data-theme"] });
     return () => obs.disconnect();
   }, []);
-  return dark;
+  return look;
 }
 
 /**
  * A slow, warm light travelling around an input, to say "type here".
- * Uses the MIT-licensed `border-beam` package, tuned to our palette. The package itself stops the
+ * Uses the MIT-licensed `border-beam` package, tuned to each theme. The package itself stops the
  * motion when the person prefers reduced motion; `active={false}` stops it while busy.
  */
 export function InputBeam({ children, active = true, className }: { children: ReactNode; active?: boolean; className?: string }) {
-  const dark = useDarkClass();
+  const { dark, variant } = useLook();
   return (
     <BorderBeam
       size="md"
-      colorVariant="sunset"
+      colorVariant={variant}
       theme={dark ? "dark" : "light"}
       duration={3.4}
       hueRange={18}
