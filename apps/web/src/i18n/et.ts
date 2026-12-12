@@ -41,7 +41,12 @@ export const et: Dict = {
     email: "E-posti aadress",
     send: "Saada mulle sisselogimislink",
     sent: "Vaata postkasti: link on teel.",
-    error: "See ei õnnestunud. Kontrolli aadressi ja proovi uuesti.",
+    errors: {
+      invalid: "See ei tundu olevat e-posti aadress. Kontrolli ja proovi uuesti.",
+      rateLimit: "Just saadeti liiga palju sisselogimiskirju. Oota paar minutit ja proovi siis uuesti.",
+      notAllowed: "Sellele aadressile ei saa veel sisselogimiskirju saata. Palun võta meiega ühendust.",
+      unavailable: "Me ei saanud praegu kirja saata. Proovi paari minuti pärast uuesti.",
+    },
   },
   sources: {
     verified: "Kinnitatud",

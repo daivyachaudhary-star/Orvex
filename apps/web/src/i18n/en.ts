@@ -42,7 +42,12 @@ export const en = {
     email: "Email address",
     send: "Email me a sign-in link",
     sent: "Check your inbox: the link is on its way.",
-    error: "That didn't work. Check the address and try again.",
+    errors: {
+      invalid: "That doesn't look like an email address. Check it and try again.",
+      rateLimit: "Too many sign-in emails were sent just now. Wait a few minutes, then try again.",
+      notAllowed: "This address can't get sign-in emails yet. Please contact us.",
+      unavailable: "We couldn't send the email right now. Please try again in a few minutes.",
+    },
   },
   sources: {
     verified: "Verified",
