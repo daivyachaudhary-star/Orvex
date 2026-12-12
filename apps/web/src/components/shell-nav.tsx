@@ -1,7 +1,8 @@
 "use client";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, ChefHat, FlaskConical, Home, NotebookPen, Receipt, Sparkles, type LucideIcon } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Building2, ChefHat, FlaskConical, Home, NotebookPen, PanelLeftClose, PanelLeftOpen, Receipt, Sparkles, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 export type NavKey = "home" | "profile" | "menu" | "sales" | "simulate" | "decisions" | "chronos";
@@ -30,7 +31,7 @@ export function Dock({ items, label }: { items: Item[]; label: string }) {
   // Phones get short labels so all five fit without scrolling; wider screens get the full names.
   const path = usePathname();
   return (
-    <nav aria-label={label} className="fixed inset-x-0 bottom-[calc(12px+env(safe-area-inset-bottom))] z-20 flex justify-center px-2">
+    <nav aria-label={label} className="fixed inset-x-0 bottom-[calc(12px+env(safe-area-inset-bottom))] z-20 flex justify-center px-2 lg:hidden">
       <ul className="glass-rail flex w-full max-w-full [--glass-blur:22px] [--glass-rail:color-mix(in_srgb,var(--card-solid)_80%,transparent)] gap-0.5 overflow-x-auto rounded-full p-1.5 [scrollbar-width:none] sm:w-auto">
         {items.map(({ key, href, label, short }) => {
           const Icon = ICON[key];
@@ -57,30 +58,72 @@ export function Dock({ items, label }: { items: Item[]; label: string }) {
   );
 }
 
-/** Narrow icon rail on the left edge of the frame (wide screens only). Every link is also reachable elsewhere. */
-export function Rail({ items, label }: { items: Item[]; label: string }) {
+export type SideItem = Item & { hint: string };
+
+/**
+ * Floating sidebar of stacked cards (wide screens): icon, title and a short line about what is there.
+ * Collapses to icons only; the choice is remembered in this browser. Phones use the bottom dock instead.
+ * Cards are translucent without their own blur, so the column stays cheap to scroll.
+ */
+export function Sidebar({ items, label, collapseLabel, expandLabel }: { items: SideItem[]; label: string; collapseLabel: string; expandLabel: string }) {
   const path = usePathname();
+  const [small, setSmall] = useState(false);
+  useEffect(() => {
+    setSmall(localStorage.getItem("sidebar") === "small");
+  }, []);
+  const toggle = () => {
+    setSmall((v) => {
+      localStorage.setItem("sidebar", v ? "big" : "small");
+      return !v;
+    });
+  };
   return (
-    <nav aria-label={label} className="absolute -left-7 top-28 z-10 hidden xl:block">
-      <ul className="glass-rail flex flex-col gap-1.5 rounded-full p-1.5">
-        {items.map(({ key, href, label }) => {
+    <nav aria-label={label} className={cn("sticky top-5 hidden self-start lg:block", small ? "w-[68px]" : "w-[244px]")}>
+      <ul className="grid gap-2.5">
+        {items.map(({ key, href, label, hint }) => {
           const Icon = ICON[key];
           const on = isActive(path, href);
           return (
             <li key={key}>
               <Link
                 href={href}
-                title={label}
-                aria-label={label}
                 aria-current={on ? "page" : undefined}
-                className={cn("grid h-11 w-11 place-items-center rounded-full transition-colors", on ? "pick" : "text-foreground/80 hover:bg-muted")}
+                title={small ? label : undefined}
+                aria-label={small ? label : undefined}
+                className={cn(
+                  "group flex items-center gap-3 rounded-[18px] p-2.5 transition-colors",
+                  on ? "pick" : "glass hover:bg-[var(--muted)]",
+                )}
               >
-                <span className="relative"><Icon className="h-[18px] w-[18px]" aria-hidden /><Pending /></span>
+                <span
+                  className={cn(
+                    "relative grid h-10 w-10 shrink-0 place-items-center rounded-[12px]",
+                    on ? "bg-[color-mix(in_srgb,var(--pick-ink)_9%,transparent)]" : "bg-muted shadow-[inset_0_0_0_1px_var(--border)]",
+                  )}
+                >
+                  <Icon className="h-[18px] w-[18px]" aria-hidden />
+                  <Pending />
+                </span>
+                {!small && (
+                  <span className="min-w-0 leading-tight">
+                    <span className="block truncate text-[14px] font-extrabold">{label}</span>
+                    <span className={cn("mt-0.5 block truncate text-[12.5px] font-semibold", on ? "opacity-70" : "text-muted-foreground")}>{hint}</span>
+                  </span>
+                )}
               </Link>
             </li>
           );
         })}
       </ul>
+      <button
+        type="button"
+        onClick={toggle}
+        aria-label={small ? expandLabel : collapseLabel}
+        title={small ? expandLabel : collapseLabel}
+        className="glass mt-2.5 grid h-10 w-full place-items-center rounded-[14px] text-muted-foreground hover:text-foreground"
+      >
+        {small ? <PanelLeftOpen className="h-4 w-4" aria-hidden /> : <PanelLeftClose className="h-4 w-4" aria-hidden />}
+      </button>
     </nav>
   );
 }

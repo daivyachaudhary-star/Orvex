@@ -105,7 +105,7 @@ export function EntryTiles(props: {
       <p className="mt-3 text-[12.5px] text-muted-foreground">{e.leftHint}</p>
 
       {/* Sits just above the bottom navigation dock. */}
-      <div className="fixed inset-x-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-30 mx-auto max-w-3xl">
+      <div className="fixed inset-x-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-30 lg:bottom-5 mx-auto max-w-3xl">
         <div className="glass-rail flex items-center justify-between gap-3 rounded-full py-2 pl-5 pr-2">
           <span className="text-[14px] font-bold tabular-nums">{fill(e.total, { n: total })}</span>
           <div className="flex items-center gap-3">

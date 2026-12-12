@@ -10,7 +10,7 @@ import { LanguageSwitcher, ThemePicker } from "@/components/preferences";
 import { parseTheme, themeAttrs, THEME_COOKIE } from "@/lib/theme";
 import { LEGAL_DOCS } from "@/legal/types";
 import { Search } from "lucide-react";
-import { Dock, Rail } from "@/components/shell-nav";
+import { Dock, Sidebar } from "@/components/shell-nav";
 
 const manrope = Manrope({ subsets: ["latin", "latin-ext", "cyrillic"], variable: "--font-manrope", display: "swap" });
 
@@ -28,7 +28,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {isDemoMode() && (
           <div className="bg-[var(--src-default-bg)] px-4 py-2 text-center text-[13px] font-semibold text-[var(--src-default)] backdrop-blur">{t.common.demoBanner}</div>
         )}
-        <div className="mx-auto w-full max-w-[1180px] px-3 pt-4 sm:px-6 sm:pt-6">
+        <div className="mx-auto w-full max-w-[1180px] px-3 pt-4 sm:px-6 sm:pt-6 lg:max-w-[1460px]">
           <header className="glass-rail flex min-h-[60px] items-center justify-between gap-3 rounded-full py-1.5 pl-2 pr-2 sm:pl-3">
             <Link href="/" className="flex shrink-0 items-center gap-2.5 rounded-full pr-2">
               <span className="pick grid h-9 w-9 place-items-center rounded-full text-[15px] font-extrabold" aria-hidden>
@@ -53,21 +53,27 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </div>
           </header>
 
-          <div className="relative mt-4 sm:mt-5">
-            <Rail
-              label={t.common.navMore}
+          <div className="mt-4 sm:mt-5 lg:grid lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-5">
+            <Sidebar
+              label={t.common.navMain}
+              collapseLabel={t.common.sidebarCollapse}
+              expandLabel={t.common.sidebarExpand}
               items={[
-                { key: "home", href: "/", label: t.common.home },
-                { key: "profile", href: "/profile", label: t.profile.title },
-                { key: "menu", href: "/menu", label: t.common.navMenu },
+                { key: "home", href: "/", label: t.common.home, hint: t.common.side.home },
+                { key: "profile", href: "/profile", label: t.profile.title, hint: t.common.side.profile },
+                { key: "sales", href: "/sales", label: t.sales.navLink, hint: t.common.side.sales },
+                { key: "menu", href: "/menu", label: t.common.navMenu, hint: t.common.side.menu },
+                { key: "simulate", href: "/simulate", label: t.simulate.navLink, hint: t.common.side.simulate },
+                { key: "decisions", href: "/decisions", label: t.decisions.navLink, hint: t.common.side.decisions },
+                { key: "chronos", href: "/chronos", label: t.chronos.navLink, hint: t.common.side.chronos },
               ]}
             />
-            <div className="glass-frame rounded-[28px] p-3 sm:rounded-[36px] sm:p-6 lg:p-8">
+            <div className="glass-frame min-w-0 rounded-[28px] p-3 sm:rounded-[36px] sm:p-6 lg:p-8">
               <main className="frame-in mx-auto max-w-5xl">{children}</main>
             </div>
           </div>
 
-          <footer className="px-3 pb-32 pt-6 text-[13px] text-foreground/80 sm:px-6">
+          <footer className="px-3 pb-32 pt-6 lg:pb-10 text-[13px] text-foreground/80 sm:px-6">
             <p className="mb-3 text-[12.5px]">{t.common.disclaimer}</p>
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
               <p>{t.legal.footerNote}</p>
