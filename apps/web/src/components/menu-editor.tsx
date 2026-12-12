@@ -6,6 +6,7 @@ import { MENU_PRESETS } from "@/lib/sales/presets";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/field";
 import { cn } from "@/lib/cn";
+import { MenuPhotoImport } from "@/components/menu-photo-import";
 
 export interface MenuDraftItem {
   id?: string;
@@ -41,8 +42,16 @@ export function MenuEditor({ t, items, onChange, currencySymbol }: { t: Dict; it
   };
   const update = (i: number, patch: Partial<MenuDraftItem>) => onChange(items.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
+  const addMany = (more: MenuDraftItem[]) => {
+    const next = [...items];
+    for (const it of more) if (it.name.trim() && !next.some((x) => same(x.name, it.name))) next.push({ ...it, name: it.name.trim() });
+    setErr(null);
+    onChange(next);
+  };
+
   return (
     <div className="grid gap-5">
+      <MenuPhotoImport t={t} existing={items} onAdd={addMany} currencySymbol={currencySymbol} />
       <div>
         <Label>{m.quickAdd}</Label>
         <div className="flex flex-wrap gap-2">
