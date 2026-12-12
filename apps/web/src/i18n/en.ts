@@ -205,6 +205,7 @@ export const en = {
         drinksShare: "We guessed coffee and drinks are about half your sales. Put your own share in the form.",
         oneHour: "You didn't say how much, so we moved it by one hour.",
         onePerson: "You didn't say how many, so we used one person.",
+        ownerTime: "Your own time isn't in the model. If you count yourself among the people on shift today, this is the cost of the new person while you also stay; if they take your place, the number on shift stays the same and the cost is their wage.",
       } as Record<string, string>,
       why: {
         empty: "Write a change first.",

@@ -10,7 +10,7 @@
 import { WEEKDAYS, WEEKDAYS_MON_FRI, WEEKEND, type ChangeDraft, type DayToday, type ScenarioDraft, type Weekday } from "./scenario";
 
 /** Things the reader chose itself. Translation keys under simulate.understand.assumed. */
-export type Assumption = "allOpenDays" | "allDay" | "hoursFromOtherDays" | "drinksShare" | "oneHour" | "onePerson";
+export type Assumption = "allOpenDays" | "allDay" | "hoursFromOtherDays" | "drinksShare" | "oneHour" | "onePerson" | "ownerTime";
 
 /** Why a sentence wasn't understood. Translation keys under simulate.understand.why. */
 export type NotUnderstood = "empty" | "unknown" | "twoKinds" | "priceNoPercent" | "priceNoDirection" | "staffNoDirection" | "hoursUnclear" | "notOpen" | "nothingChanges";
@@ -31,11 +31,11 @@ const W = {
   down: stems("lower", "cut", "reduc", "decreas", "cheaper", "drop", "discount", "aland", "langet", "vähend", "odavam", "allahind", "сниз", "пониз", "уменьш", "дешев", "удешев", "скидк"),
 
   staff: stems(
-    "person", "people", "staff", "worker", "employee", "barista", "waiter", "waitress", "server", "shift", "helper", "hand",
-    "inimes", "inimene", "inimest", "töötaja", "teenindaja", "barista", "vahetus", "kolleeg", "abiline",
-    "человек", "сотрудник", "работник", "бариста", "официант", "смен", "помощник", "персонал",
+    "person", "people", "staff", "worker", "employ", "hire", "hiring", "recruit", "barista", "waiter", "waitress", "server", "shift", "helper", "hand",
+    "inimes", "inimene", "inimest", "töötaja", "palka", "palkam", "võtta tööle", "võtan tööle", "teenindaja", "barista", "vahetus", "kolleeg", "abiline",
+    "человек", "сотрудник", "нанять", "найм", "нанима", "взять на работу", "работник", "бариста", "официант", "смен", "помощник", "персонал",
   ),
-  more: stems("more", "extra", "add", "another", "additional", "plus", "veel", "lisa", "rohkem", "juurde", "ещё", "еще", "добав", "больше", "дополнит", "плюс"),
+  more: stems("more", "extra", "add", "another", "hire", "hiring", "recruit", "new ", "palka", "uus ", "нанять", "нанима", "новый", "нового", "additional", "plus", "veel", "lisa", "rohkem", "juurde", "ещё", "еще", "добав", "больше", "дополнит", "плюс"),
   fewer: stems("fewer", "less", "remove", "drop", "minus", "cut", "one down", "vähem", "maha", "ära", "меньше", "убра", "сократ", "минус", "сниз"),
 
   close: stems("close", "closed", "closing", "shut", "day off", "sulge", "suletud", "kinni", "puhkepäev", "закр", "выходн"),
@@ -44,6 +44,8 @@ const W = {
   earlier: stems("earlier", "sooner", "before", "varem", "varasem", "раньше", "пораньше"),
   later: stems("later", "longer", "hiljem", "kauem", "позже", "позднее", "дольше", "попозже"),
 
+  /** The owner talks about their own time ("so I don't have to be in the shop"): the model doesn't count it. */
+  ownerTime: /(?:i (?:don'?t|do not|wouldn'?t) have to|myself|my own time|be in the shop|in the café|work less|ma ise|ise ei pea|minu aeg|vähem tööl|мне не (?:надо|нужно)|сам(?:а)? не|меньше работать|моё время|мое время)/u,
   lunch: stems("lunch", "midday", "noon", "lõuna", "обед"),
   afternoon: stems("afternoon", "pärastlõuna", "после обеда", "днём", "днем"),
   morning: stems("morning", "breakfast", "hommik", "утр", "завтрак"),
@@ -203,6 +205,7 @@ function readStaff(s: string, today: DayToday[], assumed: Assumption[]): Underst
     if (has(W.evening, s)) return { from: Math.max(17, d.open), to: d.close };
     return { from: d.open, to: d.close };
   };
+  if (has(W.ownerTime, s)) assumed.push("ownerTime");
   const named = range || has(W.afternoon, s) || has(W.lunch, s) || has(W.morning, s) || has(W.evening, s);
   if (!named) assumed.push("allDay");
 

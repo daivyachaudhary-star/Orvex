@@ -204,6 +204,7 @@ export const et: Dict = {
         drinksShare: "Oletasime, et kohv ja joogid on umbes pool sinu müügist. Pane vormi oma osakaal.",
         oneHour: "Sa ei öelnud kui palju, seega nihutasime ühe tunni võrra.",
         onePerson: "Sa ei öelnud mitu, seega võtsime ühe inimese.",
+        ownerTime: "Sinu enda aeg ei ole mudelis. Kui loed end praegu vahetuses olijate hulka, näitab see uue inimese kulu juhul, kui ka sina jääd; kui ta tuleb sinu asemele, jääb vahetuses olijate arv samaks ja kulu on tema palk.",
       } as Record<string, string>,
       why: {
         empty: "Kirjuta kõigepealt muudatus.",

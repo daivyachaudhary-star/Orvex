@@ -51,3 +51,13 @@ describe("understandChange", () => {
     expect(u("close on sunday")).toMatchObject({ ok: true }); // already closed: still a valid change, the engine shows no difference
   });
 });
+
+describe("hiring", () => {
+  it("reads a new hire as one more person all day, and says the owner's own time isn't modelled", () => {
+    const r = understandChange("what if i hire another employ, for the same hours, same pay, so that i dont have to be in the shop as much", today);
+    expect(r).toMatchObject({ ok: true, draft: { kind: "staffing", changes: [{ days: ["mon", "tue", "wed", "thu", "fri"], fromHour: 8, toHour: 18, staff: 3 }, { days: ["sat"], fromHour: 9, toHour: 17, staff: 3 }] } });
+    expect(r.ok && r.assumed).toEqual(expect.arrayContaining(["allOpenDays", "allDay", "ownerTime"]));
+    expect(understandChange("palkan veel ühe töötaja, et ma ise ei peaks nii palju kohal olema", today)).toMatchObject({ ok: true, draft: { kind: "staffing" } });
+    expect(understandChange("нанять ещё одного сотрудника, чтобы мне не надо было всё время быть в кафе", today)).toMatchObject({ ok: true, draft: { kind: "staffing" } });
+  });
+});
