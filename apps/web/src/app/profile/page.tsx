@@ -10,6 +10,7 @@ import { SourceBadge } from "@/components/ui/source-badge";
 import { buttonClass } from "@/components/ui/button";
 import { OPTIONAL_KEYS, findEditable } from "@/lib/profile/editable";
 import { isSettingKey } from "@/lib/sales/mode";
+import { foundSourceOf } from "@/lib/lookup/basis";
 
 /** Order facts are shown in. Unknown keys go last, so a new industry's facts still appear. */
 const ORDER = ["opening_hours", "customers_per_day", "avg_spend_gross", "revenue_monthly_gross", "staff_on_shift", "staff_hourly_cost", "fixed_costs_monthly", "food_cost_share", "vat_rate", "covers_per_staff_hour", "running_cost_per_open_hour", "price_test", "demand_day_shape"];
@@ -28,7 +29,14 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       </Card>
     );
   }
-  const [allFacts, goals] = await Promise.all([store.currentFacts(biz.id), store.goals(biz.id)]);
+  const [allFacts, goals, locations] = await Promise.all([
+    store.currentFacts(biz.id),
+    store.goals(biz.id),
+    // An older database without the lookup columns still shows the profile.
+    store.locations(biz.id).catch(() => []),
+  ]);
+  const foundLocations = locations.filter((l) => l.foundVia);
+  const L = t.lookup;
   // Check-in numbers ("actual.*") belong to the decision log, and settings (e.g. how sales are
   // entered) are not facts about the business: neither is shown on the profile.
   const facts = allFacts.filter((f) => !f.key.startsWith("actual.") && !isSettingKey(f.key));
@@ -57,6 +65,9 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
                 <div>
                   <div className="text-[13px] font-bold text-muted-foreground">{t.profile.facts[f.key] ?? f.key}</div>
                   <div className="text-[15.5px] font-semibold">{fmt.formatFact(f)}</div>
+                  {f.source !== "default" && (() => { const fs = foundSourceOf(f.basis); return fs ? (
+                    <div className="mt-1 text-[12.5px] text-muted-foreground">{fill(L.hoursBasis, { source: L.sourceName[fs.provider], date: fs.on })}</div>
+                  ) : null; })()}
                   {f.source === "default" && f.basis && (
                     <div className="mt-1 text-[12.5px] text-muted-foreground">{t.sources.basis}: {(() => { const c = basisCode(f.basis); return c ? t.sources.bases[c] : f.basis; })()}</div>
                   )}
@@ -76,6 +87,42 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           </ul>
         </Card>
         <div className="grid content-start gap-4">
+          {(biz.registry || foundLocations.length > 0) && (
+            <Card>
+              <h2 className="text-[15px] font-extrabold">{L.profileTitle}</h2>
+              <p className="mb-3 text-[13px] text-muted-foreground">{L.profileHelp}</p>
+              <dl className="grid gap-3 text-[14px]">
+                {biz.registry && (
+                  <div>
+                    <dt className="flex items-center justify-between gap-2 text-[12.5px] font-bold text-muted-foreground">
+                      {L.legalName}
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-[11.5px]">{L.from.register}</span>
+                    </dt>
+                    <dd className="font-semibold">{biz.registry.legalName}</dd>
+                    <dd className="text-muted-foreground">{fill(L.regCode, { code: biz.registry.code })}</dd>
+                    {biz.registry.legalAddress && <dd className="text-muted-foreground">{biz.registry.legalAddress}</dd>}
+                    <dd className="text-[12px] text-muted-foreground">{fill(L.checkedOn, { date: biz.registry.checkedOn })}</dd>
+                  </div>
+                )}
+                {foundLocations.length > 0 && (
+                  <div>
+                    <dt className="text-[12.5px] font-bold text-muted-foreground">{L.locations}</dt>
+                    {foundLocations.map((l) => (
+                      <dd key={l.id} className="mt-1.5 flex items-start justify-between gap-2">
+                        <span>
+                          <span className="font-semibold">{l.name}</span>
+                          {l.isPrimary && foundLocations.length > 1 && <span className="ml-1.5 text-[12px] font-bold text-accent-ink">{L.main}</span>}
+                          {l.address && <span className="block text-muted-foreground">{l.address}</span>}
+                        </span>
+                        <span className="flex-none rounded-full bg-muted px-2 py-0.5 text-[11.5px] font-bold text-muted-foreground">{L.from[l.foundVia!]}</span>
+                      </dd>
+                    ))}
+                    {locations.length > 1 && <p className="mt-2 text-[12px] text-muted-foreground">{L.otherLocations}</p>}
+                  </div>
+                )}
+              </dl>
+            </Card>
+          )}
           {missing.length > 0 && (
             <Card>
               <h2 className="text-[15px] font-extrabold">{t.edit.optionalTitle}</h2>

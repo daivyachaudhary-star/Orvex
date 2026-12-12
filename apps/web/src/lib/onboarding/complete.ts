@@ -1,5 +1,5 @@
 import { findIndustry } from "./industries";
-import { CafeAnswersSchema, REGION_DEFAULTS, buildCafeFacts } from "./cafe";
+import { CafeAnswersSchema, REGION_DEFAULTS, buildCafeFacts, type CafeAnswers } from "./cafe";
 import type { Store } from "../store/types";
 
 export type ActionResult = { ok: true } | { ok: false; error: "invalid" | "signed_out" | "failed"; detail?: string };
@@ -22,7 +22,7 @@ export async function completeCafeOnboarding(store: Store, raw: unknown, today: 
       timezone: region.timezone,
       status: "onboarding",
     });
-    await store.addLocation(biz.id, { name: a.businessName, city: a.city, country: region.country });
+    await saveFound(store, biz.id, a, region.country);
     await store.recordFacts(biz.id, buildCafeFacts(a, today));
     await store.addGoals(biz.id, a.goals);
     if (a.menu?.length) {
@@ -57,5 +57,40 @@ export async function joinWaitlist(store: Store, industryId: string, name: strin
     return { ok: true };
   } catch (e) {
     return { ok: false, error: "failed", detail: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/**
+ * Saves what the owner confirmed on "Is this you?": the register entry on the business, the first picked
+ * place as the main location, the rest as extra locations. Without picks, one location from the typed town.
+ * If the database is older than the lookup migration, the business is still saved, without the found details.
+ */
+async function saveFound(store: Store, businessId: string, a: CafeAnswers, country: string | null) {
+  const f = a.found;
+  if (f?.register) {
+    try {
+      await store.setRegistry(businessId, { code: f.register.regCode, legalName: f.register.legalName, legalAddress: f.register.legalAddress, checkedOn: f.on });
+    } catch (e) {
+      console.error("onboarding: register details not saved:", e instanceof Error ? e.message : e);
+    }
+  }
+  const places = f?.places ?? [];
+  if (places.length === 0) {
+    await store.addLocation(businessId, { name: a.businessName, city: a.city, country });
+    return;
+  }
+  try {
+    for (const [i, p] of places.entries()) {
+      await store.addLocation(businessId, {
+        name: p.name, city: p.city ?? (i === 0 ? a.city : undefined), country,
+        // Google's terms don't allow keeping its address or position: only the place id (and the name the owner confirmed).
+        ...(p.provider === "google" ? {} : { address: p.address, lat: p.lat, lon: p.lon }),
+        foundVia: p.provider, foundRef: p.ref, foundOn: f!.on, isPrimary: i === 0,
+      });
+    }
+  } catch (e) {
+    console.error("onboarding: found locations not saved:", e instanceof Error ? e.message : e);
+    if ((await store.locations(businessId).catch(() => [])).length === 0)
+      await store.addLocation(businessId, { name: a.businessName, city: a.city, country });
   }
 }

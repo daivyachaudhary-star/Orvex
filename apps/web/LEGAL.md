@@ -40,6 +40,9 @@ Done = in the code now. Open = still to do, mostly outside the code.
 | GDPR | Sign data processing agreements: Supabase, hosting provider, AI provider; confirm AI provider does not train on or keep data | Open |
 | GDPR | Name the hosting provider and AI provider in the Privacy Policy | Open: placeholders in the text |
 | GDPR | Privacy Policy: say that a menu photo the owner uploads at sign-up or on /menu is sent to the AI provider to read item names and prices, is not stored by us, and that only the items the owner confirms are saved (the current AI text covers only assistant questions). Bump versions.ts when changed. | Open |
+| GDPR | Business lookup at sign-up: Privacy Policy says the typed name and town go to the e-Business Register and OpenStreetMap (and Google only if `GOOGLE_PLACES_API_KEY` is set), and what is stored. Version bumped to 2026-12-12-draft | Done (draft) |
+| Licences | Lookup credits shown on the "Is this you?" screen: e-Business Register (CC BY 4.0), OpenStreetMap (ODbL, links to /copyright), Google Maps when on. Nominatim usage policy: max 1 request/second, identifying User-Agent, results cached 24 h, search only on a button/step, not as-you-type | Done |
+| Licences | Google Places terms: don't keep Google content (hours, address) beyond what the terms allow. Read the current Maps Platform terms before setting `GOOGLE_PLACES_API_KEY`; for Google places we store only the place id, the name and the town, plus opening hours as the owner's own checked answer | Open: only if Google is turned on |
 | GDPR | Answer access / export / deletion requests within one month | Open: manual by email for now; a self-serve "export" and "delete account" button is a good later step |
 | GDPR | One-page record of processing activities (what, why, where, how long) | Open |
 | GDPR | Breach plan: who checks, notify the Data Protection Inspectorate within 72 hours, tell affected customers | Open |
