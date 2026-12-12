@@ -47,6 +47,16 @@ Never use the `service_role` key in this app. The `anon` key is safe in the brow
 
 `/sales` (insights), `/sales/entry` (end of day), `/sales/live` (with each sale), `/sales/import` (CSV from a till), `/menu`. Daily totals live in `daily_sales`, one row per item and day, with `origin` manual / csv / till. Only `till` counts as `verified`, and only a server-side connector can write it (row-level security refuses it from the browser). A future till integration should map till products to `offering` rows and upsert `daily_sales` (and `sale_event` if it has per-sale times) with origin `till`. The maths is in `packages/engines/src/sales`.
 
+## "Is this you?" at sign-up
+
+After the name and town, the sign-up searches public sources (`src/lib/lookup/`, server action `src/app/onboarding/lookup-actions.ts`) and shows what it found. Nothing is saved there: only what the owner ticks is sent with the finished answers and saved by `completeCafeOnboarding`.
+
+- **Estonian business register**: the public autocomplete service (no contract, CC BY 4.0). Legal name, registry code, status, registered address. Saved on `business` (`registry_code`, `legal_name`, `legal_address`, `register_checked_on`). It does not give company size; that is only in the yearly bulk files.
+- **OpenStreetMap** (Nominatim): name, address, position, opening hours. One search in the town, one in the whole country (to find other locations). Max 1 request per second for the whole app, identifying User-Agent, results cached 24 h, never search-as-you-type.
+- **Google Places**: only when `GOOGLE_PLACES_API_KEY` is set. Only the place id, name and town are kept, as Google's terms ask.
+
+Picked places become `location` rows (first = `is_primary`), with `found_via`/`found_ref`/`found_on`. The screens still use one location. Hours from a picked place prefill the hours step; if the owner leaves them unchanged, the `opening_hours` fact is `user_provided` with a basis naming the source (shown as "Found on OpenStreetMap…"). Found data is never tagged `verified`. Limits: 10 searches per user per hour, 500 per server per day (env `LOOKUP_HOURLY_LIMIT`, `LOOKUP_DAILY_LIMIT`; `LOOKUP_DISABLED=1` turns it off). Each source times out after 6 s; a failed source shows "didn't answer" with a retry, and the owner can always carry on. Needs migration `20261215000000_business_lookup.sql`; without it sign-up still works, minus the found details.
+
 ## Data model in one paragraph
 
 `business` (industry is free text, so a new industry needs no migration) → `location`, `offering`, `goal`, `decision`, and `fact`. A fact is one value with a unit and a source (`verified` / `user_provided` / `default`; `simulated` is refused). A `default` must say what it is based on. Facts are append-only: `record_fact()` adds a new version and marks the old one superseded, so a past simulation can always be re-run on the numbers it used. `current_fact` shows the latest version of each.

@@ -2,7 +2,7 @@ import "server-only";
 import { createSupabaseServer } from "../supabase/server";
 import type { FactInput, StoredFact } from "../facts";
 import type { Decision, NewDecision, Outcome } from "../decisions/types";
-import type { Business, BusinessStatus, NewBusiness, Offering, SalesRow, Store } from "./types";
+import type { Business, BusinessStatus, Location, NewBusiness, Offering, SalesRow, Store } from "./types";
 
 type Row = Record<string, any>;
 
@@ -15,6 +15,23 @@ const toBusiness = (r: Row): Business => ({
   currency: r.currency,
   timezone: r.timezone,
   status: r.status,
+  registry: r.registry_code
+    ? { code: r.registry_code, legalName: r.legal_name, legalAddress: r.legal_address ?? null, checkedOn: r.register_checked_on }
+    : null,
+});
+
+const toLocation = (r: Row): Location => ({
+  id: r.id,
+  name: r.name,
+  city: r.city ?? undefined,
+  country: r.country,
+  address: r.address ?? null,
+  lat: r.lat ?? null,
+  lon: r.lon ?? null,
+  foundVia: r.found_via ?? null,
+  foundRef: r.found_ref ?? null,
+  foundOn: r.found_on ?? null,
+  isPrimary: Boolean(r.is_primary),
 });
 
 const toOffering = (r: Row): Offering => ({
@@ -84,13 +101,37 @@ export const supabaseStore: Store = {
     );
     return toBusiness(row);
   },
+  async setRegistry(id, r) {
+    const sb = await createSupabaseServer();
+    check(
+      await sb
+        .from("business")
+        .update({ registry_code: r.code, legal_name: r.legalName, legal_address: r.legalAddress, register_checked_on: r.checkedOn })
+        .eq("id", id),
+    );
+  },
   async setBusinessStatus(id: string, status: BusinessStatus) {
     const sb = await createSupabaseServer();
     check(await sb.from("business").update({ status }).eq("id", id));
   },
   async addLocation(businessId, loc) {
     const sb = await createSupabaseServer();
-    check(await sb.from("location").insert({ business_id: businessId, name: loc.name, city: loc.city ?? null, country: loc.country }));
+    const found = loc.foundVia
+      ? { address: loc.address ?? null, lat: loc.lat ?? null, lon: loc.lon ?? null, found_via: loc.foundVia, found_ref: loc.foundRef ?? null, found_on: loc.foundOn ?? null }
+      : loc.address ? { address: loc.address } : {};
+    check(
+      await sb.from("location").insert({
+        business_id: businessId, name: loc.name, city: loc.city ?? null, country: loc.country,
+        ...found, ...(loc.isPrimary ? { is_primary: true } : {}),
+      }),
+    );
+  },
+  async locations(businessId: string): Promise<Location[]> {
+    const sb = await createSupabaseServer();
+    const rows = check(
+      await sb.from("location").select("*").eq("business_id", businessId).order("is_primary", { ascending: false }).order("created_at"),
+    );
+    return (rows ?? []).map(toLocation);
   },
   async recordFacts(businessId: string, facts: FactInput[]) {
     const sb = await createSupabaseServer();

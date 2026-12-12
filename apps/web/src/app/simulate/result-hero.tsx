@@ -126,10 +126,10 @@ function RangeBand({ d, money, t }: { d: SimulatedDelta; money: (n: number, sign
         <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-white/15" />
         <div className="absolute top-1/2 h-6 w-px -translate-y-1/2 bg-white/40" style={{ left: pos(0) }} title="0" />
         <div
-          className="range-marker absolute top-1/2 h-3 -translate-y-1/2 rounded-full bg-[color-mix(in_srgb,var(--glow)_45%,transparent)] shadow-[0_0_18px_color-mix(in_srgb,var(--glow)_60%,transparent)]"
+          className="range-gauge absolute top-1/2 h-3 -translate-y-1/2 rounded-full bg-[color-mix(in_srgb,var(--glow)_45%,transparent)] shadow-[0_0_18px_color-mix(in_srgb,var(--glow)_60%,transparent)]"
           style={{ left: pos(d.p10), width: `calc(${pos(d.p90)} - ${pos(d.p10)})`, minWidth: 6 }}
         />
-        <div className="range-marker absolute top-1/2 h-6 w-[3px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white" style={{ left: pos(d.p50) }} />
+        <div className="range-tick absolute top-1/2 h-6 w-[3px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-white" style={{ left: pos(d.p50) }} />
       </div>
       <div className="flex justify-between text-[12px] font-semibold tabular-nums text-[var(--hero-muted)]">
         <span>{money(d.p10, true)}</span>
