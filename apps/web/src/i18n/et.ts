@@ -24,6 +24,7 @@ export const et: Dict = {
     navMore: "Veel",
     navMenu: "Menüü",
     askBar: "Küsi CHRONOSelt, mida muutus võiks teha",
+    loading: "Laadin…",
     dockShort: { profile: "Profiil", sales: "Müük", simulate: "Proovi", decisions: "Otsused", chronos: "CHRONOS" },
   },
   landing: {

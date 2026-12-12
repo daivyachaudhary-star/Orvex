@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { Building2, ChefHat, FlaskConical, Home, NotebookPen, Receipt, Sparkles, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -17,6 +17,12 @@ const ICON: Record<NavKey, LucideIcon> = {
   chronos: Sparkles,
 };
 
+/** A small pulsing dot on the item that was just clicked, until its page arrives. */
+function Pending() {
+  const { pending } = useLinkStatus();
+  return pending ? <span className="nav-pending" aria-hidden /> : null;
+}
+
 const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(href + "/"));
 
 /** Pill-shaped bar fixed at the bottom of the screen: the main places in the app, with labels. */
@@ -25,7 +31,7 @@ export function Dock({ items, label }: { items: Item[]; label: string }) {
   const path = usePathname();
   return (
     <nav aria-label={label} className="fixed inset-x-0 bottom-[calc(12px+env(safe-area-inset-bottom))] z-20 flex justify-center px-2">
-      <ul className="glass-rail flex w-full max-w-full [--glass-blur:22px] gap-0.5 overflow-x-auto rounded-full p-1.5 [scrollbar-width:none] sm:w-auto">
+      <ul className="glass-rail flex w-full max-w-full [--glass-blur:22px] [--glass-rail:color-mix(in_srgb,var(--card-solid)_80%,transparent)] gap-0.5 overflow-x-auto rounded-full p-1.5 [scrollbar-width:none] sm:w-auto">
         {items.map(({ key, href, label, short }) => {
           const Icon = ICON[key];
           const on = isActive(path, href);
@@ -39,7 +45,7 @@ export function Dock({ items, label }: { items: Item[]; label: string }) {
                   on ? "pick" : "text-foreground/85 hover:bg-muted",
                 )}
               >
-                <Icon className="h-4 w-4" aria-hidden />
+                <span className="relative"><Icon className="h-4 w-4" aria-hidden /><Pending /></span>
                 <span className="max-w-full truncate whitespace-nowrap sm:hidden">{short ?? label}</span>
                 <span className="hidden whitespace-nowrap sm:inline">{label}</span>
               </Link>
@@ -69,7 +75,7 @@ export function Rail({ items, label }: { items: Item[]; label: string }) {
                 aria-current={on ? "page" : undefined}
                 className={cn("grid h-11 w-11 place-items-center rounded-full transition-colors", on ? "pick" : "text-foreground/80 hover:bg-muted")}
               >
-                <Icon className="h-[18px] w-[18px]" aria-hidden />
+                <span className="relative"><Icon className="h-[18px] w-[18px]" aria-hidden /><Pending /></span>
               </Link>
             </li>
           );
