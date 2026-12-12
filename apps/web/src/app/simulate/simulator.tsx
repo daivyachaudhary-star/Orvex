@@ -32,6 +32,7 @@ import { cn } from "@/lib/cn";
 import { simulateDraft } from "./actions";
 import { Results } from "./results";
 import { RecordDecision } from "./record-decision";
+import { QuickWhatIf } from "./quick-what-if";
 
 const STEP_BTN =
   "grid h-[42px] w-[42px] shrink-0 place-items-center rounded-full bg-muted text-foreground shadow-[inset_0_0_0_1px_var(--border-strong)] hover:bg-card";
@@ -56,6 +57,7 @@ export function Simulator({
   todayDate,
   initial = null,
   aiOn = false,
+  sample = false,
 }: {
   t: Dict;
   lang: Lang;
@@ -68,6 +70,8 @@ export function Simulator({
   initial?: { draft: ScenarioDraft; name: string | null } | null;
   /** An AI model answers CHRONOS: offer it when the box below can't read a sentence. */
   aiOn?: boolean;
+  /** The sample café: runs on made-up starting numbers, nothing is saved, no decision log. */
+  sample?: boolean;
 }) {
   const s = t.simulate;
   const [kind, setKind] = useState<ScenarioKind>(initial?.draft.kind ?? "staffing");
@@ -92,7 +96,7 @@ export function Simulator({
 
   const run = (d: ScenarioDraft, label: string) =>
     start(async () => {
-      const res = await simulateDraft(d, label);
+      const res = await simulateDraft(d, label, sample);
       setResult({ res, draft: d, name: label });
       requestAnimationFrame(() => document.getElementById("result")?.scrollIntoView({ behavior: "smooth", block: "start" }));
     });
@@ -127,6 +131,20 @@ export function Simulator({
         <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-[var(--hero-muted)]">{s.subtitle}</p>
         <TodayStrip t={t} today={today} />
       </HeroCard>
+
+      <QuickWhatIf
+        t={t}
+        lang={lang}
+        currency={currency}
+        today={today}
+        sample={sample}
+        onOpen={(d, l) => {
+          setKind(d.kind);
+          setDrafts((x) => ({ ...x, [d.kind]: d.changes }));
+          setName((n) => ({ ...n, [d.kind]: l }));
+          run(d, l);
+        }}
+      />
 
       <ChangeBox t={t} today={today} aiOn={aiOn} onFill={fillFromText} />
 
@@ -199,8 +217,8 @@ export function Simulator({
         {result ? (
           result.res.ok ? (
             <div className="grid gap-4">
-              <Results t={t} lang={lang} currency={currency} name={result.name} res={result.res} />
-              <RecordDecision key={`${result.name}-${JSON.stringify(result.draft)}`} t={t} lang={lang} draft={result.draft} name={result.name} todayDate={todayDate} />
+              <Results t={t} lang={lang} currency={currency} name={result.name} res={result.res} sample={sample} />
+              {!sample && <RecordDecision key={`${result.name}-${JSON.stringify(result.draft)}`} t={t} lang={lang} draft={result.draft} name={result.name} todayDate={todayDate} />}
             </div>
           ) : (
             <Card className="text-[var(--src-default)]">{s.errors[result.res.error]}</Card>

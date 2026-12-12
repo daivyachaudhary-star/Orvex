@@ -34,6 +34,7 @@ export const et: Dict = {
       "Räägi meile oma ettevõttest üks kord. Seejärel proovi muudatusi, näiteks tund hiljem avamist või lõunaks lisatöötajat, ja vaata tõenäolisi tulemusi vahemikuna.",
     cta: "Seadista minu ettevõte",
     ctaContinue: "Ava minu profiil",
+    sampleCta: "Proovi näidiskohvikut",
     honesty:
       "Iga numbri juures on näha, kust see pärineb: sinu andmed, sinu vastused, meie eeldused või simulatsioon. Simulatsioonid on vahemikud, mitte ennustused.",
     pillars: [
@@ -219,8 +220,28 @@ export const et: Dict = {
     otherLocations: "Teised asukohad on salvestatud, kuid simulatsioonid kasutavad praegu peamist.",
     checkedOn: "Loetud {date}",
   },
+  sample: {
+    banner: "Näidiskohvik. Väljamõeldud algnumbrid väikese Tallinna kohviku kohta, mitte päris ettevõte. Siin midagi ei salvestata.",
+    own: "Seadista oma kohvik",
+  },
   simulate: {
     navLink: "Proovi muudatust",
+    quick: {
+      title: "Kiire mis-oleks-kui",
+      help: "Liiguta liugurit. Iga asend on simulaatoris läbi jooksutatud, nii et number on päris, mitte arvatud.",
+      staff: "Töötajad pärastlõunal",
+      close: "Sulgemisaeg",
+      staffValue: "{n} vahetuses tööpäeviti alates {from}:00",
+      closeValue: "Sulge tööpäeviti kell {h}:00",
+      today: "praegu",
+      likely: "Tõenäoline muutus nädala kasumis",
+      range: "8 simuleeritud nädalat 10-st: {lo} kuni {hi}",
+      same: "Sama igal simuleeritud nädalal",
+      note: "Simulatsioon, mitte ennustus. Põhineb sinu numbritel ja meie eeldustel.",
+      open: "Vaata täit tulemust",
+      loading: "Simuleerin kõiki valikuid",
+      unavailable: "Selleks peab vähemalt üks tööpäev olema avatud.",
+    },
     eyebrow: "Mis siis, kui…",
     title: "Proovi muudatust enne, kui selle teed",
     subtitle:

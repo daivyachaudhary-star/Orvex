@@ -30,7 +30,7 @@ const METRICS: Array<{ key: string; kind: "money" | "count" | "share" | "hours";
   { key: "staffHours", kind: "hours", good: "none" },
 ];
 
-export function Results({ t, lang, currency, name, res }: { t: Dict; lang: Lang; currency: string; name: string; res: Ok }) {
+export function Results({ t, lang, currency, name, res, sample = false }: { t: Dict; lang: Lang; currency: string; name: string; res: Ok; sample?: boolean }) {
   const r = res.result;
   const s = t.simulate.result;
   const f = makeFmt(lang, currency);
@@ -96,7 +96,7 @@ export function Results({ t, lang, currency, name, res }: { t: Dict; lang: Lang;
       </div>
 
       <HourlyCard t={t} res={res} f={f} />
-      <AssumptionsCard t={t} res={res} f={f} />
+      <AssumptionsCard t={t} res={res} f={f} sample={sample} />
 
       <p className="px-1 text-[11.5px] text-muted-foreground">
         {fill(s.technical, { engine: r.engine.id, version: r.engine.version, runs: f.num(r.runs), seed: r.seed, digest: r.inputDigest.slice(0, 12) })}
@@ -370,7 +370,7 @@ function basisText(t: Dict, basis: string | undefined, bases: Record<string, Exp
   return fill(t.simulate.bases[e.code], e.values);
 }
 
-function AssumptionsCard({ t, res, f }: { t: Dict; res: Ok; f: Fmt }) {
+function AssumptionsCard({ t, res, f, sample = false }: { t: Dict; res: Ok; f: Fmt; sample?: boolean }) {
   const s = t.simulate.result;
   const value = (a: AssumptionRecord) => {
     const kind = ASSUMPTION_KIND[a.key] ?? "count";
@@ -391,9 +391,11 @@ function AssumptionsCard({ t, res, f }: { t: Dict; res: Ok; f: Fmt }) {
           <h3 className="text-[15px] font-extrabold">{s.assumptionsTitle}</h3>
           <p className="text-[12.5px] text-muted-foreground">{s.assumptionsHelp}</p>
         </div>
-        <Link href="/profile" className="text-[13.5px] font-bold text-accent-ink hover:underline underline-offset-[3px]">
-          {s.seeProfile}
-        </Link>
+        {!sample && (
+          <Link href="/profile" className="text-[13.5px] font-bold text-accent-ink hover:underline underline-offset-[3px]">
+            {s.seeProfile}
+          </Link>
+        )}
       </div>
       <ul className="grid gap-x-8 divide-y divide-border md:grid-cols-2 md:divide-y-0">
         {rows.map((r) => (
@@ -405,7 +407,7 @@ function AssumptionsCard({ t, res, f }: { t: Dict; res: Ok; f: Fmt }) {
             </div>
             <div className="flex flex-col items-end gap-1">
               <SourceBadge source={r.source} t={t} />
-              {ASSUMPTION_FACT[r.key] && (
+              {!sample && ASSUMPTION_FACT[r.key] && (
                 <Link href={`/profile/edit/${ASSUMPTION_FACT[r.key]}?from=simulate`} className="text-[12.5px] font-bold text-accent-ink hover:underline underline-offset-[3px]">
                   {r.source === "default" ? t.edit.replace : t.edit.change}
                 </Link>
