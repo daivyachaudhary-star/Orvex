@@ -35,6 +35,7 @@ export const en = {
       "Tell us about your business once. Then try out changes, like opening an hour later or adding a person at lunch, and see the likely range of outcomes.",
     cta: "Set up my business",
     ctaContinue: "Open my profile",
+    screenCaption: "On the screen: a real Orvex result for a sample café. Simulated, not a prediction.",
     honesty:
       "Every number shows where it came from: your own data, your answers, our assumptions, or a simulation. Simulations are ranges, not predictions.",
     pillars: [
