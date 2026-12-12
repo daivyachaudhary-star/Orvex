@@ -39,6 +39,7 @@ Done = in the code now. Open = still to do, mostly outside the code.
 | GDPR | Each account sees only its own data (row-level security, tested) | Done (Part 2) |
 | GDPR | Sign data processing agreements: Supabase, hosting provider, AI provider; confirm AI provider does not train on or keep data | Open |
 | GDPR | Name the hosting provider and AI provider in the Privacy Policy | Open: placeholders in the text |
+| GDPR | Privacy Policy: say that a menu photo the owner uploads at sign-up or on /menu is sent to the AI provider to read item names and prices, is not stored by us, and that only the items the owner confirms are saved (the current AI text covers only assistant questions). Bump versions.ts when changed. | Open |
 | GDPR | Answer access / export / deletion requests within one month | Open: manual by email for now; a self-serve "export" and "delete account" button is a good later step |
 | GDPR | One-page record of processing activities (what, why, where, how long) | Open |
 | GDPR | Breach plan: who checks, notify the Data Protection Inspectorate within 72 hours, tell affected customers | Open |

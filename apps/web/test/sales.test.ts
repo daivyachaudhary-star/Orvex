@@ -11,7 +11,7 @@ import { getEntryMode, setEntryMode } from "../src/lib/sales/mode";
 import { todayIn } from "../src/lib/sales/day";
 
 const base = {
-  businessName: "Kohvik Lumi", region: "EE", openingHours: null, customersPerDay: null, avgSpendGross: null, revenueMonthlyGross: null,
+  businessName: "Kohvik Lumi", region: "EE", city: "Tallinn", openingHours: null, customersPerDay: null, avgSpendGross: null, revenueMonthlyGross: null,
   staffOnShift: null, staffHourlyCost: null, fixedCostsMonthly: null, foodCostPercent: null, goals: [],
 };
 
