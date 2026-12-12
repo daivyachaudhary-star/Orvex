@@ -551,7 +551,7 @@ export const et: Dict = {
   sales: {
     title: "Müük ja ülejäägid",
     subtitle: "Pane kirja, mis müüdi ja mis üle jäi. Leiame sinu parimad päevad, populaarseimad tooted ja selle, kui palju teha.",
-    navLink: "Müügi jälgimine",
+    navLink: "Müük",
     enterToday: "Sisesta tänane müük",
     sellNow: "Pane müük kirja jooksvalt",
     uploadCta: "Laadi üles kassafail",
