@@ -554,7 +554,7 @@ export const en = {
   sales: {
     title: "Sales and leftovers",
     subtitle: "Record what you sold and what was left. We'll find your best days, your top items, and how much to make.",
-    navLink: "Sales tracker",
+    navLink: "Sales",
     enterToday: "Enter today's sales",
     sellNow: "Record sales as they happen",
     uploadCta: "Upload a till file",

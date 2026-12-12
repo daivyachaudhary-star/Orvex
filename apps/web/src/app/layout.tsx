@@ -38,6 +38,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <nav aria-label="Main" className="mx-auto -mt-1 mb-3 flex max-w-5xl gap-1 overflow-x-auto px-3 sm:px-5">
           {[
             ["/profile", t.profile.title],
+            ["/sales", t.sales.navLink],
             ["/simulate", t.simulate.navLink],
             ["/decisions", t.decisions.navLink],
             ["/chronos", t.chronos.navLink],
