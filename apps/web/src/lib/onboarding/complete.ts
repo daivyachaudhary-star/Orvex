@@ -22,7 +22,7 @@ export async function completeCafeOnboarding(store: Store, raw: unknown, today: 
       timezone: region.timezone,
       status: "onboarding",
     });
-    await store.addLocation(biz.id, { name: a.businessName, ...(a.city ? { city: a.city } : {}), country: region.country });
+    await store.addLocation(biz.id, { name: a.businessName, city: a.city, country: region.country });
     await store.recordFacts(biz.id, buildCafeFacts(a, today));
     await store.addGoals(biz.id, a.goals);
     if (a.menu?.length) {

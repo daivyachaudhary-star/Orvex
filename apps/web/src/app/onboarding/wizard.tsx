@@ -98,7 +98,7 @@ export function OnboardingWizard({ t, lang }: { t: Dict; lang: Lang }) {
     return {
       businessName: name.trim(),
       region,
-      ...(city.trim() ? { city: city.trim() } : {}),
+      city: city.trim(),
       openingHours: skipped.has("hours") ? null : { weekday: dh("weekday"), saturday: dh("saturday"), sunday: dh("sunday") },
       customersPerDay: pair("customers", "customersWeekday", "customersWeekend"),
       avgSpendGross: one("spend", "spend"),
@@ -121,7 +121,7 @@ export function OnboardingWizard({ t, lang }: { t: Dict; lang: Lang }) {
   // ------------------------------------------------------------------ navigation
 
   function validate(s: Step): string | null {
-    if (s === "name") return name.trim() ? null : o.name.nameRequired;
+    if (s === "name") return !name.trim() ? o.name.nameRequired : !city.trim() ? o.name.cityRequired : null;
     if (s === "menu") return menu.some((m) => !m.name.trim() || parsePrice(m.price) === "bad") ? t.menu.invalid : null;
     if (s === "hours" && !skipped.has("hours")) {
       if (DAY_TYPES.some((d) => hours[d].open && hours[d].to <= hours[d].from)) return o.hours.invalid;
@@ -272,7 +272,7 @@ export function OnboardingWizard({ t, lang }: { t: Dict; lang: Lang }) {
               </div>
               <div>
                 <Label htmlFor="city">{o.name.city}</Label>
-                <Input id="city" value={city} onChange={(e) => setCity(e.target.value)} maxLength={80} />
+                <Input id="city" value={city} onChange={(e) => setCity(e.target.value)} maxLength={80} required aria-required="true" />
               </div>
             </div>
           </div>

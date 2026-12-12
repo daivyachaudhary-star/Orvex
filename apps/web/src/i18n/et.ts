@@ -89,8 +89,9 @@ export const et: Dict = {
       namePlaceholder: "nt Kohvik Lumi",
       region: "Riik",
       regions: { EE: "Eesti", OTHER_EU: "Mujal Euroopa Liidus" },
-      city: "Linn või asula (valikuline)",
+      city: "Linn või asula",
       nameRequired: "Palun sisesta nimi.",
+      cityRequired: "Palun sisesta linn või asula, kus kohvik asub.",
     },
     hours: {
       title: "Millal olete avatud?",
