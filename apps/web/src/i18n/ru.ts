@@ -24,6 +24,7 @@ export const ru: Dict = {
     navMore: "Ещё",
     navMenu: "Меню",
     askBar: "Спросите CHRONOS, что может дать изменение",
+    loading: "Загрузка…",
     dockShort: { profile: "Профиль", sales: "Продажи", simulate: "Изменить", decisions: "Решения", chronos: "CHRONOS" },
   },
   landing: {

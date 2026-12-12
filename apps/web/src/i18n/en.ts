@@ -25,6 +25,7 @@ export const en = {
     navMore: "More",
     navMenu: "Menu",
     askBar: "Ask CHRONOS what a change could do",
+    loading: "Loading…",
     dockShort: { profile: "Profile", sales: "Sales", simulate: "Try", decisions: "Decisions", chronos: "CHRONOS" },
   },
   landing: {
