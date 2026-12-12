@@ -16,6 +16,34 @@ export interface Business {
 
 export type NewBusiness = Omit<Business, "id">;
 
+/** A product or menu item. Shared by the sales tracker and (later) the pricing simulator. */
+export interface Offering {
+  id: string;
+  name: string;
+  category: string | null;
+  /** Menu price incl. VAT, if the owner gave one. */
+  unitPrice: number | null;
+  /** Prepared before it is sold, so leftovers can happen. */
+  madeAhead: boolean;
+  position: number;
+}
+
+export type OfferingInput = Omit<Offering, "id" | "position"> & { id?: string; position?: number };
+
+/** Where a day's numbers came from. A connected till is the only "verified" origin. */
+export type SalesOrigin = "manual" | "csv" | "till";
+
+export interface SalesRow {
+  day: string;
+  offeringId: string;
+  sold: number;
+  unsold: number | null;
+  origin: SalesOrigin;
+  source: "verified" | "user_provided";
+}
+
+export type SalesInput = Pick<SalesRow, "day" | "offeringId" | "sold" | "unsold">;
+
 export interface AppUser {
   id: string;
   email?: string;
@@ -35,6 +63,23 @@ export interface Store {
   addGoals(businessId: string, kinds: string[]): Promise<void>;
   currentFacts(businessId: string): Promise<StoredFact[]>;
   goals(businessId: string): Promise<string[]>;
+
+  /** The live product list (archived products excluded), in display order. */
+  offerings(businessId: string): Promise<Offering[]>;
+  /** Create (no id) or update (id) products. Returns the live list afterwards. */
+  saveOfferings(businessId: string, items: OfferingInput[]): Promise<Offering[]>;
+  /** Take a product off the list. Its sales history is kept. */
+  archiveOffering(businessId: string, id: string): Promise<void>;
+  /** Sales rows from `from` to `to` inclusive (YYYY-MM-DD), archived products included. */
+  sales(businessId: string, from: string, to: string): Promise<SalesRow[]>;
+  /**
+   * Add or replace one row per product and day. The one door for every source: the entry
+   * screen, CSV upload and, later, a till connector (which writes server-side with origin "till").
+   */
+  upsertSales(businessId: string, rows: SalesInput[], origin: Exclude<SalesOrigin, "till">): Promise<number>;
+  /** "Enter with each sale": log one tap (qty 1, or -1 to undo) with its time; returns today's new total. */
+  recordSale(businessId: string, offeringId: string, qty: number): Promise<number>;
+
   /** Decision log. A decision's prediction is pinned when it is created and never changes. */
   createDecision(businessId: string, d: NewDecision): Promise<Decision>;
   /** Newest first. */

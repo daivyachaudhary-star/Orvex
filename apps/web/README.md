@@ -35,11 +35,15 @@ Tests: `npm test` (from `apps/web`) runs the migration on an in-process Postgres
 
 ## Connect Supabase
 
-1. In the Supabase dashboard: **SQL Editor → New query**, paste the whole of `supabase/migrations/20261211000000_core.sql`, **Run**. Then do the same with `20261212000000_decision_log.sql`.
+1. In the Supabase dashboard: **SQL Editor → New query**, paste the whole of `supabase/migrations/20261211000000_core.sql`, **Run**. Then do the same with each later file in `supabase/migrations/`, in name order (decision log, legal acceptance, daily sales).
 2. **Authentication → URL Configuration**: set Site URL to the app's address and add `<address>/auth/callback` to Redirect URLs.
 3. **Project Settings → API**: copy the Project URL and the `anon` `public` key into the hosting environment (or `.env.local` locally) as `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and set `NEXT_PUBLIC_SITE_URL`. See `.env.example`.
 
 Never use the `service_role` key in this app. The `anon` key is safe in the browser because row-level security limits every user to their own business.
+
+## Sales tracker
+
+`/sales` (insights), `/sales/entry` (end of day), `/sales/live` (with each sale), `/sales/import` (CSV from a till), `/menu`. Daily totals live in `daily_sales`, one row per item and day, with `origin` manual / csv / till. Only `till` counts as `verified`, and only a server-side connector can write it (row-level security refuses it from the browser). A future till integration should map till products to `offering` rows and upsert `daily_sales` (and `sale_event` if it has per-sale times) with origin `till`. The maths is in `packages/engines/src/sales`.
 
 ## Data model in one paragraph
 

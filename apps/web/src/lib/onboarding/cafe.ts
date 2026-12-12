@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { cafeHourly, type Range } from "@platform/engines";
 import { indexFacts, type FactInput, type MaybeRange } from "../facts";
+import { MenuSchema } from "../sales/menu";
 
 // ------------------------------------------------------------------ answers
 
@@ -50,6 +51,8 @@ export const CafeAnswersSchema = z.object({
   fixedCostsMonthly: Money.nullable(),
   foodCostPercent: z.number().min(1).max(90).nullable(),
   goals: z.array(z.enum(GOAL_KINDS)).max(GOAL_KINDS.length),
+  /** Optional product list; becomes the menu used by sales tracking. */
+  menu: MenuSchema.optional(),
 });
 export type CafeAnswers = z.infer<typeof CafeAnswersSchema>;
 

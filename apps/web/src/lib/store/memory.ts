@@ -1,6 +1,7 @@
 import type { FactInput, StoredFact } from "../facts";
+import { todayIn } from "../sales/day";
 import type { Decision, NewDecision, Outcome } from "../decisions/types";
-import type { AppUser, Business, BusinessStatus, NewBusiness, Store } from "./types";
+import type { AppUser, Business, BusinessStatus, NewBusiness, Offering, SalesRow, Store } from "./types";
 
 /** Demo mode: one pretend user, data held in server memory. Mirrors the database's versioning rules. */
 interface MemoryDb {
@@ -8,12 +9,20 @@ interface MemoryDb {
   facts: Array<StoredFact & { businessId: string; supersededAt: string | null }>;
   goals: Array<{ businessId: string; kind: string }>;
   locations: Array<{ businessId: string; name: string; city?: string; country: string | null }>;
+  offerings?: Array<Offering & { businessId: string; archived: boolean }>;
+  sales?: Array<SalesRow & { businessId: string }>;
+  saleEvents?: Array<{ businessId: string; offeringId: string; at: string; day: string; qty: number }>;
   decisions: Array<Decision & { businessId: string }>;
 }
 
 const g = globalThis as unknown as { __orvexDemoDb?: MemoryDb };
 const db = (g.__orvexDemoDb ??= { businesses: [], facts: [], goals: [], locations: [], decisions: [] });
 db.decisions ??= [];
+// Older demo databases (kept across hot reloads) may lack the newer lists.
+const offerings = (db.offerings ??= []);
+const salesRows = (db.sales ??= []);
+const saleEvents = (db.saleEvents ??= []);
+const nameKey = (n: string) => n.trim().toLowerCase();
 
 const DEMO_USER: AppUser = { id: "demo-user", email: "demo@example.com" };
 let seq = 0;
@@ -24,6 +33,9 @@ export function resetMemoryStore() {
   db.facts.length = 0;
   db.goals.length = 0;
   db.locations.length = 0;
+  offerings.length = 0;
+  salesRows.length = 0;
+  saleEvents.length = 0;
   db.decisions.length = 0;
 }
 
@@ -93,5 +105,68 @@ export const memoryStore: Store = {
   },
   async goals(businessId: string) {
     return db.goals.filter((x) => x.businessId === businessId).map((x) => x.kind);
+  },
+  async offerings(businessId) {
+    return offerings
+      .filter((o) => o.businessId === businessId && !o.archived)
+      .sort((a, b) => a.position - b.position || a.name.localeCompare(b.name))
+      .map(({ businessId: _b, archived: _a, ...o }) => o);
+  },
+  async saveOfferings(businessId, items) {
+    const live = () => offerings.filter((o) => o.businessId === businessId && !o.archived);
+    for (const it of items) {
+      const name = it.name.trim();
+      if (!name) throw new Error("offering name is empty");
+      if (it.unitPrice != null && it.unitPrice < 0) throw new Error("price must be 0 or more");
+      const clash = live().find((o) => nameKey(o.name) === nameKey(name) && o.id !== it.id);
+      if (clash) throw new Error(`duplicate offering name: ${name}`);
+      if (it.id) {
+        const o = live().find((x) => x.id === it.id);
+        if (!o) throw new Error("offering not found");
+        Object.assign(o, { name, category: it.category, unitPrice: it.unitPrice, madeAhead: it.madeAhead, position: it.position ?? o.position });
+      } else {
+        const position = it.position ?? live().length;
+        offerings.push({ id: id(), businessId, archived: false, name, category: it.category, unitPrice: it.unitPrice, madeAhead: it.madeAhead, position });
+      }
+    }
+    return this.offerings(businessId);
+  },
+  async archiveOffering(businessId, offeringId) {
+    const o = offerings.find((x) => x.businessId === businessId && x.id === offeringId);
+    if (o) o.archived = true;
+  },
+  async sales(businessId, from, to) {
+    return salesRows
+      .filter((r) => r.businessId === businessId && r.day >= from && r.day <= to)
+      .map(({ businessId: _b, ...r }) => r);
+  },
+  async upsertSales(businessId, rows, origin) {
+    for (const r of rows) {
+      if (!offerings.some((o) => o.businessId === businessId && o.id === r.offeringId)) throw new Error("unknown product");
+      if (!Number.isInteger(r.sold) || r.sold < 0 || (r.unsold !== null && (!Number.isInteger(r.unsold) || r.unsold < 0))) throw new Error("counts must be whole numbers, 0 or more");
+      const i = salesRows.findIndex((x) => x.offeringId === r.offeringId && x.day === r.day);
+      const row = { ...r, businessId, origin, source: "user_provided" as const };
+      if (i >= 0) salesRows[i] = row;
+      else salesRows.push(row);
+    }
+    return rows.length;
+  },
+  async recordSale(businessId, offeringId, qty) {
+    const o = offerings.find((x) => x.businessId === businessId && x.id === offeringId && !x.archived);
+    if (!o) throw new Error("unknown product");
+    if (!Number.isInteger(qty) || qty === 0 || Math.abs(qty) > 1000) throw new Error("bad quantity");
+    const biz = db.businesses.find((b) => b.id === businessId);
+    const now = new Date();
+    const day = todayIn(biz?.timezone, now);
+    saleEvents.push({ businessId, offeringId, at: now.toISOString(), day, qty });
+    const row = salesRows.find((x) => x.offeringId === offeringId && x.day === day);
+    if (row) {
+      row.sold = Math.max(0, row.sold + qty);
+      row.origin = "manual";
+      row.source = "user_provided";
+      return row.sold;
+    }
+    salesRows.push({ businessId, offeringId, day, sold: Math.max(0, qty), unsold: null, origin: "manual", source: "user_provided" });
+    return Math.max(0, qty);
   },
 };

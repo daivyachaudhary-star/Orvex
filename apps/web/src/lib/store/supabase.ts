@@ -2,7 +2,7 @@ import "server-only";
 import { createSupabaseServer } from "../supabase/server";
 import type { FactInput, StoredFact } from "../facts";
 import type { Decision, NewDecision, Outcome } from "../decisions/types";
-import type { Business, BusinessStatus, NewBusiness, Store } from "./types";
+import type { Business, BusinessStatus, NewBusiness, Offering, SalesRow, Store } from "./types";
 
 type Row = Record<string, any>;
 
@@ -15,6 +15,15 @@ const toBusiness = (r: Row): Business => ({
   currency: r.currency,
   timezone: r.timezone,
   status: r.status,
+});
+
+const toOffering = (r: Row): Offering => ({
+  id: r.id,
+  name: r.name,
+  category: r.category ?? null,
+  unitPrice: r.unit_price == null ? null : Number(r.unit_price),
+  madeAhead: r.made_ahead,
+  position: r.position,
 });
 
 const toDecision = (r: Row): Decision => ({
@@ -111,6 +120,52 @@ export const supabaseStore: Store = {
     const sb = await createSupabaseServer();
     const rows = check(await sb.from("goal").select("kind").eq("business_id", businessId).order("created_at"));
     return (rows ?? []).map((r: Row) => r.kind as string);
+  },
+  async offerings(businessId: string) {
+    const sb = await createSupabaseServer();
+    const rows = check(
+      await sb.from("offering").select("*").eq("business_id", businessId).is("archived_at", null).order("position").order("name"),
+    );
+    return (rows ?? []).map(toOffering);
+  },
+  async saveOfferings(businessId, items) {
+    const sb = await createSupabaseServer();
+    let next = (await this.offerings(businessId)).length;
+    for (const it of items) {
+      const row = { name: it.name.trim(), category: it.category, unit_price: it.unitPrice, made_ahead: it.madeAhead };
+      if (it.id) {
+        check(await sb.from("offering").update({ ...row, ...(it.position != null ? { position: it.position } : {}) }).eq("id", it.id).eq("business_id", businessId));
+      } else {
+        check(await sb.from("offering").insert({ ...row, business_id: businessId, position: it.position ?? next++ }));
+      }
+    }
+    return this.offerings(businessId);
+  },
+  async archiveOffering(businessId, offeringId) {
+    const sb = await createSupabaseServer();
+    check(await sb.from("offering").update({ archived_at: new Date().toISOString() }).eq("id", offeringId).eq("business_id", businessId));
+  },
+  async sales(businessId, from, to): Promise<SalesRow[]> {
+    const sb = await createSupabaseServer();
+    const rows = check(
+      await sb.from("daily_sales").select("day, offering_id, sold, unsold, origin, source").eq("business_id", businessId).gte("day", from).lte("day", to).order("day"),
+    );
+    return (rows ?? []).map((r: Row) => ({ day: r.day, offeringId: r.offering_id, sold: r.sold, unsold: r.unsold, origin: r.origin, source: r.source }));
+  },
+  async upsertSales(businessId, rows, origin) {
+    if (rows.length === 0) return 0;
+    const sb = await createSupabaseServer();
+    check(
+      await sb.from("daily_sales").upsert(
+        rows.map((r) => ({ business_id: businessId, offering_id: r.offeringId, day: r.day, sold: r.sold, unsold: r.unsold, origin, source: "user_provided", recorded_at: new Date().toISOString() })),
+        { onConflict: "offering_id,day" },
+      ),
+    );
+    return rows.length;
+  },
+  async recordSale(_businessId, offeringId, qty) {
+    const sb = await createSupabaseServer();
+    return check(await sb.rpc("record_sale", { p_offering: offeringId, p_qty: qty })) as number;
   },
   async createDecision(businessId: string, d: NewDecision) {
     const sb = await createSupabaseServer();
