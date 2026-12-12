@@ -1,9 +1,8 @@
 import Link from "next/link";
-import { Hourglass, LifeBuoy, Sprout } from "lucide-react";
+import { ArrowUpRight, Hourglass, LifeBuoy, Sprout } from "lucide-react";
 import { getI18n } from "@/i18n/server";
 import { getStore } from "@/lib/store";
-import { Card } from "@/components/ui/card";
-import { LaptopHero } from "./laptop-hero";
+import { Card, HeroCard, RiseTitle } from "@/components/ui/card";
 
 const ICONS = [Sprout, LifeBuoy, Hourglass];
 
@@ -17,7 +16,16 @@ export default async function Home() {
 
   return (
     <div className="grid gap-4">
-      <LaptopHero eyebrow={t.landing.eyebrow} title={t.landing.title} subtitle={t.landing.subtitle} cta={cta} href={href} caption={t.landing.screenCaption} />
+      <HeroCard className="min-h-[340px] sm:p-10">
+        <p className="mb-3 text-xs font-bold uppercase tracking-[0.08em] text-[var(--hero-eyebrow)]">{t.landing.eyebrow}</p>
+        <RiseTitle text={t.landing.title} className="max-w-2xl text-[34px] font-extrabold leading-[1.1] tracking-[-0.03em] sm:text-[46px]" />
+        <p className="fade-up mt-4 max-w-xl text-[16px] leading-relaxed text-[var(--hero-muted)]" style={{ animationDelay: "250ms" }}>
+          {t.landing.subtitle}
+        </p>
+        <Link href={href} className="fade-up mt-7 inline-flex h-12 items-center gap-2 rounded-full bg-[var(--hero-ink)] px-5 text-[15px] font-bold text-accent-deep hover:bg-white" style={{ animationDelay: "350ms" }}>
+          {cta} <ArrowUpRight className="h-4 w-4" aria-hidden />
+        </Link>
+      </HeroCard>
       <div className="grid gap-4 sm:grid-cols-3">
         {t.landing.pillars.map((p, i) => {
           const Icon = ICONS[i]!;
