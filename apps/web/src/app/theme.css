@@ -68,6 +68,10 @@
   --tone-worse: #ff7a59;
   --tone-unsure: #e0b25c;
   --orb: radial-gradient(circle at 32% 30%, #fff7ea, #f2c9a4 35%, #75dac0 70%, #0b6652);
+  --landing-shot: url("/landing/screen-brown-light.webp");
+  --laptop-metal-hi: #e9e3dc;
+  --laptop-metal: #c9c1b8;
+  --laptop-metal-lo: #9c948b;
 
   /* Provenance colours: one per source, used on every badge. */
   --src-verified: #0f5a33;
@@ -124,6 +128,10 @@
   --scene-shade: rgb(8 4 3 / 0.55);
 
   --hero-bg: rgb(26 18 15 / 0.7);
+  --landing-shot: url("/landing/screen-brown-dark.webp");
+  --laptop-metal-hi: #8a8077;
+  --laptop-metal: #5e554e;
+  --laptop-metal-lo: #3a332e;
 
   --src-verified: #7dd6a3;
   --src-verified-bg: rgb(99 199 141 / 0.14);
@@ -190,6 +198,10 @@
   --tone-better: #2fd3a6;
   --tone-unsure: #9d8cff;
   --orb: radial-gradient(circle at 32% 30%, #eefbfb, #a9e3e6 35%, #12707a 70%, #072d31);
+  --landing-shot: url("/landing/screen-black.webp");
+  --laptop-metal-hi: #4a4f52;
+  --laptop-metal: #2c3033;
+  --laptop-metal-lo: #151819;
 
   --src-verified: #63c78d;
   --src-verified-bg: rgb(99 199 141 / 0.13);
@@ -258,6 +270,10 @@
   --tone-worse: #ff8a6b;
   --tone-unsure: #ffd84a;
   --orb: radial-gradient(circle at 32% 30%, #ffffff, #d7dbe0 35%, #ffd84a 70%, #8a6a00);
+  --landing-shot: url("/landing/screen-silver.webp");
+  --laptop-metal-hi: #f2f3f5;
+  --laptop-metal: #cfd2d6;
+  --laptop-metal-lo: #9ca1a8;
 
   --src-verified: #0f5a33;
   --src-verified-bg: rgb(29 119 69 / 0.13);

@@ -121,6 +121,46 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; font-
 .name-pill-in { animation: pill-in .35s var(--ease) both; }
 @media (prefers-reduced-motion: reduce) { .name-pill-open, .name-pill-in { animation: none; } }
 
+/* ---------------------------------------------------------------- landing laptop
+   A generic laptop (no brand, no logo). --e (0..1) is set from scroll by laptop-hero.tsx. */
+.laptop-scroll { --e: 0; --dx: 0px; --dy: 0px; --s: 1; }
+.laptop-stage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding-block: 24px 8px; }
+.laptop-scroll[data-motion="on"] { height: 250vh; }
+.laptop-scroll[data-motion="on"] .laptop-stage { position: sticky; top: 0; height: 100svh; padding-block: 0; }
+.laptop-copy { opacity: calc(1 - var(--e) * 3); transform: translateY(calc(var(--e) * -80px)); }
+.laptop-caption { opacity: calc(1 - var(--e) * 4); }
+.laptop {
+  width: min(760px, 88vw, max(300px, calc((100svh - 400px) * 1.5)));
+  will-change: transform;
+  transform: translate(calc(var(--dx) * var(--e)), calc(var(--dy) * var(--e))) scale(calc(1 + (var(--s) - 1) * var(--e)));
+}
+.laptop-lid {
+  position: relative;
+  padding: 2.2% 2.2% 2.6%;
+  border-radius: calc(18px * (1 - var(--e))) calc(18px * (1 - var(--e))) 4px 4px;
+  background: linear-gradient(180deg, #1b1c1e, #0c0c0d);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .08), 0 30px 60px -20px rgb(0 0 0 / .45);
+}
+.laptop-cam { position: absolute; top: .9%; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: #2a2c30; opacity: calc(1 - var(--e) * 3); }
+.laptop-screen {
+  aspect-ratio: 16 / 10;
+  border-radius: calc(6px * (1 - var(--e)));
+  background: var(--landing-shot) top center / cover no-repeat, var(--card-solid);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / .3);
+}
+.laptop-base {
+  position: relative;
+  margin-inline: -7%;
+  height: clamp(14px, 3.4vw, 26px);
+  border-radius: 2px 2px 18px 18px / 2px 2px 100% 100%;
+  background: linear-gradient(180deg, var(--laptop-metal-hi), var(--laptop-metal) 45%, var(--laptop-metal-lo));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .35), 0 18px 30px -12px rgb(0 0 0 / .45);
+  opacity: calc(1 - var(--e) * 2.2);
+}
+/* A notch in the front edge where the lid opens. */
+.laptop-keys { position: absolute; top: 0; left: 50%; width: 16%; height: 38%; margin-left: -8%; border-radius: 0 0 10px 10px; background: color-mix(in srgb, var(--laptop-metal-lo) 70%, #000); opacity: .5; }
+.laptop-pad { display: none; }
+
 /* The page frame fades in softly when a page loads. */
 @keyframes frame-in { from { opacity: .55; filter: blur(5px); } to { opacity: 1; filter: none; } }
 .frame-in { animation: frame-in .35s var(--ease) both; }

@@ -34,6 +34,7 @@ export const et: Dict = {
       "Räägi meile oma ettevõttest üks kord. Seejärel proovi muudatusi, näiteks tund hiljem avamist või lõunaks lisatöötajat, ja vaata tõenäolisi tulemusi vahemikuna.",
     cta: "Seadista minu ettevõte",
     ctaContinue: "Ava minu profiil",
+    screenCaption: "Ekraanil: päris Orvexi tulemus näidiskohviku kohta. Simulatsioon, mitte ennustus.",
     honesty:
       "Iga numbri juures on näha, kust see pärineb: sinu andmed, sinu vastused, meie eeldused või simulatsioon. Simulatsioonid on vahemikud, mitte ennustused.",
     pillars: [
