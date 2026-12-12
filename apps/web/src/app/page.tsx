@@ -17,7 +17,7 @@ export default async function Home() {
 
   return (
     <div className="grid gap-4">
-      <LaptopHero eyebrow={t.landing.eyebrow} title={t.landing.title} subtitle={t.landing.subtitle} cta={cta} href={href} caption={t.landing.screenCaption} />
+      <LaptopHero intro={t.landing.laptopIntro} eyebrow={t.landing.eyebrow} title={t.landing.title} subtitle={t.landing.subtitle} cta={cta} href={href} caption={t.landing.screenCaption} />
       <div className="grid gap-4 sm:grid-cols-3">
         {t.landing.pillars.map((p, i) => {
           const Icon = ICONS[i]!;
