@@ -7,7 +7,7 @@ import { fill, type Dict } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 
-const NAV = "grid h-10 w-10 shrink-0 place-items-center rounded-control bg-card shadow-[inset_0_0_0_1px_var(--border-strong)] hover:bg-muted";
+const NAV = "grid h-10 w-10 shrink-0 place-items-center rounded-full bg-muted shadow-[inset_0_0_0_1px_var(--border-strong)] hover:bg-card";
 import { saveDayAction } from "../actions";
 
 type Counts = Record<string, { sold: number; unsold: number | null }>;
@@ -66,7 +66,7 @@ export function EntryTiles(props: {
         {menu.map((m) => {
           const c = counts[m.id]!;
           return (
-            <li key={m.id} className="flex flex-col overflow-hidden rounded-card bg-card shadow-[inset_0_0_0_1px_var(--border),var(--shadow-card)]">
+            <li key={m.id} className="glass flex flex-col overflow-hidden rounded-card">
               <button
                 type="button"
                 onClick={() => set(m.id, { sold: clamp(c.sold + 1) })}
@@ -104,8 +104,9 @@ export function EntryTiles(props: {
       </ul>
       <p className="mt-3 text-[12.5px] text-muted-foreground">{e.leftHint}</p>
 
-      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-card/95 px-4 py-3 backdrop-blur">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
+      {/* Sits just above the bottom navigation dock. */}
+      <div className="fixed inset-x-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-30 mx-auto max-w-3xl">
+        <div className="glass-rail flex items-center justify-between gap-3 rounded-full py-2 pl-5 pr-2">
           <span className="text-[14px] font-bold tabular-nums">{fill(e.total, { n: total })}</span>
           <div className="flex items-center gap-3">
             {error && <span role="alert" className="text-[13px] font-semibold text-[var(--src-default)]">{error}</span>}

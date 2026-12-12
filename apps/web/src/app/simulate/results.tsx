@@ -291,7 +291,7 @@ function HourlyCard({ t, res, f }: { t: Dict; res: Ok; f: Fmt }) {
       ) : (
         <div className="-mx-1 max-h-[440px] overflow-auto">
           <table className="w-full min-w-[560px] text-left text-[13px] tabular-nums">
-            <thead className="sticky top-0 bg-card">
+            <thead className="sticky top-0 bg-card-solid">
               <tr className="text-[12px] text-muted-foreground">
                 {(["hour", "staff", "customers", "notServed", "profit"] as const).map((c) => (
                   <th key={c} className="px-1 py-2 font-bold">

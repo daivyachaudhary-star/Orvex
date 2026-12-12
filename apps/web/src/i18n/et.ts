@@ -19,6 +19,12 @@ export const et: Dict = {
     perHour: "tunnis",
     perCustomer: "kliendi kohta",
     disclaimer: "Need on ligikaudsed hinnangud, mitte nõuanne. Kasuta neid koos oma otsustusvõimega, mitte selle asemel.",
+    home: "Avaleht",
+    navMain: "Peamenüü",
+    navMore: "Veel",
+    navMenu: "Menüü",
+    askBar: "Küsi CHRONOSelt, mida muutus võiks teha",
+    dockShort: { profile: "Profiil", sales: "Müük", simulate: "Proovi", decisions: "Otsused", chronos: "CHRONOS" },
   },
   landing: {
     eyebrow: "Väikeettevõtete omanikele",

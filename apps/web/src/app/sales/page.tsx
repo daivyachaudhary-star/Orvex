@@ -71,13 +71,13 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
           {/* ------------------------------------------------ how much to make */}
           <HeroCard>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs font-bold uppercase tracking-[0.08em] text-[#a9e3e6]">{fill(ins.daysRecorded, { n: insights.daysRecorded })} · {fill(ins.period, { first: formatDay(t, lang, insights.firstDay!), last: formatDay(t, lang, insights.lastDay!) })}</p>
+              <p className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--hero-eyebrow)]">{fill(ins.daysRecorded, { n: insights.daysRecorded })} · {fill(ins.period, { first: formatDay(t, lang, insights.firstDay!), last: formatDay(t, lang, insights.lastDay!) })}</p>
               <span className="rounded-full bg-[#fdf2e0] px-2.5 py-0.5 text-[12px] font-bold text-[#a5620a]">{ins.estimate}</span>
             </div>
             <h2 className="mt-2 text-[26px] font-extrabold tracking-[-0.03em] sm:text-[30px]">{fill(ins.suggestTitle, { day: longDay(forDay) })}</h2>
             <nav aria-label={ins.suggestFor} className="mt-3 flex flex-wrap gap-1.5">
               {Array.from({ length: 7 }, (_, i) => addDays(s.today, i + 1)).map((d) => (
-                <Link key={d} href={`/sales?for=${d}`} aria-current={d === forDay ? "date" : undefined} className={cn("rounded-full px-3 py-1 text-[12.5px] font-bold", d === forDay ? "bg-[#eef7f7] text-accent-deep" : "bg-white/10 text-[#cfe6e7] hover:bg-white/20")}>
+                <Link key={d} href={`/sales?for=${d}`} aria-current={d === forDay ? "date" : undefined} className={cn("rounded-full px-3 py-1 text-[12.5px] font-bold", d === forDay ? "bg-[var(--hero-ink)] text-accent-deep" : "bg-white/10 text-[var(--hero-muted)] hover:bg-white/20")}>
                   {t.sales.weekdaysShort[weekdayOf(d)]}
                 </Link>
               ))}
@@ -85,25 +85,25 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
             {insights.daysUntilSuggestions > 0 ? (
               <div className="mt-5 max-w-xl">
                 <p className="text-[18px] font-extrabold">{fill(ins.notEnoughTitle, { n: insights.daysUntilSuggestions })}</p>
-                <p className="mt-1 text-[14px] text-[#cfe6e7]">{ins.notEnoughBody}</p>
+                <p className="mt-1 text-[14px] text-[var(--hero-muted)]">{ins.notEnoughBody}</p>
                 <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/15" aria-hidden>
-                  <div className="h-full rounded-full bg-[#7fe0d0]" style={{ width: `${(insights.daysRecorded / (insights.daysRecorded + insights.daysUntilSuggestions)) * 100}%` }} />
+                  <div className="h-full rounded-full bg-[var(--hero-good)]" style={{ width: `${(insights.daysRecorded / (insights.daysRecorded + insights.daysUntilSuggestions)) * 100}%` }} />
                 </div>
-                <p className="mt-1.5 text-[12.5px] text-[#cfe6e7]">{fill(ins.progress, { have: insights.daysRecorded, need: insights.daysRecorded + insights.daysUntilSuggestions })}</p>
+                <p className="mt-1.5 text-[12.5px] text-[var(--hero-muted)]">{fill(ins.progress, { have: insights.daysRecorded, need: insights.daysRecorded + insights.daysUntilSuggestions })}</p>
               </div>
             ) : insights.suggestions.length === 0 ? (
-              <p className="mt-4 text-[#cfe6e7]">{ins.noMadeAhead}</p>
+              <p className="mt-4 text-[var(--hero-muted)]">{ins.noMadeAhead}</p>
             ) : (
               <ul className="mt-5 grid gap-2.5 sm:grid-cols-2">
                 {insights.suggestions.map((sg) => (
                   <li key={sg.productId} className="rounded-[14px] bg-white/[0.07] p-3.5 shadow-[inset_0_0_0_1px_rgb(255_255_255/.08)]">
-                    <div className="text-[14px] font-bold text-[#cfe6e7]">{sg.name}</div>
+                    <div className="text-[14px] font-bold text-[var(--hero-muted)]">{sg.name}</div>
                     {sg.status === "estimate" ? (
                       <>
                         <div className="mt-0.5 text-[24px] font-extrabold tabular-nums">{sg.low === sg.high ? fill(ins.makeOne, { n: sg.low }) : fill(ins.make, { low: sg.low, high: sg.high })}</div>
-                        {sg.usuallyMade !== null && sg.usuallyLeft !== null && <div className="text-[13px] text-[#cfe6e7]">{fill(ins.usually, { made: sg.usuallyMade, left: sg.usuallyLeft })}</div>}
+                        {sg.usuallyMade !== null && sg.usuallyLeft !== null && <div className="text-[13px] text-[var(--hero-muted)]">{fill(ins.usually, { made: sg.usuallyMade, left: sg.usuallyLeft })}</div>}
                         {sg.oftenSoldOut && <div className="mt-1 text-[12.5px] font-semibold text-[#ffd59a]">{ins.soldOutWarn}</div>}
-                        <div className="mt-1 text-[11.5px] text-[#9fc4c6]">{fill(ins.basedOn, { n: sg.basedOnDays, day: wdLong })}</div>
+                        <div className="mt-1 text-[11.5px] text-[var(--hero-faint)]">{fill(ins.basedOn, { n: sg.basedOnDays, day: wdLong })}</div>
                       </>
                     ) : (
                       <div className="mt-0.5 text-[14px] font-semibold text-[#ffd59a]">{fill(ins.needMore, { n: sg.need - sg.have, day: wdLong })}</div>
@@ -112,7 +112,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
                 ))}
               </ul>
             )}
-            <p className="mt-4 max-w-2xl text-[12.5px] text-[#9fc4c6]">{fill(ins.estimateNote, { day: wdLong })}</p>
+            <p className="mt-4 max-w-2xl text-[12.5px] text-[var(--hero-faint)]">{fill(ins.estimateNote, { day: wdLong })}</p>
           </HeroCard>
 
           <div className="grid gap-4 lg:grid-cols-[1fr_1.4fr]">

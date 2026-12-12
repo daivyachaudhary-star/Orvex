@@ -20,6 +20,12 @@ export const en = {
     perHour: "per hour",
     perCustomer: "per customer",
     disclaimer: "These are approximate estimates, not advice. Use them alongside your own judgement, not instead of it.",
+    home: "Home",
+    navMain: "Main",
+    navMore: "More",
+    navMenu: "Menu",
+    askBar: "Ask CHRONOS what a change could do",
+    dockShort: { profile: "Profile", sales: "Sales", simulate: "Try", decisions: "Decisions", chronos: "CHRONOS" },
   },
   landing: {
     eyebrow: "For small business owners",

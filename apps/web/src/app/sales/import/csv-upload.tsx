@@ -47,7 +47,7 @@ export function CsvUpload({ t }: { t: Dict }) {
     <>
       <Card>
         <Label htmlFor="csv">{u.file}</Label>
-        <input id="csv" type="file" accept=".csv,text/csv,text/plain" onChange={(e) => onFile(e.target.files?.[0])} className="block w-full text-[14px] file:mr-3 file:h-10 file:rounded-control file:border-0 file:bg-accent file:px-4 file:font-bold file:text-on-accent" />
+        <input id="csv" type="file" accept=".csv,text/csv,text/plain" onChange={(e) => onFile(e.target.files?.[0])} className="block w-full text-[14px] file:mr-3 file:h-10 file:rounded-full file:border-0 file:bg-primary file:px-4 file:font-bold file:text-primary-ink" />
         {pending && <p className="mt-3 text-[13.5px] text-muted-foreground">{check ? u.importing : u.checking}</p>}
         {error && <p role="alert" className="mt-3 text-[13.5px] font-semibold text-[var(--src-default)]">{error}</p>}
         {done && (

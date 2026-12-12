@@ -40,9 +40,9 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   return (
     <div className="grid gap-4">
       <HeroCard>
-        <p className="text-xs font-bold uppercase tracking-[0.08em] text-[#a9e3e6]">{t.profile.title}</p>
+        <p className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--hero-eyebrow)]">{t.profile.title}</p>
         <h1 className="mt-2 text-[32px] font-extrabold tracking-[-0.03em]">{biz.name}</h1>
-        <p className="mt-2 max-w-xl text-[15px] text-[#cfe6e7]">{assumed > 0 ? fill(t.profile.assumedCount, { n: assumed }) : t.profile.allYours}</p>
+        <p className="mt-2 max-w-xl text-[15px] text-[var(--hero-muted)]">{assumed > 0 ? fill(t.profile.assumedCount, { n: assumed }) : t.profile.allYours}</p>
       </HeroCard>
       {updated && (
         <p role="status" className="rounded-[12px] bg-[var(--src-verified-bg)] px-4 py-3 text-[14px] font-bold text-[var(--src-verified)]">
