@@ -4,7 +4,7 @@ import { completeCafeOnboarding } from "../src/lib/onboarding/complete";
 import { checkNumbers, extractNumbers, isSupported } from "../src/lib/chronos/guard";
 import { executeTool, toolSpecs, type ToolContext } from "../src/lib/chronos/tools";
 import { runChronos } from "../src/lib/chronos/agent";
-import { demoModel } from "../src/lib/chronos/demo";
+import { builtinModel as demoModel } from "../src/lib/chronos/builtin";
 import { resetUsage } from "../src/lib/chronos/limit";
 import { recordDecision } from "../src/lib/decisions/record";
 import type { ChatModel, ChatState, ModelReply, ModelTurn, SimRef } from "../src/lib/chronos/types";
@@ -85,9 +85,9 @@ describe("number guard", () => {
 });
 
 describe("tools", () => {
-  it("describes all five tools with JSON schemas", () => {
+  it("describes every tool with JSON schemas", () => {
     const specs = toolSpecs();
-    expect(specs.map((s) => s.name)).toEqual(["get_profile", "run_simulation", "get_result", "propose_fact_update", "log_decision"]);
+    expect(specs.map((s) => s.name)).toEqual(["get_profile", "run_simulation", "compare_simulations", "scan_ideas", "list_decisions", "get_sales_insights", "get_result", "propose_fact_update", "log_decision"]);
     for (const s of specs) expect(s.inputSchema.type).toBe("object");
   });
 
@@ -152,7 +152,7 @@ describe("tools", () => {
   });
 });
 
-describe("CHRONOS with the demo model", () => {
+describe("CHRONOS with the built-in model (no AI)", () => {
   it.each([
     ["en", "What if I have one fewer person on weekday afternoons?"],
     ["et", "Mis juhtub, kui tööpäeva pärastlõunal on üks inimene vähem?"],
@@ -161,24 +161,82 @@ describe("CHRONOS with the demo model", () => {
     const r = await ask(demoModel(), q, empty, lang);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.trace.map((x) => x.tool)).toEqual(["run_simulation"]);
+    expect(r.trace.map((x) => x.tool)).toEqual(["get_profile", "run_simulation"]);
     expect(r.flags).toEqual([]);
     expect(r.sims).toHaveLength(1);
-    expect(r.sources.simulations).toHaveLength(1);
+    expect(r.sims[0]!.draft).toMatchObject({ kind: "staffing", changes: [{ days: ["mon", "tue", "wed", "thu", "fri"], fromHour: 14, toHour: 18, staff: 1 }] });
     expect(r.sources.assumedInSims.length).toBeGreaterThan(0);
-    expect(r.mode).toBe("demo");
+    expect(r.mode).toBe("builtin");
+    expect(r.followUps.length).toBeGreaterThan(0);
   });
 
-  it("explains a previous simulation and proposes a decision", async () => {
-    const first = await ask(demoModel(), "Should I close on Sundays?");
-    // The demo café is closed on Sundays, so the matching preset is "open on Sundays".
-    expect(first.ok).toBe(true);
-    if (!first.ok) return;
-    const state: ChatState = { turns: [{ role: "user", text: "Should I close on Sundays?" }, { role: "assistant", text: first.text, allowed: first.allowed }], sims: first.sims };
+  it.each([
+    ["en", "Raise prices 10%"],
+    ["et", "Tõstame hindu 10%"],
+    ["ru", "Поднять цены на 10%"],
+  ] as const)("runs a price change in %s", async (lang, q) => {
+    const r = await ask(demoModel(), q, empty, lang);
+    expect(r.ok && r.sims[0]!.draft).toMatchObject({ kind: "price", changes: [{ kind: "set_price", percent: 10, scope: "all" }] });
+    expect(r.ok && r.flags).toEqual([]);
+  });
+
+  it("says the day is already closed instead of running a change that does nothing", async () => {
+    const r = await ask(demoModel(), "Should I close on Sundays?");
+    expect(r.ok && r.sims).toEqual([]);
+    expect(r.ok && r.text).toMatch(/already closed/);
+    expect(r.ok && r.followUps).toEqual(["Open on Sunday"]);
+    const open = await ask(demoModel(), "Open on Sunday");
+    expect(open.ok && open.sims[0]!.draft).toMatchObject({ kind: "hours", changes: [{ days: ["sun"], closed: false }] });
+  });
+
+  it("explains, compares and logs earlier simulations", async () => {
+    const a = await ask(demoModel(), "close an hour earlier on weekdays");
+    const b = await ask(demoModel(), "one more person at lunch");
+    if (!a.ok || !b.ok) throw new Error("runs failed");
+    const state: ChatState = {
+      turns: [
+        { role: "user", text: "close an hour earlier on weekdays" },
+        { role: "assistant", text: a.text, allowed: a.allowed },
+        { role: "user", text: "one more person at lunch" },
+        { role: "assistant", text: b.text, allowed: b.allowed },
+      ],
+      sims: [...a.sims, { ...b.sims[0]!, id: "sim_2" }],
+    };
     const why = await ask(demoModel(), "Explain why", state);
     expect(why.ok && why.trace.map((x) => x.tool)).toEqual(["get_result"]);
+    expect(why.ok && why.flags).toEqual([]);
+    const cmp = await ask(demoModel(), "Compare the last two", state);
+    expect(cmp.ok && cmp.trace.map((x) => x.tool)).toEqual(["compare_simulations"]);
+    expect(cmp.ok && cmp.flags).toEqual([]);
     const dec = await ask(demoModel(), "OK, I decided. Log it.", state);
-    expect(dec.ok && dec.proposals[0]).toMatchObject({ kind: "decision", simulationId: first.sims[0]!.id });
+    expect(dec.ok && dec.proposals[0]).toMatchObject({ kind: "decision", simulationId: "sim_2" });
+  });
+
+  it("ranks ready-made ideas with checked numbers", async () => {
+    const r = await ask(demoModel(), "What could I improve?");
+    expect(r.ok && r.trace.map((x) => x.tool)).toEqual(["scan_ideas"]);
+    expect(r.ok && r.flags).toEqual([]);
+    expect(r.ok && r.followUps.length).toBeGreaterThan(0);
+  });
+
+  it("reads the decision log and the sales tracker, and says when they are empty", async () => {
+    const d = await ask(demoModel(), "How did my decisions turn out?");
+    expect(d.ok && d.trace.map((x) => x.tool)).toEqual(["list_decisions"]);
+    expect(d.ok && d.text).toMatch(/decision log is empty/);
+    const s = await ask(demoModel(), "How are my sales?");
+    expect(s.ok && s.trace.map((x) => x.tool)).toEqual(["get_sales_insights"]);
+    expect(s.ok && s.text).toMatch(/no data yet/);
+  });
+
+  it("says what it can't do instead of guessing", async () => {
+    const e = await ask(demoModel(), "Analyse my expenses for last month");
+    expect(e.ok && e.trace).toEqual([]);
+    expect(e.ok && e.text).toMatch(/doesn't store them/);
+    const u = await ask(demoModel(), "Should I buy a new espresso machine?");
+    expect(u.ok && u.trace.map((x) => x.tool)).toEqual(["get_profile"]);
+    expect(u.ok && u.text).toMatch(/Here's what I can do/);
+    const p = await ask(demoModel(), "raise prices");
+    expect(p.ok && p.text).toMatch(/Add a percent/);
   });
 
   it("turns an owner's own number into a proposal", async () => {

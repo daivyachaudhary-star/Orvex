@@ -7,7 +7,8 @@ import { Card } from "@/components/ui/card";
 import { buttonClass } from "@/components/ui/button";
 import { Chat } from "./chat";
 
-export default async function ChronosPage() {
+export default async function ChronosPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const { q } = await searchParams;
   const store = getStore();
   if (!(await store.getUser())) redirect("/login");
   const { lang, t } = await getI18n();
@@ -24,5 +25,5 @@ export default async function ChronosPage() {
     );
   }
   const model = chronosModel();
-  return <Chat t={t} lang={lang} mode={model.kind} modelLabel={model.label} currency={biz.currency} />;
+  return <Chat t={t} lang={lang} mode={model.kind} modelLabel={model.label} currency={biz.currency} initialQuestion={typeof q === "string" ? q.slice(0, 500) : ""} />;
 }

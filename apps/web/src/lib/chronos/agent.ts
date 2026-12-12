@@ -115,7 +115,7 @@ export async function runChronos({ store, model, lang, state, message, today, da
 
     const answer = reply.text.trim().replace(/\*\*(.+?)\*\*/g, "$1");
     const guard = checkNumbers(answer, lang, [...allowed, ...allowedThisTurn]);
-    // One rewrite for a real model. The demo model is scripted from tool results, so it cannot drift.
+    // One rewrite for a real model. The built-in model is written from tool results, so it cannot drift.
     if (!guard.ok && model.kind === "llm" && !revised && step < MAX_STEPS - 1) {
       revised = true;
       turns.push({ role: "assistant", text: answer, toolCalls: [], raw: reply.raw });
@@ -134,6 +134,7 @@ export async function runChronos({ store, model, lang, state, message, today, da
       allowed: [...allowedThisTurn].slice(0, 400),
       mode: model.kind,
       model: model.label,
+      followUps: (reply.followUps ?? []).filter((x) => typeof x === "string" && x.trim()).slice(0, 4),
     };
   }
   return { ok: false, error: "provider_failed" };

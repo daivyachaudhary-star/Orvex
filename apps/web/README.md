@@ -31,6 +31,8 @@ From the repo root: `npm install`, then `npm run dev` and open http://localhost:
 
 With no Supabase values set the app runs in **demo mode**: no login, data kept in memory, lost on restart. A banner says so.
 
+**CHRONOS without AI.** With no AI key set, CHRONOS runs in **built-in mode**: free, nothing leaves the app. It reads plain sentences in et/en/ru (`src/lib/simulate/understand.ts`, also used by the "What change are you thinking of?" box on Try a change), calls the same tools an AI would (`src/lib/chronos/tools.ts`) and writes answers from templates (`src/lib/chronos/builtin.ts`). Every number comes from the engine or the owner's data and passes the number guard. To turn on an AI later, set `ANTHROPIC_API_KEY` (Claude) in the hosting settings; nothing else changes. `CHRONOS_PROVIDER=groq` plus `GROQ_API_KEY` uses Groq for your own testing (see `.env.example` and LEGAL.md).
+
 Tests: `npm test` (from `apps/web`) runs the migration on an in-process Postgres (PGlite) and checks versioning, provenance rules and row-level security; plus onboarding, store and translation tests.
 
 ## Connect Supabase

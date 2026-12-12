@@ -8,9 +8,11 @@ import { todayIn } from "@/lib/decisions/record";
 import { Card } from "@/components/ui/card";
 import { buttonClass } from "@/components/ui/button";
 import { Simulator } from "./simulator";
+import { parseDraftParam } from "@/lib/simulate/draft-url";
+import { chronosProvider } from "@/lib/chronos/model";
 
-export default async function SimulatePage({ searchParams }: { searchParams: Promise<{ updated?: string }> }) {
-  const { updated } = await searchParams;
+export default async function SimulatePage({ searchParams }: { searchParams: Promise<{ updated?: string; draft?: string }> }) {
+  const { updated, draft } = await searchParams;
   const store = getStore();
   const setup = await loadSimulationSetup(store);
   if (!setup.ok && setup.error === "signed_out") redirect("/login");
@@ -25,5 +27,5 @@ export default async function SimulatePage({ searchParams }: { searchParams: Pro
       </Card>
     );
   }
-  return <Simulator t={t} lang={lang} currency={setup.business.currency} today={setup.today} presets={presetsFor(setup.today)} updated={Boolean(updated)} todayDate={todayIn(setup.business.timezone)} />;
+  return <Simulator t={t} lang={lang} currency={setup.business.currency} today={setup.today} presets={presetsFor(setup.today)} updated={Boolean(updated)} todayDate={todayIn(setup.business.timezone)} initial={parseDraftParam(draft)} aiOn={chronosProvider() !== "builtin"} />;
 }

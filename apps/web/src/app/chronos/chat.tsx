@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { AlertTriangle, Check, CircleAlert, Info, Send, Sparkles, Wrench, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, CircleAlert, Info, Send, Sparkles, Wrench, X } from "lucide-react";
+import { draftHref } from "@/lib/simulate/draft-url";
 import { fill, LOCALE, type Dict, type Lang } from "@/i18n";
 import type { ChatState, PastTurn, ChronosReply, NumberFlag, Proposal, SimRef, SourcesUsed, TraceEntry } from "@/lib/chronos/types";
 import { Card, HeroCard } from "@/components/ui/card";
@@ -23,8 +24,10 @@ type Msg =
       proposals: Array<Proposal & { state: ProposalState }>;
       sources: SourcesUsed;
       allowed: number[];
-      mode: "demo" | "llm";
+      mode: "builtin" | "llm";
       model: string;
+      followUps: string[];
+      sims: SimRef[];
     }
   | { role: "error"; text: string };
 
@@ -58,13 +61,13 @@ function formatValue(v: unknown, lang: Lang, t: Dict): string {
   return String(v);
 }
 
-export function Chat({ t, lang, mode, modelLabel }: { t: Dict; lang: Lang; mode: "demo" | "llm"; modelLabel: string; currency: string }) {
+export function Chat({ t, lang, mode, modelLabel, initialQuestion = "" }: { t: Dict; lang: Lang; mode: "builtin" | "llm"; modelLabel: string; currency: string; initialQuestion?: string }) {
   const c = t.chronos;
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [sims, setSims] = useState<SimRef[]>([]);
   /** Proposal id → id of the decision saved from it, for the "open it" link. */
   const [savedIds, setSavedIds] = useState<Record<string, string>>({});
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(initialQuestion);
   const [pending, start] = useTransition();
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -123,7 +126,7 @@ export function Chat({ t, lang, mode, modelLabel }: { t: Dict; lang: Lang; mode:
         <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-[#cfe6e7]">{c.subtitle}</p>
         <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-[12.5px] font-semibold text-[#e3f1f1]">
           <Info className="h-3.5 w-3.5" aria-hidden />
-          {mode === "demo" ? c.demoMode : fill(c.llmMode, { model: modelLabel })}
+          {mode === "builtin" ? c.builtinMode : fill(c.llmMode, { model: modelLabel })}
         </p>
       </HeroCard>
 
@@ -170,6 +173,16 @@ export function Chat({ t, lang, mode, modelLabel }: { t: Dict; lang: Lang; mode:
                 </p>
               )}
               <Marked text={m.text} flags={m.flags} title={c.flagged} />
+
+              {m.sims.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {m.sims.map((s) => (
+                    <Link key={s.id} href={draftHref(s.draft, s.name)} className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3.5 py-2 text-[13px] font-bold text-accent-ink hover:underline underline-offset-[3px]">
+                      {c.openInSimulator} <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+                    </Link>
+                  ))}
+                </div>
+              )}
 
               {m.proposals.map((p) => (
                 <div key={p.id} className="rounded-[12px] p-4 shadow-[inset_0_0_0_1px_var(--border-strong)]">
@@ -237,6 +250,18 @@ export function Chat({ t, lang, mode, modelLabel }: { t: Dict; lang: Lang; mode:
           ),
         )}
 
+        {!pending && (() => {
+          const last = msgs.at(-1);
+          return last?.role === "assistant" && last.followUps.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {last.followUps.map((s) => (
+                <button key={s} type="button" onClick={() => send(s)} className="rounded-full bg-muted px-3.5 py-2 text-left text-[13.5px] font-bold transition-colors hover:bg-[var(--accent-soft)] hover:text-accent-ink">
+                  {s}
+                </button>
+              ))}
+            </div>
+          ) : null;
+        })()}
         {pending && <p className="animate-pulse text-[14px] font-semibold text-muted-foreground">{c.thinking}</p>}
         <div ref={endRef} />
 
