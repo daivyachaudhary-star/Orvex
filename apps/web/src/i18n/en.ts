@@ -90,8 +90,9 @@ export const en = {
       namePlaceholder: "e.g. Kohvik Lumi",
       region: "Country",
       regions: { EE: "Estonia", OTHER_EU: "Elsewhere in the EU" },
-      city: "Town or city (optional)",
+      city: "Town or city",
       nameRequired: "Please enter a name.",
+      cityRequired: "Please enter the town or city where the café is.",
     },
     hours: {
       title: "When are you open?",

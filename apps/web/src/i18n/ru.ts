@@ -89,8 +89,9 @@ export const ru: Dict = {
       namePlaceholder: "например, Kohvik Lumi",
       region: "Страна",
       regions: { EE: "Эстония", OTHER_EU: "Другая страна ЕС" },
-      city: "Город (необязательно)",
+      city: "Город или населённый пункт",
       nameRequired: "Пожалуйста, введите название.",
+      cityRequired: "Пожалуйста, укажите город или населённый пункт, где находится кафе.",
     },
     hours: {
       title: "Когда вы открыты?",

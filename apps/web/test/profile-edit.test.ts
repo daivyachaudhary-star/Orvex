@@ -10,6 +10,7 @@ import { en } from "../src/i18n/en";
 const answers = {
   businessName: "Kohvik Lumi",
   region: "EE",
+  city: "Tallinn",
   openingHours: null,
   customersPerDay: null,
   avgSpendGross: null,

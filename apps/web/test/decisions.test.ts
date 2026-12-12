@@ -14,6 +14,7 @@ import { ru } from "../src/i18n/ru";
 const answers = {
   businessName: "Kohvik Lumi",
   region: "EE",
+  city: "Tallinn",
   openingHours: { weekday: { open: 8, close: 18 }, saturday: { open: 9, close: 17 }, sunday: "closed" },
   customersPerDay: { weekday: 120, weekend: 140 },
   avgSpendGross: 8.5,

@@ -39,6 +39,20 @@ describe("completeCafeOnboarding (demo store)", () => {
     expect(await memoryStore.getMyBusiness()).toBeNull();
   });
 
+  it("refuses to save a café without a town or city, even if the form is bypassed", async () => {
+    for (const city of [undefined, "", "   "]) {
+      const res = await completeCafeOnboarding(memoryStore, { ...base, city }, "2026-12-11");
+      expect(res).toMatchObject({ ok: false, error: "invalid", detail: "city" });
+    }
+    expect(await memoryStore.getMyBusiness()).toBeNull();
+  });
+
+  it("saves the town or city on the location", async () => {
+    await completeCafeOnboarding(memoryStore, { ...base, city: "  Tartu " }, "2026-12-11");
+    const db = (globalThis as unknown as { __orvexDemoDb: { locations: Array<{ city?: string }> } }).__orvexDemoDb;
+    expect(db.locations.map((l) => l.city)).toEqual(["Tartu"]);
+  });
+
   it("keeps old fact versions when a value changes", async () => {
     await completeCafeOnboarding(memoryStore, base, "2026-12-11");
     const biz = (await memoryStore.getMyBusiness())!;
