@@ -99,6 +99,7 @@ export const et: Dict = {
       title: "Mis on kohviku nimi ja kus see asub?",
       name: "Ettevõtte nimi",
       namePlaceholder: "nt Kohvik Lumi",
+      cta: "Pane kohvikule nimi",
       region: "Riik",
       regions: { EE: "Eesti", OTHER_EU: "Mujal Euroopa Liidus" },
       city: "Linn või asula",

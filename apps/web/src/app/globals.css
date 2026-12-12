@@ -113,6 +113,14 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; font-
 .nav-pending { position: absolute; top: -3px; right: -5px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent-ink); animation: nav-pulse .9s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .nav-pending { animation: none; } }
 
+/* Onboarding name: the pill button opens sideways into the input. */
+@keyframes pill-open { from { clip-path: inset(0 34% 0 34% round 999px); opacity: .6; } to { clip-path: inset(0 0 0 0 round 999px); opacity: 1; } }
+@keyframes pill-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+.name-pill-open { animation: pill-open .45s var(--ease) backwards; }
+.name-pill-open input:focus-visible { outline: none; }
+.name-pill-in { animation: pill-in .35s var(--ease) both; }
+@media (prefers-reduced-motion: reduce) { .name-pill-open, .name-pill-in { animation: none; } }
+
 /* The page frame fades in softly when a page loads. */
 @keyframes frame-in { from { opacity: .55; filter: blur(5px); } to { opacity: 1; filter: none; } }
 .frame-in { animation: frame-in .35s var(--ease) both; }

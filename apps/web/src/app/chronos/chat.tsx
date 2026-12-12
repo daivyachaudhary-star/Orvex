@@ -1,5 +1,6 @@
 "use client";
 import { InputBeam } from "@/components/ui/border-beam";
+import { GlyphField } from "@/components/glyph-field";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { AlertTriangle, ArrowRight, Check, CircleAlert, Info, Send, Sparkles, Wrench, X } from "lucide-react";
@@ -131,7 +132,8 @@ export function Chat({ t, lang, mode, modelLabel, initialQuestion = "" }: { t: D
         </p>
       </HeroCard>
 
-      <Card className="grid gap-5">
+      <Card className="isolate grid gap-5">
+        {msgs.length > 0 && <GlyphField thinking={pending} />}
         {msgs.length === 0 && (
           <div className="grid gap-2 sm:grid-cols-2">
             {c.suggestions.map((s) => (
