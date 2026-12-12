@@ -6,7 +6,8 @@ import "./globals.css";
 import { getI18n } from "@/i18n/server";
 import { getDict, LANGS, type Lang } from "@/i18n";
 import { isDemoMode } from "@/lib/supabase/config";
-import { LanguageSwitcher, ThemeToggle } from "@/components/preferences";
+import { LanguageSwitcher, ThemePicker } from "@/components/preferences";
+import { parseTheme, themeAttrs, THEME_COOKIE } from "@/lib/theme";
 import { LEGAL_DOCS } from "@/legal/types";
 import { Search } from "lucide-react";
 import { Dock, Rail } from "@/components/shell-nav";
@@ -17,10 +18,11 @@ export const metadata: Metadata = { title: "Orvex", description: "Explore your b
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const { lang, t } = await getI18n();
-  const dark = (await cookies()).get("theme")?.value === "dark";
+  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
+  const attrs = themeAttrs(theme);
   const names = Object.fromEntries(LANGS.map((l) => [l, getDict(l).langName])) as Record<Lang, string>;
   return (
-    <html lang={lang} className={`${manrope.variable} ${dark ? "dark" : ""}`}>
+    <html lang={lang} className={`${manrope.variable} ${attrs.className}`} data-theme={attrs.dataTheme}>
       <body className="min-h-screen">
         <div className="scene" aria-hidden />
         {isDemoMode() && (
@@ -41,13 +43,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               href="/chronos"
               className="hidden h-11 min-w-0 max-w-[420px] flex-1 items-center gap-2.5 rounded-full bg-muted px-2 text-[13.5px] font-bold shadow-[inset_0_0_0_1px_var(--border)] hover:bg-card md:flex"
             >
-              <span className="h-7 w-7 shrink-0 rounded-full bg-[radial-gradient(circle_at_32%_30%,#fff7ea,#f2c9a4_35%,#75dac0_70%,#0b6652)] shadow-[inset_0_-2px_4px_rgb(0_0_0/.2)]" aria-hidden />
+              <span className="h-7 w-7 shrink-0 rounded-full bg-[image:var(--orb)] shadow-[inset_0_-2px_4px_rgb(0_0_0/.2)]" aria-hidden />
               <span className="truncate">{t.common.askBar}</span>
               <Search className="ml-auto mr-1.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
             </Link>
             <div className="flex shrink-0 items-center gap-1.5">
               <LanguageSwitcher lang={lang} label={t.common.language} names={names} />
-              <ThemeToggle labels={{ light: t.common.themeLight, dark: t.common.themeDark }} />
+              <ThemePicker theme={theme} label={t.common.theme} names={t.common.themes} />
             </div>
           </header>
 
