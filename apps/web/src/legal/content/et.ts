@@ -247,6 +247,7 @@ export const et: LegalContent = {
           },
           "Mõned teenusepakkujad asuvad väljaspool Euroopa Majanduspiirkonda või võivad andmetele sealt juurde pääseda. Sel juhul on edastamine kaitstud Euroopa Komisjoni tüüptingimuste või kaitse piisavuse otsusega, näiteks ELi-USA andmekaitseraamistikuga.",
           "Uuendame seda loetelu enne uue teenusepakkuja lisamist.",
+          "Ettevõtte leidmine registreerimisel: sammul \"Kas see oled sina?\" saadetakse sinu sisestatud ettevõtte nimi ja asukoht e-äriregistrile (Registrite ja Infosüsteemide Keskus) ja OpenStreetMapi otsinguteenusele (OpenStreetMap Foundation, Ühendkuningriik, millele kehtib ELi kaitse piisavuse otsus) ning Google Placesile ainult siis, kui oleme selle sisse lülitanud. Nad saavad need sõnad ja meie serveri aadressi, mitte kunagi sinu e-posti. Need on avalikud allikad, mida me otsime, mitte meie volitatud töötlejad. Salvestame ainult selle, mille sa valid: ettevõtte ärinime, registrikoodi ja registrijärgse aadressi ning iga koha nime, aadressi, kaardiasukoha ja kaardiviite. FIE ärinimi võib olla inimese nimi; see pärineb avalikust registrist.",
         ],
       },
       {

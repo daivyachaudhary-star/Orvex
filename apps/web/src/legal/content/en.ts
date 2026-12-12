@@ -251,6 +251,7 @@ export const en: LegalContent = {
           },
           "Some providers are companies based outside the European Economic Area or may access data from there. Where that happens, the transfer is protected by the European Commission's standard contractual clauses or by an adequacy decision, such as the EU-US Data Privacy Framework.",
           "We will update this list before adding a new provider.",
+          "Finding your business at sign-up: when you reach \"Is this you?\", the business name and town you typed are sent to the Estonian e-Business Register (Centre of Registers and Information Systems, Estonia) and to OpenStreetMap's search service (OpenStreetMap Foundation, United Kingdom, covered by an EU adequacy decision), and to Google Places only if we have turned it on. They receive those words and our server's address, never your email. These are public sources we search, not processors acting for us. We store only what you pick: the company's legal name, registry code and registered address, and each place's name, address, map position and map reference. A sole trader's business name can be a person's name; it comes from a public register.",
         ],
       },
       {

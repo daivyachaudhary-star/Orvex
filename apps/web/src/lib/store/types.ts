@@ -12,9 +12,37 @@ export interface Business {
   currency: string;
   timezone: string | null;
   status: BusinessStatus;
+  /** From the Estonian business register, when the owner confirmed their company at sign-up. */
+  registry?: BusinessRegistry | null;
 }
 
-export type NewBusiness = Omit<Business, "id">;
+export interface BusinessRegistry {
+  code: string;
+  legalName: string;
+  legalAddress: string | null;
+  /** Day the register was read (YYYY-MM-DD). */
+  checkedOn: string;
+}
+
+export type NewBusiness = Omit<Business, "id" | "registry">;
+
+/** A place where the business operates. Found ones say where they were found. */
+export interface LocationInput {
+  name: string;
+  city?: string;
+  country: string | null;
+  address?: string | null;
+  lat?: number | null;
+  lon?: number | null;
+  foundVia?: "osm" | "google" | null;
+  foundRef?: string | null;
+  foundOn?: string | null;
+  isPrimary?: boolean;
+}
+
+export interface Location extends LocationInput {
+  id: string;
+}
 
 /** A product or menu item. Shared by the sales tracker and (later) the pricing simulator. */
 export interface Offering {
@@ -57,7 +85,11 @@ export interface Store {
   getMyBusiness(): Promise<Business | null>;
   createBusiness(b: NewBusiness): Promise<Business>;
   setBusinessStatus(id: string, status: BusinessStatus): Promise<void>;
-  addLocation(businessId: string, loc: { name: string; city?: string; country: string | null }): Promise<void>;
+  /** The company the owner confirmed in the business register. */
+  setRegistry(id: string, registry: BusinessRegistry): Promise<void>;
+  addLocation(businessId: string, loc: LocationInput): Promise<void>;
+  /** Main location first, then the others in the order they were added. */
+  locations(businessId: string): Promise<Location[]>;
   /** Each fact becomes a new version; earlier versions are kept. */
   recordFacts(businessId: string, facts: FactInput[]): Promise<void>;
   addGoals(businessId: string, kinds: string[]): Promise<void>;

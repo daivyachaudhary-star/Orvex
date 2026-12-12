@@ -1,14 +1,14 @@
 import type { FactInput, StoredFact } from "../facts";
 import { todayIn } from "../sales/day";
 import type { Decision, NewDecision, Outcome } from "../decisions/types";
-import type { AppUser, Business, BusinessStatus, NewBusiness, Offering, SalesRow, Store } from "./types";
+import type { AppUser, Business, BusinessStatus, Location, LocationInput, NewBusiness, Offering, SalesRow, Store } from "./types";
 
 /** Demo mode: one pretend user, data held in server memory. Mirrors the database's versioning rules. */
 interface MemoryDb {
   businesses: Business[];
   facts: Array<StoredFact & { businessId: string; supersededAt: string | null }>;
   goals: Array<{ businessId: string; kind: string }>;
-  locations: Array<{ businessId: string; name: string; city?: string; country: string | null }>;
+  locations: Array<LocationInput & { businessId: string; id?: string }>;
   offerings?: Array<Offering & { businessId: string; archived: boolean }>;
   sales?: Array<SalesRow & { businessId: string }>;
   saleEvents?: Array<{ businessId: string; offeringId: string; at: string; day: string; qty: number }>;
@@ -52,12 +52,23 @@ export const memoryStore: Store = {
     db.businesses.push(created);
     return created;
   },
+  async setRegistry(businessId, r) {
+    if (!/^\d{8}$/.test(r.code)) throw new Error("registry code must be 8 digits");
+    const b = db.businesses.find((x) => x.id === businessId);
+    if (b) b.registry = r;
+  },
   async setBusinessStatus(businessId: string, status: BusinessStatus) {
     const b = db.businesses.find((x) => x.id === businessId);
     if (b) b.status = status;
   },
   async addLocation(businessId, loc) {
-    db.locations.push({ businessId, ...loc });
+    if (loc.isPrimary && db.locations.some((l) => l.businessId === businessId && l.isPrimary)) throw new Error("business already has a main location");
+    if ((loc.foundVia == null) !== (loc.foundRef == null)) throw new Error("a found location needs both found_via and found_ref");
+    db.locations.push({ businessId, id: id(), ...loc });
+  },
+  async locations(businessId: string): Promise<Location[]> {
+    const mine = db.locations.filter((l) => l.businessId === businessId);
+    return [...mine.filter((l) => l.isPrimary), ...mine.filter((l) => !l.isPrimary)].map(({ businessId: _b, id: lid, ...l }) => ({ ...l, id: lid ?? "" }));
   },
   async recordFacts(businessId: string, facts: FactInput[]) {
     const now = new Date().toISOString();

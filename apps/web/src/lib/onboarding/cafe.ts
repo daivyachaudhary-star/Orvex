@@ -6,6 +6,8 @@ import { z } from "zod";
 import { cafeHourly, type Range } from "@platform/engines";
 import { indexFacts, type FactInput, type MaybeRange } from "../facts";
 import { MenuSchema } from "../sales/menu";
+import { FoundSchema } from "../lookup/types";
+import { foundHoursBasis } from "../lookup/basis";
 
 // ------------------------------------------------------------------ answers
 
@@ -53,6 +55,8 @@ export const CafeAnswersSchema = z.object({
   goals: z.array(z.enum(GOAL_KINDS)).max(GOAL_KINDS.length),
   /** Optional product list; becomes the menu used by sales tracking. */
   menu: MenuSchema.optional(),
+  /** What the owner confirmed on "Is this you?" (business register, places on a map). Absent = skipped. */
+  found: FoundSchema.optional(),
 });
 export type CafeAnswers = z.infer<typeof CafeAnswersSchema>;
 
@@ -175,6 +179,10 @@ export function buildCafeFacts(answers: CafeAnswers, today: string): FactInput[]
     facts.push(own !== null ? { key, unit, value: own, source: "user_provided", asOf: today } : { key, unit, value: fallback, source: "default", basis: d.basis });
 
   add(K.openingHours, "hours", answers.openingHours, d.openingHours);
+  // Hours prefilled from a map and kept unchanged: still the owner's answer, but say where it came from.
+  const hf = answers.found?.hoursFrom;
+  if (hf && answers.openingHours && JSON.stringify(hf.hours) === JSON.stringify(answers.openingHours))
+    facts[facts.length - 1]!.basis = foundHoursBasis(hf.provider, hf.ref, answers.found!.on, hf.raw);
   add(K.customersPerDay, "customers/day", answers.customersPerDay, d.customersPerDay);
   add(K.avgSpendGross, `${d.currency}/customer incl. VAT`, answers.avgSpendGross, d.avgSpendGross);
   facts.push({ key: K.vatRate, unit: "share", value: d.vatRate.value, source: "default", basis: d.vatRate.basis });

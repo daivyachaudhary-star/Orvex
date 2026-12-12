@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { fill, type Dict, type Lang } from "@/i18n";
 import { INDUSTRIES } from "@/lib/onboarding/industries";
@@ -26,9 +26,14 @@ import { cn } from "@/lib/cn";
 import { NamePill } from "./name-pill";
 import { MenuEditor, parsePrice, type MenuDraftItem } from "@/components/menu-editor";
 import { submitCafeOnboarding, submitWaitlist } from "./actions";
+import { findBusiness } from "./lookup-actions";
+import { FoundStep, formatWeekHours, type FoundPicks, type LookupState } from "./found-step";
+import type { WeekHours } from "@/lib/lookup/opening-hours";
+import { foundSourceOf } from "@/lib/lookup/basis";
+import type { Found, LookupResponse } from "@/lib/lookup/types";
 
 /** Steps after the industry choice. Order = order asked. */
-const STEPS = ["name", "hours", "customers", "spend", "revenue", "staff", "wage", "fixed", "food", "menu", "goals", "review"] as const;
+const STEPS = ["name", "found", "hours", "customers", "spend", "revenue", "staff", "wage", "fixed", "food", "menu", "goals", "review"] as const;
 type Step = (typeof STEPS)[number];
 /** Steps the owner may answer with "I don't know". */
 const SKIPPABLE = new Set<Step>(["hours", "customers", "spend", "revenue", "staff", "wage", "fixed", "food"]);
@@ -63,7 +68,10 @@ const parseNum = (s: string): number | null => {
 };
 
 function hoursFromDefaults(region: Region): HoursDraft {
-  const d = REGION_DEFAULTS[region].openingHours;
+  return draftFromWeek(REGION_DEFAULTS[region].openingHours);
+}
+
+function draftFromWeek(d: WeekHours): HoursDraft {
   const one = (h: DayHours) => (h === "closed" ? { open: false, from: 9, to: 17 } : { open: true, from: h.open, to: h.close });
   return { weekday: one(d.weekday), saturday: one(d.saturday), sunday: one(d.sunday) };
 }
@@ -86,10 +94,45 @@ export function OnboardingWizard({ t, lang }: { t: Dict; lang: Lang }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [waitlistDone, setWaitlistDone] = useState(false);
+  const [lookup, setLookup] = useState<LookupState | null>(null);
+  const [picks, setPicks] = useState<FoundPicks>({ register: null, places: [], hoursFrom: null });
+  /** Hours copied from a found place, kept to label the saved fact (only if the owner leaves them unchanged). */
+  const [hoursFrom, setHoursFrom] = useState<Found["hoursFrom"]>(null);
+  const [lookupOn] = useState(() => new Date().toISOString().slice(0, 10));
 
   const step = STEPS[stepIdx]!;
   const defaults = REGION_DEFAULTS[region];
   const fmt = useMemo(() => makeFormatter(t, lang, defaults.currency), [t, lang, defaults.currency]);
+
+  /** Only what the owner ticked on "Is this you?". Nothing found is sent unless picked. */
+  const found: Found | null = useMemo(() => {
+    if (lookup?.phase !== "done" || !lookup.response.ok) return null;
+    const r = lookup.response.result;
+    const reg = r.register.matches.find((m) => m.regCode === picks.register) ?? null;
+    const places = picks.places.map((ref) => r.places.matches.find((m) => m.ref === ref)).filter((p) => p !== undefined);
+    if (!reg && places.length === 0) return null;
+    return {
+      on: lookupOn,
+      register: reg && { regCode: reg.regCode, legalName: reg.legalName, legalAddress: reg.legalAddress },
+      places: places.map((p) => ({ provider: p.provider, ref: p.ref, name: p.name, address: p.address, city: p.city, lat: p.lat, lon: p.lon })),
+      hoursFrom: hoursFrom && picks.places.includes(hoursFrom.ref) ? hoursFrom : null,
+    };
+  }, [lookup, picks, hoursFrom, lookupOn]);
+
+  const lookupKey = `${name.trim().toLowerCase()}|${city.trim().toLowerCase()}|${region}`;
+  const runLookup = useCallback(() => {
+    const key = lookupKey;
+    setLookup({ key, phase: "loading" });
+    setPicks({ register: null, places: [], hoursFrom: null });
+    setHoursFrom(null);
+    findBusiness({ name: name.trim(), town: city.trim(), region, lang })
+      .catch((): LookupResponse => ({ ok: false, error: "disabled" }))
+      .then((response) => setLookup((cur) => (cur?.key === key ? { key, phase: "done", response } : cur)));
+  }, [lookupKey, name, city, region, lang]);
+  // Search once when the owner reaches "Is this you?", and again only if the name, town or country changed.
+  useEffect(() => {
+    if (industry === "cafe_restaurant" && STEPS[stepIdx] === "found" && lookup?.key !== lookupKey) runLookup();
+  }, [industry, stepIdx, lookup?.key, lookupKey, runLookup]);
 
   const answers: CafeAnswers = useMemo(() => {
     const n = (k: NumKey) => parseNum(nums[k]);
@@ -117,8 +160,9 @@ export function OnboardingWizard({ t, lang }: { t: Dict; lang: Lang }) {
         const p = parsePrice(m.price);
         return { name: m.name.trim(), unitPrice: typeof p === "number" ? p : null, madeAhead: m.madeAhead, category: m.category };
       }),
+      ...(found ? { found } : {}),
     };
-  }, [name, region, city, hours, nums, skipped, goals, menu]);
+  }, [name, region, city, hours, nums, skipped, goals, menu, found]);
 
   // ------------------------------------------------------------------ navigation
 
@@ -146,6 +190,22 @@ export function OnboardingWizard({ t, lang }: { t: Dict; lang: Lang }) {
   const next = () => {
     const e = validate(step);
     if (e) return setError(e);
+    if (step === "found") applyFoundHours();
+    go(stepIdx + 1);
+  };
+  /** Copy the picked place's hours into the hours step. The owner checks them there. */
+  function applyFoundHours() {
+    if (lookup?.phase !== "done" || !lookup.response.ok || !picks.hoursFrom) return setHoursFrom(null);
+    const p = lookup.response.result.places.matches.find((m) => m.ref === picks.hoursFrom);
+    if (!p?.hours) return setHoursFrom(null);
+    if (hoursFrom?.ref === p.ref) return; // already applied; keep any changes the owner made since
+    setHours(draftFromWeek(p.hours));
+    unskip("hours");
+    setHoursFrom({ provider: p.provider, ref: p.ref, raw: p.openingHoursRaw, hours: p.hours });
+  }
+  const skipFound = () => {
+    setPicks({ register: null, places: [], hoursFrom: null });
+    setHoursFrom(null);
     go(stepIdx + 1);
   };
   const skip = () => {
@@ -292,10 +352,18 @@ export function OnboardingWizard({ t, lang }: { t: Dict; lang: Lang }) {
         </>
       );
       break;
+    case "found":
+      body = <FoundStep t={t} name={name.trim()} town={city.trim()} state={lookup} picks={picks} onPicks={setPicks} onRetry={runLookup} />;
+      break;
     case "hours":
       body = (
         <>
           {header(o.hours.title, o.hours.help)}
+          {hoursFrom && JSON.stringify(answers.openingHours) === JSON.stringify(hoursFrom.hours) && (
+            <p className="mt-3 rounded-[12px] bg-muted px-3 py-2.5 text-[13px] font-semibold text-muted-foreground">
+              {fill(t.lookup.hoursPrefilled, { source: t.lookup.sourceName[hoursFrom.provider], raw: hoursFrom.raw ?? formatWeekHours(hoursFrom.hours, t) })}
+            </p>
+          )}
           <div className="mt-5 grid gap-3">
             {DAY_TYPES.map((d) => (
               <div key={d} className="grid items-center gap-3 rounded-[14px] bg-muted/60 p-3 sm:grid-cols-[150px_auto_1fr]">
@@ -414,6 +482,34 @@ export function OnboardingWizard({ t, lang }: { t: Dict; lang: Lang }) {
               <span className="font-bold">{answers.businessName}</span>
               <span className="text-[14px] text-muted-foreground">{[answers.city, o.name.regions[region]].filter(Boolean).join(", ")}</span>
             </li>
+            {found?.register && (
+              <li className="grid gap-1 py-3 sm:grid-cols-[1fr_auto] sm:items-center">
+                <div>
+                  <div className="text-[13px] font-bold text-muted-foreground">{t.lookup.legalName}</div>
+                  <div className="text-[15px] font-semibold">{found.register.legalName} · {fill(t.lookup.regCode, { code: found.register.regCode })}</div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="inline-flex h-6 items-center whitespace-nowrap rounded-full bg-muted px-2.5 text-[12px] font-bold text-muted-foreground">{t.lookup.from.register}</span>
+                  <Button variant="link" onClick={() => go(STEPS.indexOf("found"))}>{o.review.edit}</Button>
+                </div>
+              </li>
+            )}
+            {found && found.places.length > 0 && (
+              <li className="grid gap-1 py-3 sm:grid-cols-[1fr_auto] sm:items-center">
+                <div>
+                  <div className="text-[13px] font-bold text-muted-foreground">{t.lookup.locations}</div>
+                  {found.places.map((p, i) => (
+                    <div key={p.ref} className="text-[15px] font-semibold">
+                      {p.name}{p.address ? `, ${p.address}` : ""}{i === 0 && found.places.length > 1 ? ` (${t.lookup.main})` : ""}
+                    </div>
+                  ))}
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="inline-flex h-6 items-center whitespace-nowrap rounded-full bg-muted px-2.5 text-[12px] font-bold text-muted-foreground">{t.lookup.from[found.places[0]!.provider]}</span>
+                  <Button variant="link" onClick={() => go(STEPS.indexOf("found"))}>{o.review.edit}</Button>
+                </div>
+              </li>
+            )}
             {facts.map((f) => (
               <li key={f.key} className="grid gap-1 py-3 sm:grid-cols-[1fr_auto] sm:items-center">
                 <div>
@@ -421,6 +517,9 @@ export function OnboardingWizard({ t, lang }: { t: Dict; lang: Lang }) {
                   <div className="text-[15px] font-semibold">{fmt.formatFact(f)}</div>
                 </div>
                 <div className="flex items-center gap-3">
+                  {f.source !== "default" && foundSourceOf(f.basis) && (
+                    <span className="inline-flex h-6 items-center whitespace-nowrap rounded-full bg-muted px-2.5 text-[12px] font-bold text-muted-foreground">{t.lookup.from[foundSourceOf(f.basis)!.provider]}</span>
+                  )}
                   <SourceBadge source={f.source} t={t} />
                   {FACT_STEP[f.key] && (
                     <Button variant="link" onClick={() => go(STEPS.indexOf(FACT_STEP[f.key]!))}>{o.review.edit}</Button>
@@ -455,10 +554,13 @@ export function OnboardingWizard({ t, lang }: { t: Dict; lang: Lang }) {
           </Button>
           <div className="flex flex-wrap items-center gap-3">
             {SKIPPABLE.has(step) && <Button variant="link" onClick={skip}>{o.skip}</Button>}
+            {step === "found" && found && <Button variant="link" onClick={skipFound}>{t.lookup.skip}</Button>}
             {step === "review" ? (
               <Button onClick={submit} disabled={pending}>{pending ? o.saving : o.finish}</Button>
             ) : (
-              <Button onClick={next}>{t.common.next} <ArrowRight className="h-4 w-4" aria-hidden /></Button>
+              <Button onClick={next}>
+                {step === "found" && found ? t.lookup.confirm : t.common.next} <ArrowRight className="h-4 w-4" aria-hidden />
+              </Button>
             )}
           </div>
         </div>
