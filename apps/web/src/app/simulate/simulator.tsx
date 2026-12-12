@@ -1,6 +1,9 @@
 "use client";
 import { useState, useTransition } from "react";
-import { Minus, Play, Plus, Sparkles, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Minus, Play, Plus, Sparkles, Trash2, Wand2 } from "lucide-react";
+import { understandChange, type Assumption } from "@/lib/simulate/understand";
+import { describeChange } from "@/lib/simulate/describe";
 import { fill, type Dict, type Lang } from "@/i18n";
 import {
   WEEKDAYS,
@@ -50,6 +53,8 @@ export function Simulator({
   presets,
   updated = false,
   todayDate,
+  initial = null,
+  aiOn = false,
 }: {
   t: Dict;
   lang: Lang;
@@ -58,15 +63,20 @@ export function Simulator({
   presets: Preset[];
   updated?: boolean;
   todayDate: string;
+  /** A change to start from, e.g. from CHRONOS's "Open in Try a change". Filled in, not run. */
+  initial?: { draft: ScenarioDraft; name: string | null } | null;
+  /** An AI model answers CHRONOS: offer it when the box below can't read a sentence. */
+  aiOn?: boolean;
 }) {
   const s = t.simulate;
-  const [kind, setKind] = useState<ScenarioKind>("staffing");
+  const [kind, setKind] = useState<ScenarioKind>(initial?.draft.kind ?? "staffing");
   const [drafts, setDrafts] = useState<Record<ScenarioKind, ChangeDraft[]>>(() => ({
     staffing: [blankChange("staffing", today)],
     hours: [blankChange("hours", today)],
     price: [blankChange("price", today)],
+    ...(initial ? { [initial.draft.kind]: initial.draft.changes } : {}),
   }));
-  const [name, setName] = useState<Record<ScenarioKind, string | null>>({ staffing: null, hours: null, price: null });
+  const [name, setName] = useState<Record<ScenarioKind, string | null>>(() => ({ staffing: null, hours: null, price: null, ...(initial?.name ? { [initial.draft.kind]: initial.name } : {}) }));
   const [result, setResult] = useState<{ res: RunResult; draft: ScenarioDraft; name: string } | null>(null);
   const [pending, start] = useTransition();
 
@@ -96,6 +106,13 @@ export function Simulator({
 
   const label = name[kind] ?? s.kinds[kind];
 
+  const fillFromText = (d: ScenarioDraft, text: string) => {
+    setKind(d.kind);
+    setDrafts((x) => ({ ...x, [d.kind]: d.changes }));
+    setName((n) => ({ ...n, [d.kind]: text.trim().slice(0, 120) }));
+    requestAnimationFrame(() => document.getElementById("editor")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+
   return (
     <div className="grid gap-4">
       {updated && (
@@ -109,6 +126,8 @@ export function Simulator({
         <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-[#cfe6e7]">{s.subtitle}</p>
         <TodayStrip t={t} today={today} />
       </HeroCard>
+
+      <ChangeBox t={t} today={today} aiOn={aiOn} onFill={fillFromText} />
 
       {presets.length > 0 && (
         <Card>
@@ -132,7 +151,7 @@ export function Simulator({
         </Card>
       )}
 
-      <Card>
+      <Card id="editor" className="scroll-mt-4">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-[17px] font-extrabold tracking-[-0.02em]">{s.editorTitle}</h2>
           <Segmented
@@ -194,6 +213,67 @@ export function Simulator({
         {s.notPrediction}
       </p>
     </div>
+  );
+}
+
+/** "What change are you thinking of?": a sentence in, a filled form out. Free: no AI, runs in the browser. */
+function ChangeBox({ t, today, aiOn, onFill }: { t: Dict; today: DayToday[]; aiOn: boolean; onFill: (d: ScenarioDraft, text: string) => void }) {
+  const u = t.simulate.understand;
+  const [text, setText] = useState("");
+  const [msg, setMsg] = useState<{ ok: true; what: string; assumed: Assumption[] } | { ok: false; why: string } | null>(null);
+  const submit = () => {
+    const r = understandChange(text, today);
+    if (!r.ok) return setMsg({ ok: false, why: r.why });
+    setMsg({ ok: true, what: r.draft.changes.map((c) => describeChange(t, c)).join("; "), assumed: r.assumed });
+    onFill(r.draft, text);
+  };
+  return (
+    <Card>
+      <h2 className="mb-1 flex items-center gap-2 text-[15px] font-extrabold">
+        <Wand2 className="h-4 w-4 text-accent-ink" aria-hidden /> {u.title}
+      </h2>
+      <p className="mb-3 text-[13px] text-muted-foreground">{u.help}</p>
+      <form
+        className="flex flex-col gap-2 sm:flex-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <Input value={text} onChange={(e) => setText(e.target.value)} maxLength={300} placeholder={u.placeholder} aria-label={u.title} className="flex-1" />
+        <Button type="submit" variant="ghost" disabled={!text.trim()}>
+          {u.button}
+        </Button>
+      </form>
+      {msg && (
+        <div role="status" className={cn("mt-3 rounded-[12px] px-4 py-3 text-[13.5px]", msg.ok ? "bg-[var(--src-verified-bg)]" : "bg-[var(--src-default-bg)]")}>
+          {msg.ok ? (
+            <>
+              <p className="font-bold text-[var(--src-verified)]">{fill(u.filled, { what: msg.what })}</p>
+              {msg.assumed.length > 0 && (
+                <>
+                  <p className="mt-2 font-semibold">{u.assumedTitle}</p>
+                  <ul className="mt-1 list-disc pl-5">
+                    {msg.assumed.map((a) => (
+                      <li key={a}>{u.assumed[a]}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="font-semibold text-[var(--src-default)]">{u.why[msg.why]}</p>
+              {aiOn && (
+                <Link href={`/chronos?q=${encodeURIComponent(text.slice(0, 300))}`} className="mt-2 inline-block font-bold text-accent-ink underline underline-offset-[3px]">
+                  {u.askChronos}
+                </Link>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </Card>
   );
 }
 

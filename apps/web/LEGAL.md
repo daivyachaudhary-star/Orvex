@@ -46,3 +46,5 @@ Done = in the code now. Open = still to do, mostly outside the code.
 | Security | Passwordless email sign-in; anon key only in the app; HTTPS from the host | Done |
 | Security | Turn on 2FA for GitHub, Supabase and hosting accounts; use your own SMTP sender for sign-in emails before launch | Open |
 | AI | CHRONOS must clearly tell users they are talking to an AI (EU AI Act Art. 50, applies from 2 Aug 2026) and label AI answers | Open: when CHRONOS is built. Terms section 5 already covers it |
+| AI | Built-in mode (no AI key set) sends nothing outside the app; the CHRONOS screen says no AI is connected | Done |
+| AI | Groq (optional, `CHRONOS_PROVIDER=groq`): US company, free tier rate-limited. For the owner's own testing only. Before real customers' data goes there: name Groq in the Privacy Policy, check its data retention and training terms, sign its DPA | Open |

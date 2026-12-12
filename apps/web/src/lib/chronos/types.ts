@@ -36,11 +36,13 @@ export interface ModelReply {
   toolCalls: ToolCall[];
   stop: "end" | "tool_use" | "refusal" | "max_tokens";
   raw?: unknown;
+  /** Short follow-up questions to offer as buttons. The built-in model sets them. */
+  followUps?: string[];
 }
 
 export interface ChatModel {
-  /** "demo" = scripted answers, no API key, no cost. "llm" = a real model. */
-  kind: "demo" | "llm";
+  /** "builtin" = CHRONOS's own word lists and templates: no API key, no cost. "llm" = a real model. */
+  kind: "builtin" | "llm";
   /** Shown in the UI, e.g. "anthropic:claude-haiku-5-5". */
   label: string;
   reply(req: { system: string; turns: ModelTurn[]; tools: ToolSpec[]; lang: Lang }): Promise<ModelReply>;
@@ -104,7 +106,8 @@ export type ChronosReply =
       sims: SimRef[];
       sources: SourcesUsed;
       allowed: number[];
-      mode: "demo" | "llm";
+      mode: "builtin" | "llm";
       model: string;
+      followUps: string[];
     }
   | { ok: false; error: "signed_out" | "no_business" | "not_cafe" | "empty" | "too_long" | "provider_failed" | "refused" | "daily_limit" };
