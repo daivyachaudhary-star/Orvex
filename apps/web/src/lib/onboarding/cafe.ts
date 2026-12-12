@@ -41,7 +41,7 @@ const StaffPair = z.object({ weekday: z.number().int().min(1).max(50), weekend: 
 export const CafeAnswersSchema = z.object({
   businessName: z.string().trim().min(1, "Please enter a name").max(120),
   region: z.enum(REGIONS),
-  city: z.string().trim().max(80).optional(),
+  city: z.string().trim().min(1, "Please enter the town or city").max(80),
   openingHours: z.object({ weekday: DayHoursSchema, saturday: DayHoursSchema, sunday: DayHoursSchema }).nullable(),
   customersPerDay: PerDayPair.nullable(),
   avgSpendGross: z.number().positive().max(500).nullable(),

@@ -14,6 +14,7 @@ const TODAY = "2026-12-11";
 const skippedAll: CafeAnswers = {
   businessName: "Test Café",
   region: "EE",
+  city: "Tallinn",
   openingHours: null,
   customersPerDay: null,
   avgSpendGross: null,
