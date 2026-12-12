@@ -1,4 +1,5 @@
 "use client";
+import { InputBeam } from "@/components/ui/border-beam";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { AlertTriangle, ArrowRight, Check, CircleAlert, Info, Send, Sparkles, Wrench, X } from "lucide-react";
@@ -118,13 +119,13 @@ export function Chat({ t, lang, mode, modelLabel, initialQuestion = "" }: { t: D
   return (
     <div className="grid gap-4">
       <HeroCard>
-        <p className="text-xs font-bold uppercase tracking-[0.08em] text-[#a9e3e6]">{c.eyebrow}</p>
+        <p className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--hero-eyebrow)]">{c.eyebrow}</p>
         <h1 className="mt-2 flex items-center gap-2.5 text-[30px] font-extrabold leading-[1.1] tracking-[-0.03em] sm:text-[36px]">
           <Sparkles className="h-7 w-7" aria-hidden />
           {c.title}
         </h1>
-        <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-[#cfe6e7]">{c.subtitle}</p>
-        <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-[12.5px] font-semibold text-[#e3f1f1]">
+        <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-[var(--hero-muted)]">{c.subtitle}</p>
+        <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-[12.5px] font-semibold text-[var(--hero-ink)]">
           <Info className="h-3.5 w-3.5" aria-hidden />
           {mode === "builtin" ? c.builtinMode : fill(c.llmMode, { model: modelLabel })}
         </p>
@@ -272,7 +273,8 @@ export function Chat({ t, lang, mode, modelLabel, initialQuestion = "" }: { t: D
           }}
           className="flex items-end gap-2 border-t border-[var(--border)] pt-4"
         >
-          <textarea
+          <InputBeam className="min-w-0 flex-1" active={!pending}>
+            <textarea
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
@@ -285,8 +287,9 @@ export function Chat({ t, lang, mode, modelLabel, initialQuestion = "" }: { t: D
             maxLength={2000}
             placeholder={c.placeholder}
             aria-label={c.placeholder}
-            className="min-h-[52px] flex-1 resize-none rounded-control bg-card px-3 py-2.5 text-[15px] shadow-[inset_0_0_0_1px_var(--border-strong)] outline-none focus-visible:shadow-[inset_0_0_0_1px_var(--ring),0_0_0_3px_color-mix(in_srgb,var(--ring)_20%,transparent)]"
+            className="block min-h-[52px] w-full resize-none rounded-control bg-muted px-3.5 py-2.5 text-[15px] shadow-[inset_0_0_0_1px_var(--border-strong)] outline-none focus-visible:outline-none focus-visible:shadow-[inset_0_0_0_1px_var(--ring),0_0_0_3px_color-mix(in_srgb,var(--ring)_20%,transparent)]"
           />
+          </InputBeam>
           <Button type="submit" disabled={pending || !draft.trim()} aria-label={c.send}>
             <Send className="h-4 w-4" aria-hidden />
             <span className="hidden sm:inline">{c.send}</span>

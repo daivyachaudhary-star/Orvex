@@ -1,4 +1,5 @@
 "use client";
+import { InputBeam } from "@/components/ui/border-beam";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Minus, Play, Plus, Sparkles, Trash2, Wand2 } from "lucide-react";
@@ -33,7 +34,7 @@ import { Results } from "./results";
 import { RecordDecision } from "./record-decision";
 
 const STEP_BTN =
-  "grid h-[42px] w-[42px] shrink-0 place-items-center rounded-control bg-card text-foreground shadow-[inset_0_0_0_1px_var(--border-strong)] hover:bg-muted";
+  "grid h-[42px] w-[42px] shrink-0 place-items-center rounded-full bg-muted text-foreground shadow-[inset_0_0_0_1px_var(--border-strong)] hover:bg-card";
 const hh = (h: number) => `${String(h).padStart(2, "0")}:00`;
 
 /** Does this change open any hour that is closed today? Only then is the owner's own guess useful. */
@@ -121,9 +122,9 @@ export function Simulator({
         </p>
       )}
       <HeroCard>
-        <p className="text-xs font-bold uppercase tracking-[0.08em] text-[#a9e3e6]">{s.eyebrow}</p>
+        <p className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--hero-eyebrow)]">{s.eyebrow}</p>
         <h1 className="mt-2 text-[30px] font-extrabold leading-[1.1] tracking-[-0.03em] sm:text-[36px]">{s.title}</h1>
-        <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-[#cfe6e7]">{s.subtitle}</p>
+        <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-[var(--hero-muted)]">{s.subtitle}</p>
         <TodayStrip t={t} today={today} />
       </HeroCard>
 
@@ -240,7 +241,9 @@ function ChangeBox({ t, today, aiOn, onFill }: { t: Dict; today: DayToday[]; aiO
           submit();
         }}
       >
-        <Input value={text} onChange={(e) => setText(e.target.value)} maxLength={300} placeholder={u.placeholder} aria-label={u.title} className="flex-1" />
+        <InputBeam className="min-w-0 flex-1">
+          <Input value={text} onChange={(e) => setText(e.target.value)} maxLength={300} placeholder={u.placeholder} aria-label={u.title} className="h-12" />
+        </InputBeam>
         <Button type="submit" variant="ghost" disabled={!text.trim()}>
           {u.button}
         </Button>
@@ -281,10 +284,10 @@ function TodayStrip({ t, today }: { t: Dict; today: DayToday[] }) {
   const s = t.simulate;
   return (
     <div className="mt-6">
-      <p className="mb-2 text-xs font-bold uppercase tracking-[0.08em] text-[#a9e3e6]">{s.today}</p>
+      <p className="mb-2 text-xs font-bold uppercase tracking-[0.08em] text-[var(--hero-eyebrow)]">{s.today}</p>
       <ul className="grid grid-cols-4 gap-1.5 text-center sm:grid-cols-7">
         {today.map((d) => (
-          <li key={d.day} className={cn("rounded-[10px] px-1 py-2", d.closed ? "bg-white/5 text-[#cfe6e7]/60" : "bg-white/10")}>
+          <li key={d.day} className={cn("rounded-[10px] px-1 py-2", d.closed ? "bg-white/5 text-[var(--hero-muted)]/60" : "bg-white/10")}>
             <div className="text-[12px] font-extrabold">{s.dayNames[d.day]}</div>
             {d.closed ? (
               <div className="mt-1 text-[11.5px]">{s.todayClosed}</div>
@@ -293,7 +296,7 @@ function TodayStrip({ t, today }: { t: Dict; today: DayToday[] }) {
                 <div className="mt-1 whitespace-nowrap text-[11.5px] font-semibold tabular-nums">
                   {d.open}–{d.close}
                 </div>
-                <div className="text-[11px] text-[#cfe6e7]">{fill(s.todayStaff, { n: d.staff })}</div>
+                <div className="text-[11px] text-[var(--hero-muted)]">{fill(s.todayStaff, { n: d.staff })}</div>
               </>
             )}
           </li>

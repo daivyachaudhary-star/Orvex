@@ -1,59 +1,122 @@
 /*
  * THEME: every colour, radius and font choice lives here. Change the look by editing this file only.
- * Direction (from Love's reference, not final): calm petrol accent, Manrope, soft 18px cards, light + dark.
+ * Direction (Love, 2026-12-12): frosted glass panels over a warm, softly lit backdrop, beige and brown
+ * palette, pill-shaped navigation, Manrope. Light + dark. Our own values; no code or photo copied.
  */
 :root {
-  --accent: #12707a; /* petrol. Swap this one value to re-colour the app. */
-  --accent-deep: color-mix(in srgb, var(--accent) 44%, #000);
-  --accent-strong: color-mix(in srgb, var(--accent) 72%, #000);
-  --accent-bright: color-mix(in srgb, var(--accent) 62%, #fff);
-  --accent-soft: color-mix(in srgb, var(--accent) 12%, #fff);
-  --on-accent: #f1f8f8;
+  --accent: #0b6652; /* deep teal-green. Swap this one value to re-colour links, icons and highlights. */
+  --accent-deep: color-mix(in srgb, var(--accent) 44%, #1d1410);
+  --accent-strong: color-mix(in srgb, var(--accent) 78%, #000);
+  --accent-bright: #6fd3b8;
+  --accent-soft: rgb(11 102 82 / 0.13);
+  --on-accent: #f3fbf8;
   --accent-ink: var(--accent);
 
-  --background: #f3f4f3;
-  --foreground: #111a1b;
-  --card: #ffffff;
-  --muted: #eceeed;
-  --muted-foreground: #5d6869;
-  --border: #e0e4e3;
-  --border-strong: #d2d8d7;
-  --ring: color-mix(in srgb, var(--accent) 88%, #fff);
+  /* Main action: a dark brown pill in light mode, a cream pill in dark mode. */
+  --primary: #2a201c;
+  --primary-hover: #42332c;
+  --primary-ink: #fff8f1;
+
+  --background: #b59a83;
+  --foreground: #241c18;
+  --card: rgb(252 245 236 / 0.58);
+  --card-solid: #f3e7da;
+  --muted: rgb(255 250 244 / 0.42);
+  --muted-foreground: #4f4038;
+  --border: rgb(74 49 33 / 0.13);
+  --border-strong: rgb(74 49 33 / 0.22);
+  --ring: #194b48;
+
+  /* Glass recipe, shared by panels, the top bar, the rail and the dock. */
+  --glass-rim: rgb(255 252 245 / 0.55);
+  --glass-edge-light: rgb(255 254 247 / 0.85);
+  --glass-edge-shade: rgb(57 40 28 / 0.16);
+  --glass-gloss: rgb(255 251 242 / 0.42);
+  --glass-frame: rgb(247 234 219 / 0.26);
+  --glass-rail: rgb(243 226 211 / 0.55);
+  --glass-blur: 14px;
+  --glass-shadow: 0 8px 26px rgb(35 21 14 / 0.14);
+  --pick: #fff9f3;
+  --pick-ink: #241b17;
+
+  /* Backdrop scene (pure CSS, no photo). */
+  --scene-base: #b09379;
+  --scene-light: rgb(255 231 200 / 0.75);
+  --scene-warm: rgb(186 112 66 / 0.35);
+  --scene-cool: rgb(60 110 98 / 0.22);
+  --scene-shade: rgb(52 32 23 / 0.38);
+
+  /* Dark "hero" panels: deep warm glass, same in both themes. */
+  --hero-bg: rgb(43 31 27 / 0.82);
+  --hero-ink: #fff4e6;
+  --hero-muted: #e4d2c2;
+  --hero-faint: #bfa999;
+  --hero-eyebrow: #f2c9a4;
+  --hero-good: #75dac0;
 
   /* Provenance colours: one per source, used on every badge. */
-  --src-verified: #1d7745;
-  --src-verified-bg: #e3f3e8;
+  --src-verified: #136a3d;
+  --src-verified-bg: rgb(29 119 69 / 0.13);
   --src-user: var(--accent);
   --src-user-bg: var(--accent-soft);
-  --src-default: #a5620a;
-  --src-default-bg: #fdf2e0;
-  --src-simulated: #5340a8;
-  --src-simulated-bg: #eae6fb;
+  --src-default: #8a5000;
+  --src-default-bg: rgb(190 120 20 / 0.15);
+  --src-simulated: #4a3796;
+  --src-simulated-bg: rgb(83 64 168 / 0.12);
 
-  --radius-card: 18px;
-  --radius-control: 10px;
-  --shadow-card: 0 1px 2px rgb(17 26 27 / 0.04);
+  --radius-card: 24px;
+  --radius-control: 14px;
+  --shadow-card: 0 1px 2px rgb(35 21 14 / 0.05);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dark {
-  --accent-ink: var(--accent-bright);
-  --accent-soft: color-mix(in srgb, var(--accent-bright) 15%, #151b1c);
-  --background: #0d1112;
-  --foreground: #eef3f3;
-  --card: #151b1c;
-  --muted: #1f2628;
-  --muted-foreground: #a0abac;
-  --border: #263032;
-  --border-strong: #34403f;
-  --ring: var(--accent-bright);
-  --src-verified: #63c78d;
-  --src-verified-bg: rgb(99 199 141 / 0.13);
-  --src-user: var(--accent-bright);
+  --accent: #75dac0;
+  --accent-ink: #8fe3cc;
+  --accent-deep: #1e1612;
+  --accent-strong: #5cc6aa;
+  --accent-soft: rgb(117 218 192 / 0.14);
+  --on-accent: #10201b;
+
+  --primary: #f3ddca;
+  --primary-hover: #fff0e2;
+  --primary-ink: #231a16;
+
+  --background: #3a2d27;
+  --foreground: #fff6e9;
+  --card: rgb(47 36 33 / 0.6);
+  --card-solid: #3b302c;
+  --muted: rgb(110 90 82 / 0.28);
+  --muted-foreground: #e0cfc0;
+  --border: rgb(243 221 198 / 0.14);
+  --border-strong: rgb(243 221 198 / 0.24);
+  --ring: #f9bf9b;
+
+  --glass-rim: rgb(255 236 212 / 0.28);
+  --glass-edge-light: rgb(255 242 225 / 0.42);
+  --glass-edge-shade: rgb(11 6 5 / 0.3);
+  --glass-gloss: rgb(255 237 213 / 0.1);
+  --glass-frame: rgb(42 31 29 / 0.5);
+  --glass-rail: rgb(45 32 30 / 0.62);
+  --glass-shadow: 0 10px 30px rgb(10 4 3 / 0.35);
+  --pick: #f9eee0;
+  --pick-ink: #241b17;
+
+  --scene-base: #2f241f;
+  --scene-light: rgb(214 160 110 / 0.32);
+  --scene-warm: rgb(150 82 46 / 0.3);
+  --scene-cool: rgb(50 110 95 / 0.2);
+  --scene-shade: rgb(8 4 3 / 0.55);
+
+  --hero-bg: rgb(26 18 15 / 0.7);
+
+  --src-verified: #7dd6a3;
+  --src-verified-bg: rgb(99 199 141 / 0.14);
+  --src-user: var(--accent-ink);
   --src-user-bg: var(--accent-soft);
-  --src-default: #e6a54a;
-  --src-default-bg: rgb(230 165 74 / 0.13);
-  --src-simulated: #a99bf0;
-  --src-simulated-bg: rgb(169 155 240 / 0.13);
+  --src-default: #f1be58;
+  --src-default-bg: rgb(241 190 88 / 0.14);
+  --src-simulated: #b8abf5;
+  --src-simulated-bg: rgb(169 155 240 / 0.15);
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
 }

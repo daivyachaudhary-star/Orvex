@@ -8,6 +8,8 @@ import { getDict, LANGS, type Lang } from "@/i18n";
 import { isDemoMode } from "@/lib/supabase/config";
 import { LanguageSwitcher, ThemeToggle } from "@/components/preferences";
 import { LEGAL_DOCS } from "@/legal/types";
+import { Search } from "lucide-react";
+import { Dock, Rail } from "@/components/shell-nav";
 
 const manrope = Manrope({ subsets: ["latin", "latin-ext", "cyrillic"], variable: "--font-manrope", display: "swap" });
 
@@ -20,48 +22,73 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={lang} className={`${manrope.variable} ${dark ? "dark" : ""}`}>
       <body className="min-h-screen">
+        <div className="scene" aria-hidden />
         {isDemoMode() && (
-          <div className="bg-[var(--src-default-bg)] px-4 py-2 text-center text-[13px] font-semibold text-[var(--src-default)]">{t.common.demoBanner}</div>
+          <div className="bg-[var(--src-default-bg)] px-4 py-2 text-center text-[13px] font-semibold text-[var(--src-default)] backdrop-blur">{t.common.demoBanner}</div>
         )}
-        <header className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5 text-[17px] font-extrabold tracking-[-0.02em]">
-            <span className="grid h-7 w-7 place-items-center rounded-lg text-on-accent" style={{ background: "linear-gradient(135deg,var(--accent-bright),var(--accent-deep))" }} aria-hidden>
-              O
-            </span>
-            {t.common.appName}
-          </Link>
-          <div className="flex items-center gap-2">
-            <LanguageSwitcher lang={lang} label={t.common.language} names={names} />
-            <ThemeToggle labels={{ light: t.common.themeLight, dark: t.common.themeDark }} />
-          </div>
-        </header>
-        <nav aria-label="Main" className="mx-auto -mt-1 mb-3 flex max-w-5xl gap-1 overflow-x-auto px-3 sm:px-5">
-          {[
-            ["/profile", t.profile.title],
-            ["/sales", t.sales.navLink],
-            ["/simulate", t.simulate.navLink],
-            ["/decisions", t.decisions.navLink],
-            ["/chronos", t.chronos.navLink],
-          ].map(([href, label]) => (
-            <Link key={href} href={href!} className="whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13.5px] font-bold text-muted-foreground hover:bg-muted hover:text-foreground">
-              {label}
+        <div className="mx-auto w-full max-w-[1180px] px-3 pt-4 sm:px-6 sm:pt-6">
+          <header className="glass-rail flex min-h-[60px] items-center justify-between gap-3 rounded-full py-1.5 pl-2 pr-2 sm:pl-3">
+            <Link href="/" className="flex shrink-0 items-center gap-2.5 rounded-full pr-2">
+              <span className="pick grid h-9 w-9 place-items-center rounded-full text-[15px] font-extrabold" aria-hidden>
+                O
+              </span>
+              <span className="leading-tight">
+                <span className="block text-[14px] font-extrabold uppercase tracking-[0.14em]">{t.common.appName}</span>
+                <span className="hidden text-[11.5px] font-semibold text-muted-foreground sm:block">{t.common.tagline}</span>
+              </span>
             </Link>
-          ))}
-        </nav>
-        <main className="mx-auto max-w-5xl px-4 pb-10 sm:px-6">{children}</main>
-        <footer className="mx-auto max-w-5xl border-t border-[var(--border)] px-4 py-6 text-[13px] text-muted-foreground sm:px-6">
-          <p className="mb-3 text-[12.5px]">{t.common.disclaimer}</p>
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-            <p>{t.legal.footerNote}</p>
-            <nav aria-label={t.legal.contents} className="flex flex-wrap gap-x-4 gap-y-1">
-              {LEGAL_DOCS.map((k) => (
-                <Link key={k} href={`/legal/${k}`} className="font-semibold hover:text-foreground hover:underline underline-offset-[3px]">
-                  {t.legal[k]}
-                </Link>
-              ))}
-            </nav>
+            <Link
+              href="/chronos"
+              className="hidden h-11 min-w-0 max-w-[420px] flex-1 items-center gap-2.5 rounded-full bg-muted px-2 text-[13.5px] font-bold shadow-[inset_0_0_0_1px_var(--border)] hover:bg-card md:flex"
+            >
+              <span className="h-7 w-7 shrink-0 rounded-full bg-[radial-gradient(circle_at_32%_30%,#fff7ea,#f2c9a4_35%,#75dac0_70%,#0b6652)] shadow-[inset_0_-2px_4px_rgb(0_0_0/.2)]" aria-hidden />
+              <span className="truncate">{t.common.askBar}</span>
+              <Search className="ml-auto mr-1.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+            </Link>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <LanguageSwitcher lang={lang} label={t.common.language} names={names} />
+              <ThemeToggle labels={{ light: t.common.themeLight, dark: t.common.themeDark }} />
+            </div>
+          </header>
+
+          <div className="relative mt-4 sm:mt-5">
+            <Rail
+              label={t.common.navMore}
+              items={[
+                { key: "home", href: "/", label: t.common.home },
+                { key: "profile", href: "/profile", label: t.profile.title },
+                { key: "menu", href: "/menu", label: t.common.navMenu },
+              ]}
+            />
+            <div className="glass-frame rounded-[28px] p-3 sm:rounded-[36px] sm:p-6 lg:p-8">
+              <main className="frame-in mx-auto max-w-5xl">{children}</main>
+            </div>
           </div>
-        </footer>
+
+          <footer className="px-3 pb-32 pt-6 text-[13px] text-foreground/80 sm:px-6">
+            <p className="mb-3 text-[12.5px]">{t.common.disclaimer}</p>
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+              <p>{t.legal.footerNote}</p>
+              <nav aria-label={t.legal.contents} className="flex flex-wrap gap-x-4 gap-y-1">
+                {LEGAL_DOCS.map((k) => (
+                  <Link key={k} href={`/legal/${k}`} className="font-semibold hover:text-foreground hover:underline underline-offset-[3px]">
+                    {t.legal[k]}
+                  </Link>
+                ))}
+              </nav>
+            </div>
+          </footer>
+        </div>
+        <Dock
+          label={t.common.navMain}
+          items={[
+            { key: "profile", href: "/profile", label: t.profile.title, short: t.common.dockShort.profile },
+            { key: "sales", href: "/sales", label: t.sales.navLink, short: t.common.dockShort.sales },
+            { key: "simulate", href: "/simulate", label: t.simulate.navLink, short: t.common.dockShort.simulate },
+            { key: "decisions", href: "/decisions", label: t.decisions.navLink, short: t.common.dockShort.decisions },
+            { key: "chronos", href: "/chronos", label: t.chronos.navLink, short: t.common.dockShort.chronos },
+          ]}
+        />
       </body>
     </html>
   );

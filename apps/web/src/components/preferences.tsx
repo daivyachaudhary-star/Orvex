@@ -11,7 +11,7 @@ export function LanguageSwitcher({ lang, label, names }: { lang: Lang; label: st
   const router = useRouter();
   const [pending, start] = useTransition();
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-[12px] bg-muted p-1" aria-busy={pending}>
+    <div role="radiogroup" aria-label={label} className="inline-flex rounded-full bg-muted p-1 shadow-[inset_0_0_0_1px_var(--border)]" aria-busy={pending}>
       {LANGS.map((l) => (
         <button
           key={l}
@@ -21,8 +21,8 @@ export function LanguageSwitcher({ lang, label, names }: { lang: Lang; label: st
           title={names[l]}
           onClick={() => start(async () => { await setLanguage(l); router.refresh(); })}
           className={
-            "h-7 rounded-lg px-2.5 text-[12px] font-extrabold transition-colors " +
-            (l === lang ? "bg-card text-foreground shadow-[0_0_0_1px_var(--border-strong)]" : "text-muted-foreground hover:text-foreground")
+            "h-7 rounded-full px-2.5 text-[12px] font-extrabold transition-colors " +
+            (l === lang ? "pick" : "text-muted-foreground hover:text-foreground")
           }
         >
           {SHORT[l]}
@@ -42,7 +42,7 @@ export function ThemeToggle({ labels }: { labels: { light: string; dark: string 
     <button
       type="button"
       onClick={toggle}
-      className="grid h-9 w-9 place-items-center rounded-[10px] bg-muted text-foreground hover:bg-[var(--border-strong)]"
+      className="grid h-9 w-9 place-items-center rounded-full bg-muted text-foreground shadow-[inset_0_0_0_1px_var(--border)] hover:bg-card"
       aria-label={`${labels.light} / ${labels.dark}`}
     >
       <Sun className="hidden h-4 w-4 dark:block" aria-hidden />

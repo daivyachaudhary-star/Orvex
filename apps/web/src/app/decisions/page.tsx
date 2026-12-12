@@ -34,9 +34,9 @@ export default async function DecisionsPage() {
   return (
     <div className="grid gap-4">
       <HeroCard>
-        <p className="text-xs font-bold uppercase tracking-[0.08em] text-[#a9e3e6]">{s.eyebrow}</p>
+        <p className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--hero-eyebrow)]">{s.eyebrow}</p>
         <h1 className="mt-2 text-[30px] font-extrabold leading-[1.1] tracking-[-0.03em] sm:text-[36px]">{s.title}</h1>
-        <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-[#cfe6e7]">{s.subtitle}</p>
+        <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-[var(--hero-muted)]">{s.subtitle}</p>
       </HeroCard>
 
       {decisions.length === 0 ? (

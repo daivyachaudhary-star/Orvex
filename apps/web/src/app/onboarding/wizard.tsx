@@ -211,7 +211,7 @@ export function OnboardingWizard({ t, lang }: { t: Dict; lang: Lang }) {
               type="button"
               onClick={() => setIndustry(ind.id)}
               className={cn(
-                "group flex items-start justify-between gap-3 rounded-card bg-card p-5 text-left transition-shadow hover:shadow-[inset_0_0_0_1.5px_var(--ring)]",
+                "glass group flex items-start justify-between gap-3 rounded-card p-5 text-left transition-shadow hover:shadow-[inset_0_0_0_1.5px_var(--ring)]",
                 ind.available ? "shadow-[inset_0_0_0_1.5px_var(--accent-ink)]" : "shadow-[inset_0_0_0_1px_var(--border),var(--shadow-card)]",
               )}
             >

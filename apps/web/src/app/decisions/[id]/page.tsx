@@ -65,21 +65,21 @@ export default async function DecisionPage({ params, searchParams }: { params: P
       )}
 
       <HeroCard>
-        <p className="text-xs font-bold uppercase tracking-[0.08em] text-[#a9e3e6]">{s.eyebrow}</p>
+        <p className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--hero-eyebrow)]">{s.eyebrow}</p>
         <h1 className="mt-2 text-[28px] font-extrabold leading-[1.1] tracking-[-0.03em] sm:text-[34px]">{d.title}</h1>
-        <p className="mt-2 text-[13.5px] font-semibold text-[#cfe6e7]">
+        <p className="mt-2 text-[13.5px] font-semibold text-[var(--hero-muted)]">
           {[fill(d.startsOn <= today ? s.started : s.starts, { date: longDate(lang, d.startsOn) }), fill(s.checkInOn, { date: longDate(lang, d.checkInOn) }), fill(s.recorded, { date: longDate(lang, d.decidedOn) })].join(" · ")}
         </p>
         <div className="mt-5 grid gap-6 sm:grid-cols-[1fr_auto] sm:items-end">
           <div>
-            <p className="text-[13px] font-bold text-[#cfe6e7]">{s.changesTitle}</p>
+            <p className="text-[13px] font-bold text-[var(--hero-muted)]">{s.changesTitle}</p>
             <ul className="mt-1 grid gap-0.5 text-[15px] font-semibold">
               {d.scenario.draft.changes.map((c, i) => (
                 <li key={i}>{describeChange(t, c)}</li>
               ))}
             </ul>
             {d.description && (
-              <p className="mt-3 max-w-xl text-[14px] text-[#cfe6e7]">
+              <p className="mt-3 max-w-xl text-[14px] text-[var(--hero-muted)]">
                 <span className="font-bold">{s.note}:</span> {d.description}
               </p>
             )}
@@ -87,12 +87,12 @@ export default async function DecisionPage({ params, searchParams }: { params: P
           {profit && (
             <div className="sm:text-right">
               <div className="flex items-center gap-2 sm:justify-end">
-                <p className="text-[13px] font-bold text-[#cfe6e7]">{s.headline}</p>
+                <p className="text-[13px] font-bold text-[var(--hero-muted)]">{s.headline}</p>
                 <SourceBadge source="simulated" t={t} />
               </div>
               <p className="text-[40px] font-extrabold leading-none tracking-[-0.04em] tabular-nums">{f.money(profit.p50, true)}</p>
               {profit.p10 !== profit.p90 && (
-                <p className="mt-1.5 text-[13.5px] font-semibold tabular-nums text-[#eef7f7]">{fill(s.range, { low: f.money(profit.p10, true), high: f.money(profit.p90, true) })}</p>
+                <p className="mt-1.5 text-[13.5px] font-semibold tabular-nums text-[var(--hero-ink)]">{fill(s.range, { low: f.money(profit.p10, true), high: f.money(profit.p90, true) })}</p>
               )}
             </div>
           )}

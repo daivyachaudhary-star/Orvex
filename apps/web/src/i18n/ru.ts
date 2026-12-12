@@ -19,6 +19,12 @@ export const ru: Dict = {
     perHour: "в час",
     perCustomer: "на клиента",
     disclaimer: "Это приблизительные оценки, а не совет. Используйте их вместе со своим суждением, а не вместо него.",
+    home: "Главная",
+    navMain: "Основное меню",
+    navMore: "Ещё",
+    navMenu: "Меню",
+    askBar: "Спросите CHRONOS, что может дать изменение",
+    dockShort: { profile: "Профиль", sales: "Продажи", simulate: "Изменить", decisions: "Решения", chronos: "CHRONOS" },
   },
   landing: {
     eyebrow: "Для владельцев малого бизнеса",

@@ -43,7 +43,7 @@ export function LiveTiles({ t, menu, initial }: { t: Dict; menu: Array<{ id: str
             <button
               type="button"
               onClick={() => tap(m.id, 1)}
-              className="flex min-h-[92px] w-full flex-col justify-between rounded-card bg-card p-4 text-left shadow-[inset_0_0_0_1px_var(--border),var(--shadow-card)] transition-transform active:scale-[0.97] active:bg-accent-soft"
+              className="flex min-h-[92px] w-full flex-col justify-between glass rounded-card p-4 text-left transition-transform active:scale-[0.97] active:bg-accent-soft"
             >
               <span className="text-[15px] font-bold leading-tight">{m.name}</span>
               <span className="text-[26px] font-extrabold tabular-nums text-accent-ink">{sold[m.id] ?? 0}</span>
