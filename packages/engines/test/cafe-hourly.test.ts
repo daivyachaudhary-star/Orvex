@@ -207,17 +207,30 @@ describe("cafe-hourly: input validation", () => {
   });
 });
 
-describe("cafe-hourly: service quality (v0.3.0)", () => {
+describe("cafe-hourly: service quality (v0.5.0)", () => {
   const { longWaitShare } = cafeHourly;
 
-  it("long-wait share matches the M/M/c queue by hand", () => {
-    // One person, 10 an hour, serves 20 an hour, patience 5 min: C = ρ = 0.5; P = 0.5 · e^(−10 · 5/60).
-    expect(longWaitShare(10, 1, 20, 5 / 60)).toBeCloseTo(0.5 * Math.exp(-10 / 12), 10);
-    // Two people, same customers: a = 0.5, C = 0.1; P = 0.1 · e^(−30 · 5/60).
-    expect(longWaitShare(10, 2, 20, 5 / 60)).toBeCloseTo(0.1 * Math.exp(-30 / 12), 10);
-    expect(longWaitShare(20, 1, 20, 5 / 60)).toBe(1);
+  it("give-up share matches the M/M/c+M (Erlang-A) queue, checked against an independent calculation", () => {
+    // One person serving 20 an hour, patience 5 min on average (leaving rate 12 an hour).
+    expect(longWaitShare(10, 1, 20, 5 / 60)).toBeCloseTo(0.177048, 5);
+    expect(longWaitShare(10, 2, 20, 5 / 60)).toBeCloseTo(0.024161, 5);
+    expect(longWaitShare(21, 1, 20, 5 / 60)).toBeCloseTo(0.341366, 5);
     expect(longWaitShare(0, 1, 20, 5 / 60)).toBe(0);
     expect(longWaitShare(5, 0, 20, 5 / 60)).toBe(1);
+  });
+
+  it("has no cliff at full capacity and grows steadily with the queue", () => {
+    // v0.4.0 jumped to 1 (everyone waits too long) as soon as customers reached what staff can serve.
+    expect(longWaitShare(20.1, 1, 20, 5 / 60) - longWaitShare(19.9, 1, 20, 5 / 60)).toBeLessThan(0.01);
+    let last = 0;
+    for (const d of [5, 10, 15, 18, 20, 22, 25, 30, 40]) {
+      const share = longWaitShare(d, 1, 20, 5 / 60);
+      expect(share).toBeGreaterThan(last);
+      expect(share).toBeLessThan(1);
+      last = share;
+    }
+    // A second person always cuts the share.
+    for (const d of [10, 20, 30]) expect(longWaitShare(d, 2, 20, 5 / 60)).toBeLessThan(longWaitShare(d, 1, 20, 5 / 60));
   });
 
   it("today's customers already include today's waits: no change, no loss", () => {
@@ -232,8 +245,8 @@ describe("cafe-hourly: service quality (v0.3.0)", () => {
     const base = tinyCafe();
     const input = { ...base, assumptions: { ...base.assumptions, slowServiceLoss: u(0.5), waitPatienceMinutes: u(5) } };
     const r = simulateCafe(input, { name: "add", changes: [{ kind: "set_staff", days: ["mon"], fromHour: 9, toHour: 10, staff: 2 }] }, RUNS);
-    // 09: 10 customers. One person: 0.5·e^(−10/12) wait long; two: 0.1·e^(−30/12). Won back: 10 × (that difference) × 0.5.
-    const wonBack = 10 * (0.5 * Math.exp(-10 / 12) - 0.1 * Math.exp(-30 / 12)) * 0.5;
+    // 09: 10 customers. One person: 17.7048% give up; two: 2.4161% (Erlang-A above). Won back: 10 × (that difference) × 0.5.
+    const wonBack = 10 * (0.177048 - 0.024161) * 0.5;
     // Margin per customer €5 × 0.7 = €3.50, extra person €10.
     expect(r.delta.operatingProfit!.p50).toBeCloseTo(wonBack * 3.5 - 10, 1);
   });
@@ -261,12 +274,13 @@ describe("cafe-hourly: service quality (v0.3.0)", () => {
     expect(simulateCafe(oneHour(5), toOne, RUNS).delta.operatingProfit!.p50).toBeGreaterThan(0);
   });
 
-  it("cutting to one person loses in a busy hour even though one person could serve everyone", () => {
-    // 18 an hour is within one person's 20: v0.2.0 called this cut free (+€14). One person 90% busy means
-    // long waits for most customers, which now makes it lose. Break-even sits near 80% busy (16 an hour).
-    const r = simulateCafe(oneHour(18), toOne, RUNS);
-    expect(r.delta.coversLostToCapacity!.p50).toBeGreaterThan(2);
-    expect(r.delta.operatingProfit!.p50).toBeLessThan(0);
+  it("cutting to one person costs customers in a busy hour, and loses money once the hour is over capacity", () => {
+    // 18 an hour is within one person's 20: v0.2.0 called this cut free (+€14). Longer waits now cost
+    // customers, but fewer than v0.3–0.4 said (it had nearly everyone waiting too long at 90% busy).
+    const busy = simulateCafe(oneHour(18), toOne, RUNS);
+    expect(busy.delta.coversLostToCapacity!.p50).toBeGreaterThanOrEqual(1);
+    expect(busy.delta.operatingProfit!.p50).toBeLessThan(14);
+    expect(simulateCafe(oneHour(24), toOne, RUNS).delta.operatingProfit!.p50).toBeLessThan(0);
   });
 
   it("the service assumptions are listed as defaults with their basis when the owner gave none", () => {

@@ -24,7 +24,7 @@ import { CafeInputSchema, CafeScenarioSchema, WEEKDAYS, type CafeInput, type Caf
 
 export const ENGINE_ID = "cafe-hourly";
 /** Bump on any change that can move a number. Stored with every result. */
-export const ENGINE_VERSION = "0.4.0";
+export const ENGINE_VERSION = "0.5.0";
 export const DEFAULT_SEED = 20261211;
 export const DEFAULT_RUNS = 2000;
 

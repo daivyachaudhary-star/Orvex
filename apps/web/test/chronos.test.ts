@@ -411,7 +411,7 @@ describe("built-in fallback when the AI fails", () => {
     const r = await run(broken);
     expect(r.ok).toBe(true);
     if (r.ok) {
-      expect(r.fallback).toBe(true);
+      expect(r.fallback).toBe("failed");
       expect(r.mode).toBe("builtin");
       expect(r.text.length).toBeGreaterThan(0);
     }
@@ -420,13 +420,13 @@ describe("built-in fallback when the AI fails", () => {
   it("answers in built-in mode when the AI runs out of time", async () => {
     const slow: ChatModel = { kind: "llm", label: "slow", reply: () => new Promise(() => {}) };
     const r = await run(slow, { budgetMs: 50 });
-    expect(r.ok && r.fallback).toBe(true);
+    expect(r.ok && r.fallback).toBe("failed");
   });
 
   it("answers in built-in mode when the AI keeps calling tools without finishing", async () => {
     const loop: ChatModel = { kind: "llm", label: "loop", reply: async () => ({ text: "", toolCalls: [{ id: `t${Math.random()}`, name: "get_profile", input: {} }], stop: "tool_use" }) };
     const r = await run(loop);
-    expect(r.ok && r.fallback).toBe(true);
+    expect(r.ok && r.fallback).toBe("failed");
   });
 
   it("answers in built-in mode after today's AI questions are used up", async () => {
@@ -434,5 +434,30 @@ describe("built-in fallback when the AI fails", () => {
     expect((await run(m, { dailyLimit: 1 })).ok).toBe(true);
     const r = await run(m, { dailyLimit: 1 });
     expect(r.ok && r.mode).toBe("builtin");
+    expect(r.ok && r.fallback).toBe("limit");
+  });
+});
+
+describe("push-back on a result", () => {
+  const weekend = "Keep only 1 employee on Saturday";
+  it("explains the trade-off instead of running the same change again", async () => {
+    const m = demoModel();
+    const r1 = await ask(m, weekend);
+    expect(r1.ok).toBe(true);
+    if (!r1.ok) return;
+    const state: ChatState = { turns: [{ role: "user", text: weekend }, { role: "assistant", text: r1.text, allowed: r1.allowed }], sims: r1.sims };
+    for (const [q, lang, word] of [
+      ["but I don't have to pay the other employee, how does my profit go down?", "en", "Wages you no longer pay"],
+      ["aga ma ei pea teisele maksma, kuidas mu kasum langeb?", "et", "Palk, mida sa enam ei maksa"],
+      ["но мне не нужно платить второму, как так прибыль падает?", "ru", "Зарплата, которую вы больше не платите"],
+    ] as const) {
+      const r2 = await ask(m, q, state, lang);
+      expect(r2.ok).toBe(true);
+      if (!r2.ok) continue;
+      expect(r2.text).toContain(word);
+      expect(r2.text).not.toBe(r1.text);
+      expect(r2.flags).toEqual([]);
+      expect(r2.sims).toEqual([]);
+    }
   });
 });

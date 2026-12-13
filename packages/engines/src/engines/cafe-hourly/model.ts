@@ -577,29 +577,44 @@ export function evaluateWeek(
 }
 
 /**
- * Share of an hour's customers who would wait longer than `patienceHours` in the queue, from the
- * M/M/c queue (Erlang C): random arrivals at `demand` per hour, `staff` servers each serving
- * `perStaffHour` customers per hour. P(wait > t) = C(c, a) · e^(−(cμ − λ)t). At or above full
- * capacity every customer faces a long wait (1).
+ * Share of an hour's customers who give up because the wait runs past their patience, from the
+ * M/M/c+M queue (Erlang-A): random arrivals at `demand` per hour, `staff` servers each serving
+ * `perStaffHour` an hour, and each waiting customer leaving at rate 1/`patienceHours` (patience
+ * varies from person to person, averaging `patienceHours`). Share = (leaving rate × average queue) ÷ arrivals.
  *
- * [Most likely] right in shape: one person at 70% busy makes people wait far more than two at 35%.
+ * Why not the plain M/M/c tail (v0.3.0 to v0.4.0): that queue assumes nobody leaves, so near full
+ * capacity its waits grow without limit and it said almost everyone waits too long, while the person
+ * on shift sat partly idle. With 21 customers an hour and one person who serves 20, it lost a third of
+ * them and served 14. Here the people who leave shorten the queue, so the person on shift stays busy:
+ * the same hour serves about 18 and loses about a third of what it lost before.
+ *
+ * [Most likely] right in shape: this is the standard queue for impatient customers.
  * [I'm guessing] on size: real counters serve more evenly than this assumes (shorter waits) but
  * customers arrive in bursts (longer waits).
  */
 export function longWaitShare(demand: number, staff: number, perStaffHour: number, patienceHours: number): number {
   if (demand <= 0 || perStaffHour <= 0) return 0;
   if (staff <= 0) return 1;
-  const a = demand / perStaffHour;
-  if (a >= staff) return 1;
-  let term = 1;
-  let below = 0;
-  for (let k = 0; k < staff; k++) {
-    below += term;
-    term *= a / (k + 1);
+  if (patienceHours <= 0) return demand > 0 ? erlangBlock(demand / perStaffHour, staff) : 0;
+  const leave = 1 / patienceHours;
+  // Stationary distribution of a birth–death chain, in relative terms: p(n) = p(n−1) · λ / (departures at n).
+  let p = 1;
+  let total = 1;
+  let queued = 0;
+  for (let n = 1; n < 2000; n++) {
+    p *= demand / (Math.min(n, staff) * perStaffHour + Math.max(0, n - staff) * leave);
+    total += p;
+    if (n > staff) queued += (n - staff) * p;
+    if (n > staff && p < 1e-12 * total) break;
   }
-  const top = (term * staff) / (staff - a);
-  const erlangC = top / (below + top);
-  return Math.min(1, erlangC * Math.exp(-(staff * perStaffHour - demand) * patienceHours));
+  return Math.min(1, (leave * (queued / total)) / demand);
+}
+
+/** Erlang B: with no patience at all, a customer who finds everyone busy leaves. */
+function erlangBlock(a: number, staff: number): number {
+  let b = 1;
+  for (let k = 1; k <= staff; k++) b = (a * b) / (k + a * b);
+  return b;
 }
 
 const pad = (h: number) => String(h).padStart(2, "0");

@@ -53,7 +53,8 @@ export async function runChronos({ store, model, lang, state, message, today, da
   if (model.kind === "llm" && !takeQuestion(biz.id, today, dailyLimit)) {
     // Out of AI questions today: the built-in model is free, so answer with it instead of refusing.
     if (!fallback) return { ok: false, error: "daily_limit" };
-    return backup(fallback);
+    const r = await backup(fallback);
+    return r.ok ? { ...r, fallback: "limit" } : r;
   }
   try {
     return await answer(model, model.kind === "llm");
@@ -62,7 +63,7 @@ export async function runChronos({ store, model, lang, state, message, today, da
     console.error(`[chronos] ${model.label} failed (${e.message}); answering in built-in mode`);
     if (!fallback) return { ok: false, error: "provider_failed" };
     const r = await backup(fallback);
-    return r.ok ? { ...r, fallback: true } : r;
+    return r.ok ? { ...r, fallback: "failed" } : r;
   }
 
   async function backup(m: ChatModel): Promise<ChronosReply> {
@@ -166,7 +167,11 @@ export async function runChronos({ store, model, lang, state, message, today, da
       continue;
     }
 
-    const answer = reply.text.trim().replace(/\*\*(.+?)\*\*/g, "$1");
+    // Plain text on screen: no Markdown bold, list stars become bullets.
+    const answer = reply.text
+      .trim()
+      .replace(/\*\*(.+?)\*\*/g, "$1")
+      .replace(/^[ \t]*[*-][ \t]+/gm, "• ");
     const guard = checkNumbers(answer, lang, [...allowed, ...allowedThisTurn]);
     // One rewrite for a real model. The built-in model is written from tool results, so it cannot drift.
     if (!guard.ok && model.kind === "llm" && !revised && step < MAX_STEPS - 1) {
