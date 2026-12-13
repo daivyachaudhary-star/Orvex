@@ -211,7 +211,7 @@ export const et: LegalContent = {
               "Teie sisestatud ettevõtte teave: näiteks ettevõtte nimi, tüüp, riik, lahtiolekuajad, hinnad, töötajad ja kulud. See puudutab tavaliselt ettevõtet, mitte inimest, kuid võib olla isikuandmed, kui olete füüsilisest isikust ettevõtja või kui see võimaldab tuvastada üksikuid töötajaid.",
               "Tehnilised andmed: teie IP-aadress, brauseri tüüp ja päringute ajad, mida meie teenusepakkujad lühiajaliselt turvalisuse ja lehtede edastamise jaoks salvestavad.",
               "Teie seaded: keel ning hele või tume teema, mida hoitakse teie seadmes küpsistes.",
-              "Sõnumid tehisintellekti assistendile, kui see funktsioon on saadaval, ja e-kirjad, mida meile saadate.",
+              "Teie vestlused assistendi CHRONOSega: iga küsimus ja iga vastus koos selles näidatud simulatsioonide ja graafikutega. Hoiame neid, et saaksite vestluse uuesti avada ja jätkata. Teie vestlusi näete ainult teie ja võite igaühe neist igal ajal kustutada. Samuti e-kirjad, mida meile saadate.",
             ],
           },
           "Me ei küsi ja te ei tohiks sisestada eriliiki andmeid, näiteks terviseandmeid. Me ei kogu maksekaardi andmeid.",
@@ -257,6 +257,7 @@ export const et: LegalContent = {
           {
             list: [
               "Konto, ettevõtte teave ja nõustumise kirjed: konto olemasolu ajal, seejärel kustutatakse 30 päeva jooksul pärast konto sulgemist.",
+              "Vestlused CHRONOSega: kuni te need kustutate (igal vestlusel on kustutamisnupp) või konto sulgete. Kustutatud vestlus eemaldatakse kohe; varukoopiates olevad koopiad kaovad tavapärase varundustsükli käigus.",
               "Varukoopiad: kirjutatakse tavapärase varundustsükli käigus üle [30] päeva jooksul.",
               "Turva- ja päringulogid: meie teenusepakkujate määratud lühikese aja jooksul, tavaliselt mitte üle 90 päeva.",
               "Raamatupidamisdokumendid, kui Teenus on tasuline: 7 aastat, nagu nõuab Eesti raamatupidamise seadus.",

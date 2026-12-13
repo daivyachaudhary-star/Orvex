@@ -215,7 +215,7 @@ export const en: LegalContent = {
               "Business information you enter: for example your business name, type, country, opening hours, prices, staffing and costs. This is usually about a business, not a person, but it can be personal data if you are a sole trader or if it identifies individual staff.",
               "Technical data: your IP address, browser type and request times, which our providers record briefly for security and to deliver the pages.",
               "Your settings: your language and light or dark theme, kept in cookies on your device.",
-              "Messages to the AI assistant, when that feature is available, and emails you send us.",
+              "Your conversations with the assistant CHRONOS: every question you ask and every answer, with the simulations and charts shown in it. We keep them so you can reopen a conversation and carry on. Only you can see your conversations, and you can delete any of them at any time. Also emails you send us.",
             ],
           },
           "We do not ask for, and you should not enter, special categories of data such as health information. We do not collect payment card data.",
@@ -261,6 +261,7 @@ export const en: LegalContent = {
           {
             list: [
               "Account, business information and acceptance records: while you have an account, then deleted within 30 days of you closing it.",
+              "Conversations with CHRONOS: until you delete them (each conversation has a delete button) or close your account. A deleted conversation is removed at once; copies in backups disappear in the normal backup cycle.",
               "Backups: overwritten in the normal backup cycle, within [30] days.",
               "Security and request logs: for the short periods set by our providers, normally no more than 90 days.",
               "Accounting records, once the Service is paid: 7 years, as Estonian accounting law requires.",
