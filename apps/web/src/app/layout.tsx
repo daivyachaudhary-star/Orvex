@@ -30,7 +30,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="min-h-screen">
         <div className="scene" aria-hidden />
         {isDemoMode() && (
-          <div className="bg-[var(--src-default-bg)] px-4 py-2 text-center text-[13px] font-semibold text-[var(--src-default)] backdrop-blur">{t.common.demoBanner}</div>
+          <div className="px-4 py-2 text-center text-[13px] font-semibold text-[var(--src-default)] [background:linear-gradient(var(--src-default-bg),var(--src-default-bg)),var(--card-solid)]">{t.common.demoBanner}</div>
         )}
         <div className="mx-auto w-full max-w-[1180px] px-3 pt-4 sm:px-6 sm:pt-6 lg:max-w-[1460px]">
           <header className="glass-rail flex min-h-[60px] items-center justify-between gap-3 rounded-full py-1.5 pl-2 pr-2 sm:pl-3">
@@ -80,7 +80,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </div>
           </div>
 
-          <footer className="px-3 pb-32 pt-6 lg:pb-10 text-[13px] text-foreground/80 sm:px-6">
+          <footer className="px-3 pb-32 pt-6 lg:pb-10 text-[13px] text-foreground sm:px-6">
+            {/* A light glass strip under the text: the backdrop is darkest at the bottom, where bare text fell below 4.5:1. */}
+            <div className="rounded-[20px] bg-[var(--card)] px-4 py-3 shadow-[inset_0_0_0_1px_var(--border)]">
             <p className="mb-3 text-[12.5px]">{t.common.disclaimer}</p>
             <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
               <p>{t.legal.footerNote}</p>
@@ -91,6 +93,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   </Link>
                 ))}
               </nav>
+            </div>
             </div>
           </footer>
         </div>
