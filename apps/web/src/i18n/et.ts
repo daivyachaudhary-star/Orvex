@@ -987,6 +987,7 @@ export const et: Dict = {
       daily_limit: "Tänased CHRONOSe küsimused on otsas. Homme saab jälle küsida; leht \"Proovi muudatust\" töötab edasi piiranguteta.",
     } as Record<string, string>,
     flagged: "Mõnda selle vastuse numbrit ei saanud sinu andmetega kontrollida. Need on märgitud: ära neile toetu.",
+    fallback: "Tehisintellekt ei vastanud õigel ajal, seega vastas CHRONOS sisseehitatud režiimis: samad numbrid sinu profiilist ja mootorist, lihtsamas sõnastuses.",
     revised: "Esimeses mustandis oli numbreid, mida ei saanud kontrollida, seega kirjutati see ümber.",
     outcome: {
       title: "Sinu nädala kasum: täna ja pärast muutust",

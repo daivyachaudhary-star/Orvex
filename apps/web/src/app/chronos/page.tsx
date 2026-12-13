@@ -7,6 +7,9 @@ import { Card } from "@/components/ui/card";
 import { buttonClass } from "@/components/ui/button";
 import { Chat } from "./chat";
 
+/** Server actions on this page (askChronos) may run this long: the AI gets 40 s, then the built-in answer. */
+export const maxDuration = 60;
+
 export default async function ChronosPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const { q } = await searchParams;
   const store = getStore();

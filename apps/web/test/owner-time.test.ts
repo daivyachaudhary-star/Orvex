@@ -183,4 +183,20 @@ describe("Gemini", () => {
     expect((await geminiModel("m", blocked as unknown as typeof fetch).reply({ system: "s", turns: [{ role: "user", text: "q" }], tools: [], lang: "en" })).stop).toBe("refusal");
     delete process.env.GEMINI_API_KEY;
   });
+
+  it("asks for low thinking, and asks again without it if the model refuses that setting", async () => {
+    process.env.GEMINI_API_KEY = "k";
+    const bodies: any[] = [];
+    const f = vi.fn(async (_u: string, init: RequestInit) => {
+      const b = JSON.parse(String(init.body));
+      bodies.push(b);
+      if (b.generationConfig.thinkingConfig) return new Response("thinkingLevel is not supported", { status: 400 });
+      return new Response(JSON.stringify({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: "ok" }] } }] }));
+    });
+    const r = await geminiModel("m", f as unknown as typeof fetch).reply({ system: "s", turns: [{ role: "user", text: "q" }], tools: [], lang: "en" });
+    expect(r.text).toBe("ok");
+    expect(bodies[0].generationConfig.thinkingConfig).toEqual({ thinkingLevel: "low" });
+    expect(bodies[1].generationConfig.thinkingConfig).toBeUndefined();
+    delete process.env.GEMINI_API_KEY;
+  });
 });

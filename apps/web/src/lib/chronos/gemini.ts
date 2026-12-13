@@ -12,6 +12,8 @@ import type { ChatModel, ModelTurn, ToolCall } from "./types";
  * See LEGAL.md.
  */
 export const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
+/** Gemini 3 thinking level. "low" is fast enough for a chat; override with GEMINI_THINKING. */
+const GEMINI_THINKING = process.env.GEMINI_THINKING || "low";
 const BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 
 type Part = {
@@ -65,20 +67,34 @@ export function geminiModel(model = process.env.GEMINI_MODEL || DEFAULT_GEMINI_M
     async reply({ system, turns, tools }) {
       const key = process.env.GEMINI_API_KEY;
       if (!key) throw new Error("GEMINI_API_KEY is not set");
-      const res = await fetchImpl(`${BASE}/${encodeURIComponent(model)}:generateContent`, {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-goog-api-key": key },
-        body: JSON.stringify({
+      const body = (thinking: boolean) =>
+        JSON.stringify({
           systemInstruction: { parts: [{ text: system }] },
           contents: toGeminiContents(turns),
           // parametersJsonSchema takes plain JSON Schema, as our tools describe themselves.
           tools: [{ functionDeclarations: tools.map((t) => ({ name: t.name, description: t.description, parametersJsonSchema: t.inputSchema })) }],
           toolConfig: { functionCallingConfig: { mode: "AUTO" } },
-          generationConfig: { maxOutputTokens: 8000 },
-        }),
-        signal: AbortSignal.timeout(60_000),
-      });
-      // 429 = the free tier's rate limit. The agent turns any failure into "try again in a moment".
+          // Low thinking keeps each round to a few seconds: the numbers come from our tools, not from reasoning.
+          generationConfig: { maxOutputTokens: 8000, ...(thinking ? { thinkingConfig: { thinkingLevel: GEMINI_THINKING } } : {}) },
+        });
+      const call = (thinking: boolean) =>
+        fetchImpl(`${BASE}/${encodeURIComponent(model)}:generateContent`, {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-goog-api-key": key },
+          body: body(thinking),
+          signal: AbortSignal.timeout(40_000),
+        });
+      let res = await call(true);
+      // A model that doesn't take a thinking level answers 400: ask once more without it.
+      if (res.status === 400) {
+        const detail = await res.text().catch(() => "");
+        if (/thinking/i.test(detail)) res = await call(false);
+        else {
+          console.error(`[chronos] gemini 400: ${detail.slice(0, 300)}`);
+          throw new Error("gemini 400");
+        }
+      }
+      // 429 = the free tier's rate limit, 403 = bad key or region. The agent answers in built-in mode instead.
       if (!res.ok) {
         const detail = (await res.text().catch(() => "")).slice(0, 300);
         console.error(`[chronos] gemini ${res.status}: ${detail}`);

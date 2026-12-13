@@ -26,9 +26,22 @@ export interface RunArgs {
   today: string;
   /** Paid-model questions per business per day. */
   dailyLimit?: number;
+  /**
+   * Answers instead when the real model fails (error, bad key, rate limit, timeout). The owner always gets an
+   * answer: a failing AI provider must never leave CHRONOS silent. Normally the built-in model.
+   */
+  fallback?: ChatModel;
+  /** Total time a real model may take for one owner message, all tool rounds included. */
+  budgetMs?: number;
 }
 
-export async function runChronos({ store, model, lang, state, message, today, dailyLimit }: RunArgs): Promise<ChronosReply> {
+/** Thrown inside the loop when the real model fails, so the question can be answered again by the fallback. */
+class ProviderFailed extends Error {}
+
+/** Leaves room under Vercel's 60 s function limit for the built-in answer after a slow or failed AI. */
+export const LLM_BUDGET_MS = 40_000;
+
+export async function runChronos({ store, model, lang, state, message, today, dailyLimit, fallback, budgetMs = LLM_BUDGET_MS }: RunArgs): Promise<ChronosReply> {
   const text = (message ?? "").trim();
   if (!text) return { ok: false, error: "empty" };
   if (text.length > MAX_MESSAGE_CHARS) return { ok: false, error: "too_long" };
@@ -36,13 +49,39 @@ export async function runChronos({ store, model, lang, state, message, today, da
   const biz = await store.getMyBusiness();
   if (!biz || biz.status !== "active") return { ok: false, error: "no_business" };
   if (biz.economicModel !== "capacity_service") return { ok: false, error: "not_cafe" };
-  if (model.kind === "llm" && !takeQuestion(biz.id, today, dailyLimit)) return { ok: false, error: "daily_limit" };
+  const currency = biz.currency;
+  if (model.kind === "llm" && !takeQuestion(biz.id, today, dailyLimit)) {
+    // Out of AI questions today: the built-in model is free, so answer with it instead of refusing.
+    if (!fallback) return { ok: false, error: "daily_limit" };
+    return backup(fallback);
+  }
+  try {
+    return await answer(model, model.kind === "llm");
+  } catch (e) {
+    if (!(e instanceof ProviderFailed)) throw e;
+    console.error(`[chronos] ${model.label} failed (${e.message}); answering in built-in mode`);
+    if (!fallback) return { ok: false, error: "provider_failed" };
+    const r = await backup(fallback);
+    return r.ok ? { ...r, fallback: true } : r;
+  }
+
+  async function backup(m: ChatModel): Promise<ChronosReply> {
+    try {
+      return await answer(m, false);
+    } catch (e) {
+      if (e instanceof ProviderFailed) return { ok: false, error: "provider_failed" };
+      throw e;
+    }
+  }
+
+  async function answer(model: ChatModel, timed: boolean): Promise<ChronosReply> {
+  const deadline = Date.now() + budgetMs;
 
   const sims: SimRef[] = [...(state.sims ?? [])].slice(-20);
   let propSeq = 0;
   const ctx: ToolContext = {
     store,
-    currency: biz.currency,
+    currency,
     today,
     sims,
     nextId: (prefix) => (prefix === "sim" ? `sim_${sims.length + 1}` : `prop_${Date.now().toString(36)}_${propSeq++}`),
@@ -87,10 +126,12 @@ export async function runChronos({ store, model, lang, state, message, today, da
 
   for (let step = 0; step < MAX_STEPS; step++) {
     let reply;
+    const left = deadline - Date.now();
+    if (timed && left <= 0) throw new ProviderFailed("out of time");
     try {
-      reply = await model.reply({ system, turns, tools, lang });
-    } catch {
-      return { ok: false, error: "provider_failed" };
+      reply = timed ? await withTimeout(model.reply({ system, turns, tools, lang }), left) : await model.reply({ system, turns, tools, lang });
+    } catch (e) {
+      throw new ProviderFailed(e instanceof Error ? e.message : String(e));
     }
     if (reply.stop === "refusal") return { ok: false, error: "refused" };
 
@@ -158,5 +199,17 @@ export async function runChronos({ store, model, lang, state, message, today, da
       outcome: trace.some((x) => x.tool === "compare_simulations" || x.tool === "scan_ideas") ? null : outcome,
     };
   }
-  return { ok: false, error: "provider_failed" };
+  // Never settled on an answer in MAX_STEPS model calls: treat it like any other provider failure.
+  throw new ProviderFailed("too many steps");
+  }
+}
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error(`timeout after ${ms} ms`)), ms);
+    p.then(
+      (v) => (clearTimeout(t), resolve(v)),
+      (e) => (clearTimeout(t), reject(e)),
+    );
+  });
 }

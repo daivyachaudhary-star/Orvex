@@ -401,3 +401,38 @@ describe("cost guard", () => {
     expect((await runChronos({ store: memoryStore, model: m, lang: "en", state: empty, message: "hi", today: "2026-12-12", dailyLimit: 2 })).ok).toBe(true);
   });
 });
+
+describe("built-in fallback when the AI fails", () => {
+  const run = (model: ChatModel, extra: Partial<Parameters<typeof runChronos>[0]> = {}) =>
+    runChronos({ store: memoryStore, model, lang: "en", state: empty, message: "What if I close an hour earlier on weekdays?", today: "2026-12-11", fallback: demoModel(), ...extra });
+
+  it("answers in built-in mode when the provider throws", async () => {
+    const broken: ChatModel = { kind: "llm", label: "gemini:x", reply: () => Promise.reject(new Error("gemini 403")) };
+    const r = await run(broken);
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.fallback).toBe(true);
+      expect(r.mode).toBe("builtin");
+      expect(r.text.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("answers in built-in mode when the AI runs out of time", async () => {
+    const slow: ChatModel = { kind: "llm", label: "slow", reply: () => new Promise(() => {}) };
+    const r = await run(slow, { budgetMs: 50 });
+    expect(r.ok && r.fallback).toBe(true);
+  });
+
+  it("answers in built-in mode when the AI keeps calling tools without finishing", async () => {
+    const loop: ChatModel = { kind: "llm", label: "loop", reply: async () => ({ text: "", toolCalls: [{ id: `t${Math.random()}`, name: "get_profile", input: {} }], stop: "tool_use" }) };
+    const r = await run(loop);
+    expect(r.ok && r.fallback).toBe(true);
+  });
+
+  it("answers in built-in mode after today's AI questions are used up", async () => {
+    const m = scripted([text("Fine."), text("Fine.")]);
+    expect((await run(m, { dailyLimit: 1 })).ok).toBe(true);
+    const r = await run(m, { dailyLimit: 1 });
+    expect(r.ok && r.mode).toBe("builtin");
+  });
+});
