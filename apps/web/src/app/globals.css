@@ -202,6 +202,10 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; font-
 /* The likely range fills like a gauge, then the most likely value drops onto it. */
 .range-gauge { animation: gauge-fill 1.1s cubic-bezier(.65,0,.35,1) .9s both; }
 .range-tick { animation: tick-drop .45s cubic-bezier(.2,1.5,.4,1) 1.9s both; }
+/* CHRONOS price chart: the range sweeps open left to right, the likely line draws over it, then the markers drop in. */
+.price-band { animation: band-sweep 1.1s cubic-bezier(.65,0,.35,1) .15s both; }
+.price-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw-line 1.3s cubic-bezier(.65,0,.35,1) .35s forwards; }
+.price-mark { animation: tick-drop .45s cubic-bezier(.2,1.5,.4,1) 1.6s both; }
 
 @keyframes glow-breathe { 0%, 100% { opacity: .75; transform: scale(1); } 50% { opacity: 1; transform: scale(1.06); } }
 @keyframes grid-in { from { opacity: 0; } to { opacity: .5; } }
@@ -211,10 +215,11 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; font-
 @keyframes dot-pulse { 0% { opacity: .7; transform: scale(1); } 100% { opacity: 0; transform: scale(3.2); } }
 @keyframes gauge-fill { from { clip-path: inset(0 100% 0 0 round 999px); } to { clip-path: inset(0 0 0 0 round 999px); } }
 @keyframes tick-drop { from { opacity: 0; translate: 0 -10px; } to { opacity: 1; translate: 0 0; } }
+@keyframes band-sweep { from { clip-path: inset(0 100% 0 0); opacity: .4; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
 @keyframes slide-in { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .glow-card .glow-halo, .glow-card .glow-grid, .glow-line, .glow-fill, .glow-dot, .glow-arrow, .range-gauge, .range-tick { animation: none; opacity: 1; stroke-dashoffset: 0; }
+  .glow-card .glow-halo, .glow-card .glow-grid, .glow-line, .glow-fill, .glow-dot, .glow-arrow, .range-gauge, .range-tick, .price-band, .price-line, .price-mark { animation: none; opacity: 1; stroke-dashoffset: 0; }
   .glow-card .glow-grid { opacity: .5; }
   .glow-pulse { display: none; }
 }

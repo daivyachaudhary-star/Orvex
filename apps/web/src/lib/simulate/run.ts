@@ -2,7 +2,7 @@ import { cafeHourly, type EngineResult, type InputSource } from "@platform/engin
 import type { Store } from "../store/types";
 import { buildCafeFacts, cafeFactsToEngineInput, REGION_DEFAULTS } from "../onboarding/cafe";
 import { explainBasis, type BasisCode } from "./explain";
-import { WEEKDAYS, draftProblems, draftToEngineScenario, type DayToday, type ScenarioDraft } from "./scenario";
+import { PRICE_PERCENT, WEEKDAYS, draftProblems, draftToEngineScenario, type DayToday, type ScenarioDraft } from "./scenario";
 
 export type CafeResult = EngineResult<cafeHourly.CafeDetail>;
 
@@ -180,4 +180,56 @@ export async function sweepScenario(store: Store, kind: SweepKind): Promise<Swee
   const r = await loadInput(store);
   if (!r.ok) return r;
   return sweepOnInput(r.input, kind);
+}
+
+// ------------------------------------------------------------------ price curve (CHRONOS chart)
+
+export interface PricePoint {
+  /** Price change in percent against today: 0 is today's prices. */
+  percent: number;
+  /** Weekly operating-profit change against today: p10, most likely, p90. Zero at 0%. */
+  p10: number;
+  p50: number;
+  p90: number;
+}
+export type PriceCurve =
+  | { ok: true; scope: "all" | "part"; sharePercent: number; unit: string; points: PricePoint[] }
+  | { ok: false; error: "signed_out" | "no_business" | "not_cafe" | "bad_profile" | "failed" };
+
+/** The percents a curve is drawn at: every 5% out to ±20% (wider when a discussed price is further out), plus the discussed ones. */
+export function curvePercents(discussed: number[]): number[] {
+  const far = Math.max(20, ...discussed.map((p) => Math.ceil(Math.abs(p) / 5) * 5));
+  const reach = Math.min(far, Math.max(Math.abs(PRICE_PERCENT.min), PRICE_PERCENT.max));
+  const out = new Set<number>();
+  for (let p = -reach; p <= reach; p += 5) if (p >= PRICE_PERCENT.min && p <= PRICE_PERCENT.max) out.add(p);
+  for (const p of discussed) if (Number.isFinite(p) && p >= PRICE_PERCENT.min && p <= PRICE_PERCENT.max) out.add(p);
+  out.add(0);
+  return [...out].sort((a, b) => a - b);
+}
+
+/**
+ * The same price change at a row of sizes, each a full engine run exactly like run_simulation's
+ * (same input, same seed, same number of runs), so a discussed price lands on the same numbers the answer quotes.
+ */
+export function priceCurveOnInput(input: cafeHourly.CafeInput, scope: "all" | "part", sharePercent: number, percents: number[]): PriceCurve {
+  const points: PricePoint[] = [];
+  let unit = "";
+  for (const percent of percents) {
+    if (percent === 0) {
+      points.push({ percent, p10: 0, p50: 0, p90: 0 });
+      continue;
+    }
+    const run = runOnInput(input, { kind: "price", changes: [{ kind: "set_price", percent, scope, sharePercent }] }, "price curve");
+    if (!run.ok) return { ok: false, error: "failed" };
+    const d = run.result.delta.operatingProfit!;
+    unit = d.unit;
+    points.push({ percent, p10: d.p10, p50: d.p50, p90: d.p90 });
+  }
+  return { ok: true, scope, sharePercent, unit, points };
+}
+
+export async function priceCurve(store: Store, scope: "all" | "part", sharePercent: number, percents: number[]): Promise<PriceCurve> {
+  const r = await loadInput(store);
+  if (!r.ok) return r;
+  return priceCurveOnInput(r.input, scope, sharePercent, percents);
 }
