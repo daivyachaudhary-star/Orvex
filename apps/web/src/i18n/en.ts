@@ -9,7 +9,7 @@ export const en = {
     tagline: "Explore your business's possible futures",
     demoBanner: "Demo mode: no login, and everything you enter is forgotten when the server restarts.",
     signIn: "Sign in",
-    signOut: "Sign out",
+    signOut: "Log out",
     language: "Language",
     back: "Back",
     next: "Next",
