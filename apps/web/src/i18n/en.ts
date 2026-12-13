@@ -971,6 +971,17 @@ export const en = {
     } as Record<string, string>,
     flagged: "Some numbers in this answer could not be checked against your data. They are marked: don't rely on them.",
     revised: "The first draft had numbers we couldn't check, so it was rewritten.",
+    outcome: {
+      title: "What could happen to your weekly profit",
+      up: "Profit higher in {p}% of simulated weeks",
+      likely: "Most likely {v}",
+      none: "No change",
+      less: "Weeks with less profit",
+      more: "Weeks with more profit",
+      range: "8 in 10 simulated weeks: {lo} to {hi}",
+      note: "Each bar counts simulated weeks ({runs} in all) of weekly profit change against today, from your numbers and our assumptions. A simulation, not a prediction.",
+      aria: "Chart of simulated weekly profit change: most likely {v}; 8 in 10 simulated weeks between {lo} and {hi}; profit higher in {p}% of them.",
+    },
     chart: {
       title: "What other price changes could do",
       titlePart: "Prices on part of the menu ({share}% of sales): what other changes could do",

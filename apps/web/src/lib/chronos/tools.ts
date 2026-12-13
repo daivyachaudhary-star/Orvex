@@ -11,7 +11,7 @@ import { loadSalesSetup, computeInsights } from "../sales/insights";
 import { compareOutcome } from "../decisions/compare";
 import { EDITABLE, buildEditedFact } from "../profile/editable";
 import { CAFE_FACT_KEYS } from "../onboarding/cafe";
-import type { Proposal, SimRef, ToolSpec } from "./types";
+import type { OutcomeChart, Proposal, SimRef, ToolSpec } from "./types";
 
 const Weekday = z.enum(WEEKDAYS);
 const Hour = z.number().int().min(0).max(24);
@@ -121,6 +121,8 @@ export interface ToolOutcome {
   proposal?: Proposal;
   profileSources?: { user_provided: number; default: number; verified: number };
   assumedKeys?: string[];
+  /** For the app, not the model: the spread of this simulation's weeks, drawn under the answer. */
+  outcome?: OutcomeChart;
 }
 
 const err = (message: string, summary = message): ToolOutcome => ({ output: { error: message }, isError: true, summary });
@@ -129,6 +131,12 @@ const p50 = (r: Record<string, { p50: number }>, keys: string[]) => Object.fromE
 const range = (x: { p10: number; p50: number; p90: number; unit: string }) => ({ p10: x.p10, p50: x.p50, p90: x.p90, unit: x.unit });
 
 type OkRun = Extract<RunResult, { ok: true }>;
+
+function outcomeOf(sim: SimRef, run: OkRun): OutcomeChart {
+  const d = run.result.delta.operatingProfit!;
+  const h = run.result.detail.profitChangeSpread;
+  return { simulationId: sim.id, name: sim.name, currency: d.unit.split("/")[0] ?? "", p10: d.p10, p50: d.p50, p90: d.p90, chanceUp: d.probabilityPositive, runs: h.runs, bins: h.bins };
+}
 
 function assumedKeys(run: OkRun): string[] {
   return [...run.inputs.filter((i) => i.source === "default").map((i) => i.key), ...run.result.assumptionsUsed.filter((a) => a.source === "default").map((a) => a.key)];
@@ -145,6 +153,7 @@ function compactRun(sim: SimRef, run: OkRun) {
     verdict: r.verdict,
     chanceProfitUp: d.operatingProfit!.probabilityPositive,
     weeklyProfitChange: range(d.operatingProfit!),
+    rangeMeaning: { simulatedWeeksInside: 8, outOf: 10, note: "p10 to p90: 8 of 10 simulated weeks fall in this range" },
     todayLikely: p50(r.baseline, ["operatingProfit", "revenue", "labourCost"]),
     withChangeLikely: p50(r.scenario, ["operatingProfit", "revenue", "labourCost"]),
     likelyChanges: p50(d, ["revenue", "labourCost", "coversLostToCapacity", "coversLostToClosedHours"]),
@@ -221,7 +230,7 @@ async function runSimulation(ctx: ToolContext, input: z.infer<(typeof TOOL_INPUT
   if (!run.ok) return err(run.error === "invalid" ? "the change is not valid (check days and that end hours are after start hours)" : run.error, input.name);
   const sim: SimRef = { id: ctx.nextId("sim"), name: input.name, draft };
   ctx.sims.push(sim);
-  return { output: compactRun(sim, run), isError: false, summary: input.name, sim, assumedKeys: assumedKeys(run) };
+  return { output: compactRun(sim, run), isError: false, summary: input.name, sim, assumedKeys: assumedKeys(run), outcome: outcomeOf(sim, run) };
 }
 
 const pct = (x: number) => Math.round(x * 100);
@@ -349,7 +358,7 @@ async function getResult(ctx: ToolContext, input: { simulationId: string }): Pro
   // Same seed, same inputs → same numbers. If the owner edited the profile since, this reflects the new profile.
   const run = await runScenario(ctx.store, sim.draft, sim.name);
   if (!run.ok) return err(run.error, sim.name);
-  return { output: fullRun(sim, run), isError: false, summary: sim.name, assumedKeys: assumedKeys(run) };
+  return { output: fullRun(sim, run), isError: false, summary: sim.name, assumedKeys: assumedKeys(run), outcome: outcomeOf(sim, run) };
 }
 
 async function proposeFact(ctx: ToolContext, input: z.infer<(typeof TOOL_INPUTS)["propose_fact_update"]>): Promise<ToolOutcome> {

@@ -2,7 +2,7 @@ import type { Driver, Engine, EngineResult, RunOptions, Verdict, Warning } from 
 import { digest } from "../../core/digest";
 import { isUncertain, type Range } from "../../core/provenance";
 import { createRng, sampleNormal, sampleTriangular } from "../../core/random";
-import { summarize, summarizeDelta, type SimulatedDelta, type SimulatedRange } from "../../core/stats";
+import { histogram, summarize, summarizeDelta, type Histogram, type SimulatedDelta, type SimulatedRange } from "../../core/stats";
 import {
   UNCERTAIN_KEYS,
   SERVICE_KEYS,
@@ -51,6 +51,8 @@ export interface CafeDetail {
   pricing?: PricingDetail;
   /** Hour-by-hour view at the most-likely value of every assumption, no random noise. Not a percentile. */
   hourlyAtMostLikely: { basis: "most_likely_assumptions"; baseline: HourRow[]; scenario: HourRow[] };
+  /** How the weekly operating-profit change spread across the simulated runs (same runs as the delta). */
+  profitChangeSpread: Histogram;
 }
 
 const METRICS: Array<{ key: keyof WeekTotals; unit: (cur: string) => string; dp?: number }> = [
@@ -246,6 +248,7 @@ export function simulateCafe(rawInput: unknown, rawScenario: unknown, options: R
         baseline: evaluateWeek(plan, "baseline", p, central, true).rows,
         scenario: evaluateWeek(plan, hasChanges ? "scenario" : "baseline", p, central, true).rows,
       },
+      profitChangeSpread: histogram(series.delta.operatingProfit, 24),
     },
   };
 }

@@ -311,14 +311,14 @@ describe("price chart under the answer", () => {
     expect(chart).not.toBeNull();
     expect(chart.scope).toBe("all");
     expect(chart.currency).toBe("EUR");
-    expect(chart.discussed).toEqual([{ percent: 10, simulationId: r.sims[0]!.id, name: r.sims[0]!.name }]);
-    expect(chart.points.map((p) => p.percent)).toEqual([-20, -15, -10, -5, 0, 5, 10, 15, 20]);
-    expect(chart.points.find((p) => p.percent === 0)).toEqual({ percent: 0, p10: 0, p50: 0, p90: 0 });
+    expect(chart.discussed).toEqual([{ x: 10, simulationId: r.sims[0]!.id, name: r.sims[0]!.name }]);
+    expect(chart.points.map((p) => p.x)).toEqual([-20, -15, -10, -5, 0, 5, 10, 15, 20]);
+    expect(chart.points.find((p) => p.x === 0)).toEqual({ x: 0, p10: 0, p50: 0, p90: 0 });
     for (const p of chart.points) expect(p.p10 <= p.p50 && p.p50 <= p.p90).toBe(true);
     // The marked point is the very run the answer quotes.
     const run = await executeTool(ctx(), "run_simulation", { name: "x", changes: [{ kind: "set_price", percent: 10, scope: "all", sharePercent: 50 }] });
     const d = (run.output as { weeklyProfitChange: { p10: number; p50: number; p90: number } }).weeklyProfitChange;
-    const at10 = chart.points.find((p) => p.percent === 10)!;
+    const at10 = chart.points.find((p) => p.x === 10)!;
     expect(at10.p50).toBeCloseTo(d.p50, 1);
     expect(at10.p10).toBeCloseTo(d.p10, 1);
     expect(at10.p90).toBeCloseTo(d.p90, 1);
@@ -327,6 +327,7 @@ describe("price chart under the answer", () => {
   it("is not there when the answer is not about prices", async () => {
     const r = await ask(demoModel(), "close an hour earlier on weekdays");
     expect(r.ok && r.chart).toBeNull();
+    expect(r.ok && r.outcome).not.toBeNull();
     const help = await ask(demoModel(), "help");
     expect(help.ok && help.chart).toBeNull();
   });
@@ -338,9 +339,9 @@ describe("price chart under the answer", () => {
     ]);
     const r = await ask(model, "What if I raise drink prices a lot?");
     if (!r.ok) throw new Error("no answer");
-    expect(r.chart).toMatchObject({ scope: "part", sharePercent: 40, discussed: [{ percent: 25 }] });
-    expect(r.chart!.points.at(0)!.percent).toBe(-25);
-    expect(r.chart!.points.at(-1)!.percent).toBe(25);
+    expect(r.chart).toMatchObject({ scope: "part", sharePercent: 40, discussed: [{ x: 25 }] });
+    expect(r.chart!.points.at(0)!.x).toBe(-25);
+    expect(r.chart!.points.at(-1)!.x).toBe(25);
   });
 
   it("marks every price change a comparison is about, with a real model too", async () => {
@@ -353,7 +354,38 @@ describe("price chart under the answer", () => {
     const r = await ask(model, "Compare raising prices 5% and 10%");
     if (!r.ok) throw new Error("no answer");
     expect(r.mode).toBe("llm");
-    expect(r.chart!.discussed.map((d) => d.percent)).toEqual([5, 10]);
+    expect(r.chart!.discussed.map((d) => d.x)).toEqual([5, 10]);
+  });
+});
+
+describe("outcome chart: what happens, drawn", () => {
+  it.each([
+    ["en", "what if i hire another employee"],
+    ["et", "Mis juhtub, kui tööpäeva pärastlõunal on üks inimene vähem?"],
+    ["ru", "Поднять цены на 10%"],
+  ] as const)("comes with every single-simulation answer, from the same run as the text (%s)", async (lang, q) => {
+    const r = await ask(demoModel(), q, empty, lang);
+    if (!r.ok) throw new Error("no answer");
+    const o = r.outcome!;
+    expect(o.simulationId).toBe(r.sims[0]!.id);
+    const again = await executeTool(ctx([r.sims[0]!]), "get_result", { simulationId: r.sims[0]!.id });
+    const profit = (again.output as { metrics: Array<{ metric: string; change: { p10: number; p50: number; p90: number } }> }).metrics.find((m) => m.metric === "operatingProfit")!.change;
+    expect([o.p10, o.p50, o.p90]).toEqual([profit.p10, profit.p50, profit.p90]);
+    expect(o.bins.reduce((s, b) => s + b.runs, 0)).toBe(o.runs);
+    expect(o.chanceUp).toBeGreaterThanOrEqual(0);
+    expect(o.chanceUp).toBeLessThanOrEqual(1);
+  });
+
+  it("the built-in answer's '8 of 10' is backed by the tool result, so nothing is flagged", async () => {
+    for (const lang of ["en", "et", "ru"] as const) {
+      const r = await ask(demoModel(), { en: "what if i hire another employee", et: "Tõstame hindu 10%", ru: "Поднять цены на 10%" }[lang], empty, lang);
+      expect(r.ok && r.flags).toEqual([]);
+    }
+  });
+
+  it("is left out of comparisons and idea scans", async () => {
+    const ideas = await ask(demoModel(), "What could I improve?");
+    expect(ideas.ok && ideas.outcome).toBeNull();
   });
 });
 

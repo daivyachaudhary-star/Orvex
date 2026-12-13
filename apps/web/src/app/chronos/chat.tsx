@@ -6,11 +6,12 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { AlertTriangle, ArrowRight, Check, CircleAlert, Info, Send, Sparkles, Wrench, X } from "lucide-react";
 import { draftHref } from "@/lib/simulate/draft-url";
 import { fill, LOCALE, type Dict, type Lang } from "@/i18n";
-import type { ChatState, PastTurn, ChronosReply, NumberFlag, PriceChartData, Proposal, SimRef, SourcesUsed, TraceEntry } from "@/lib/chronos/types";
+import type { ChatState, PastTurn, ChronosReply, NumberFlag, ChronosChart, OutcomeChart as OutcomeData, Proposal, SimRef, SourcesUsed, TraceEntry } from "@/lib/chronos/types";
 import { Card, HeroCard } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { SourceBadge } from "@/components/ui/source-badge";
 import { PriceChart } from "@/components/price-chart";
+import { OutcomeChart } from "@/components/outcome-chart";
 import { cn } from "@/lib/cn";
 import { askChronos, confirmDecision, confirmFactUpdate } from "./actions";
 
@@ -31,7 +32,8 @@ type Msg =
       model: string;
       followUps: string[];
       sims: SimRef[];
-      chart: PriceChartData | null;
+      chart: ChronosChart | null;
+      outcome: OutcomeData | null;
     }
   | { role: "error"; text: string };
 
@@ -178,6 +180,7 @@ export function Chat({ t, lang, mode, modelLabel, initialQuestion = "" }: { t: D
                 </p>
               )}
               <Marked text={m.text} flags={m.flags} title={c.flagged} />
+              {m.outcome && <OutcomeChart data={m.outcome} t={t} lang={lang} />}
               {m.chart && <PriceChart data={m.chart} t={t} lang={lang} />}
 
               {m.sims.length > 0 && (

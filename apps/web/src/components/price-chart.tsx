@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
 import { fill, LOCALE, type Dict, type Lang } from "@/i18n";
-import type { PriceChartData } from "@/lib/chronos/types";
+import type { ChronosChart } from "@/lib/chronos/types";
 import { SourceBadge } from "@/components/ui/source-badge";
 
 /** Round step for about `count` gridlines across `span`: 1, 2 or 5 times a power of ten. */
@@ -20,7 +20,7 @@ const M = { top: 34, right: 14, bottom: 30, left: 58 };
  * likely value is the line, so it never reads as one promised outcome. Every point is engine output.
  * Plain SVG, no chart library. Draws in once: the band sweeps open, the line draws, then the markers drop in.
  */
-export function PriceChart({ data, t, lang }: { data: PriceChartData; t: Dict; lang: Lang }) {
+export function PriceChart({ data, t, lang }: { data: ChronosChart; t: Dict; lang: Lang }) {
   const c = t.chronos.chart;
   const id = useId().replace(/:/g, "");
   const box = useRef<HTMLDivElement>(null);
@@ -48,8 +48,8 @@ export function PriceChart({ data, t, lang }: { data: PriceChartData; t: Dict; l
   };
   const pct = (p: number) => `${p > 0 ? "+" : p < 0 ? "−" : ""}${Math.abs(p)}%`;
 
-  const x0 = pts[0]!.percent;
-  const x1 = pts.at(-1)!.percent;
+  const x0 = pts[0]!.x;
+  const x1 = pts.at(-1)!.x;
   const lo = Math.min(0, ...pts.map((p) => p.p10));
   const hi = Math.max(0, ...pts.map((p) => p.p90));
   const step = niceStep(hi - lo);
@@ -61,22 +61,22 @@ export function PriceChart({ data, t, lang }: { data: PriceChartData; t: Dict; l
   const y = (v: number) => M.top + (1 - (v - yMin) / (yMax - yMin || 1)) * ih;
   const ticks: number[] = [];
   for (let v = yMin; v <= yMax + step / 2; v += step) ticks.push(Math.round(v));
-  const xTicks = pts.map((p) => p.percent).filter((p) => p % 10 === 0 || p === x0 || p === x1);
+  const xTicks = pts.map((p) => p.x).filter((p) => p % 10 === 0 || p === x0 || p === x1);
 
-  const line = pts.map((p, i) => `${i ? "L" : "M"}${x(p.percent).toFixed(1)},${y(p.p50).toFixed(1)}`).join(" ");
+  const line = pts.map((p, i) => `${i ? "L" : "M"}${x(p.x).toFixed(1)},${y(p.p50).toFixed(1)}`).join(" ");
   const band = [
-    ...pts.map((p, i) => `${i ? "L" : "M"}${x(p.percent).toFixed(1)},${y(p.p90).toFixed(1)}`),
-    ...[...pts].reverse().map((p) => `L${x(p.percent).toFixed(1)},${y(p.p10).toFixed(1)}`),
+    ...pts.map((p, i) => `${i ? "L" : "M"}${x(p.x).toFixed(1)},${y(p.p90).toFixed(1)}`),
+    ...[...pts].reverse().map((p) => `L${x(p.x).toFixed(1)},${y(p.p10).toFixed(1)}`),
     "Z",
   ].join(" ");
 
   const marks = data.discussed
-    .map((d) => ({ ...d, pt: pts.find((p) => p.percent === d.percent) }))
+    .map((d) => ({ ...d, pt: pts.find((p) => p.x === d.x) }))
     .filter((d): d is typeof d & { pt: NonNullable<typeof d.pt> } => Boolean(d.pt));
   const main = marks.at(-1);
-  const title = data.scope === "part" ? fill(c.titlePart, { share: data.sharePercent }) : c.title;
+  const title = data.scope === "part" ? fill(c.titlePart, { share: data.sharePercent ?? 50 }) : c.title;
   const aria = main
-    ? fill(c.aria, { min: pct(x0), max: pct(x1), p: pct(main.percent), v: money(main.pt.p50), lo: money(main.pt.p10), hi: money(main.pt.p90) })
+    ? fill(c.aria, { min: pct(x0), max: pct(x1), p: pct(main.x), v: money(main.pt.p50), lo: money(main.pt.p10), hi: money(main.pt.p90) })
     : fill(c.aria, { min: pct(x0), max: pct(x1), p: "", v: "", lo: "", hi: "" });
   // Keep a marker label inside the plot.
   const labelX = (px: number) => Math.min(w - M.right - 4, Math.max(M.left + 4, px));
@@ -129,16 +129,16 @@ export function PriceChart({ data, t, lang }: { data: PriceChartData; t: Dict; l
 
           {/* The price change(s) this answer is about. */}
           {marks.map((m, i) => {
-            const px = x(m.percent);
+            const px = x(m.x);
             const last = i === marks.length - 1;
             return (
-              <g key={m.percent} className="price-mark" style={{ animationDelay: `${1.7 + i * 0.15}s` }}>
+              <g key={m.x} className="price-mark" style={{ animationDelay: `${1.7 + i * 0.15}s` }}>
                 <line x1={px} x2={px} y1={M.top - 6} y2={H - M.bottom} stroke="var(--accent-ink)" strokeWidth="1.4" opacity={last ? 0.9 : 0.5} />
                 <line x1={px} x2={px} y1={y(m.pt.p90)} y2={y(m.pt.p10)} stroke="var(--accent-ink)" strokeWidth="5" strokeLinecap="round" opacity=".28" />
                 <circle cx={px} cy={y(m.pt.p50)} r="5.5" fill="var(--accent-ink)" stroke="var(--card-solid)" strokeWidth="2" />
-                {(last || (main && Math.abs(px - x(main.percent)) > 110)) && (
+                {(last || (main && Math.abs(px - x(main.x)) > 110)) && (
                   <text x={labelX(px)} y={M.top - 12} textAnchor={anchor(px)} fontSize="11.5" fontWeight="800" fill="var(--accent-ink)" className="tabular-nums">
-                    {pct(m.percent)}: {money(m.pt.p50)}
+                    {pct(m.x)}: {money(m.pt.p50)}
                   </text>
                 )}
               </g>
@@ -173,8 +173,8 @@ export function PriceChart({ data, t, lang }: { data: PriceChartData; t: Dict; l
           </thead>
           <tbody>
             {pts.map((p) => (
-              <tr key={p.percent} className={marks.some((m) => m.percent === p.percent) ? "font-bold text-accent-ink" : ""}>
-                <td className="py-0.5 pr-2">{p.percent === 0 ? c.now : pct(p.percent)}</td>
+              <tr key={p.x} className={marks.some((m) => m.x === p.x) ? "font-bold text-accent-ink" : ""}>
+                <td className="py-0.5 pr-2">{p.x === 0 ? c.now : pct(p.x)}</td>
                 <td className="py-0.5 pr-2 text-right">{money(p.p10)}</td>
                 <td className="py-0.5 pr-2 text-right">{money(p.p50)}</td>
                 <td className="py-0.5 text-right">{money(p.p90)}</td>

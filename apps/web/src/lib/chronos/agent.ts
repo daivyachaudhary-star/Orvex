@@ -7,9 +7,9 @@ import type { Store } from "../store/types";
 import { checkNumbers, collectNumbers, extractNumbers } from "./guard";
 import { revisePrompt, systemPrompt } from "./prompt";
 import { takeQuestion } from "./limit";
-import { buildPriceChart } from "./price-chart";
+import { buildChart } from "./chart";
 import { executeTool, toolSpecs, type ToolContext } from "./tools";
-import type { ChatModel, ChatState, ChronosReply, ModelTurn, Proposal, SimRef, SourcesUsed, ToolResult, TraceEntry } from "./types";
+import type { OutcomeChart, ChatModel, ChatState, ChronosReply, ModelTurn, Proposal, SimRef, SourcesUsed, ToolResult, TraceEntry } from "./types";
 
 export const MAX_MESSAGE_CHARS = 2000;
 /** Model calls per owner message, tool rounds and the one rewrite included. */
@@ -76,8 +76,9 @@ export async function runChronos({ store, model, lang, state, message, today, da
   let profile: SourcesUsed["profile"] = null;
   const assumed = new Set<string>();
   const usedSims = new Map<string, string>();
-  /** Every simulation this answer ran or looked at, in order: the price chart is drawn from these. */
+  /** Every simulation this answer ran or looked at, in order: the chart is drawn from these. */
   const touched: SimRef[] = [];
+  let outcome: OutcomeChart | null = null;
   const touch = (id: string) => {
     const s = ctx.sims.find((x) => x.id === id);
     if (s && !touched.includes(s)) touched.push(s);
@@ -114,6 +115,7 @@ export async function runChronos({ store, model, lang, state, message, today, da
           touch(id);
         }
         if (call.name === "compare_simulations" && !out.isError) for (const id of (call.input as { simulationIds: string[] }).simulationIds) touch(id);
+        if (out.outcome) outcome = out.outcome;
         if (out.proposal) proposals.push(out.proposal);
         if (out.profileSources) profile = out.profileSources;
         for (const k of out.assumedKeys ?? []) assumed.add(k);
@@ -134,7 +136,7 @@ export async function runChronos({ store, model, lang, state, message, today, da
     }
     let chart = null;
     try {
-      chart = await buildPriceChart(store, touched);
+      chart = await buildChart(store, touched);
     } catch {
       chart = null;
     }
@@ -152,6 +154,8 @@ export async function runChronos({ store, model, lang, state, message, today, da
       model: model.label,
       followUps: (reply.followUps ?? []).filter((x) => typeof x === "string" && x.trim()).slice(0, 4),
       chart,
+      // A comparison or idea scan is about several runs: one run's spread would mislead there.
+      outcome: trace.some((x) => x.tool === "compare_simulations" || x.tool === "scan_ideas") ? null : outcome,
     };
   }
   return { ok: false, error: "provider_failed" };

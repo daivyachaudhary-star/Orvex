@@ -42,3 +42,24 @@ export function summarizeDelta(values: number[], unit: string, dp = 2): Simulate
   const positive = values.filter((v) => v > 0).length / values.length;
   return { ...summarize(values, unit, dp), probabilityPositive: round(positive, 3) };
 }
+
+export interface Histogram {
+  /** Equal-width bins from the 1st to the 99th percentile; the few runs outside are counted in the end bins. */
+  bins: Array<{ from: number; to: number; runs: number }>;
+  runs: number;
+}
+
+/** How the simulated runs spread out, for drawing. Counts only: no smoothing, nothing invented. */
+export function histogram(values: number[], count = 24, dp = 2): Histogram {
+  const sorted = [...values].sort((x, y) => x - y);
+  let lo = quantileSorted(sorted, 0.01);
+  let hi = quantileSorted(sorted, 0.99);
+  if (!(hi > lo)) {
+    lo -= 1;
+    hi += 1;
+  }
+  const w = (hi - lo) / count;
+  const runs = new Array<number>(count).fill(0);
+  for (const v of values) runs[Math.min(count - 1, Math.max(0, Math.floor((v - lo) / w)))]!++;
+  return { bins: runs.map((n, i) => ({ from: round(lo + i * w, dp), to: round(lo + (i + 1) * w, dp), runs: n })), runs: values.length };
+}
