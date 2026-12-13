@@ -1,8 +1,8 @@
 "use client";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
-import { Building2, ChefHat, FlaskConical, Home, LogOut, NotebookPen, PanelLeftClose, PanelLeftOpen, Receipt, Sparkles, type LucideIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Building2, ChefHat, FlaskConical, Home, LogOut, MonitorSmartphone, NotebookPen, PanelLeftClose, PanelLeftOpen, Receipt, Sparkles, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { signOut } from "@/app/auth/actions";
 
@@ -72,6 +72,7 @@ export function Sidebar({
   collapseLabel,
   expandLabel,
   signOutLabel,
+  signOutAllLabel,
 }: {
   items: SideItem[];
   label: string;
@@ -79,6 +80,7 @@ export function Sidebar({
   expandLabel: string;
   /** Shown only to a signed-in owner. */
   signOutLabel?: string;
+  signOutAllLabel?: string;
 }) {
   const path = usePathname();
   const [small, setSmall] = useState(false);
@@ -154,16 +156,51 @@ export function Sidebar({
           </button>
         </form>
       )}
+      {signOutAllLabel && (
+        <form action={signOut} className="mt-1">
+          <input type="hidden" name="scope" value="global" />
+          <button
+            type="submit"
+            title={small ? signOutAllLabel : undefined}
+            aria-label={small ? signOutAllLabel : undefined}
+            className={cn(
+              "flex h-9 w-full items-center gap-3 rounded-[12px] text-[12.5px] font-bold text-muted-foreground hover:bg-muted hover:text-foreground",
+              small ? "justify-center" : "px-3.5",
+            )}
+          >
+            <MonitorSmartphone className="h-4 w-4 shrink-0" aria-hidden />
+            {!small && <span className="truncate">{signOutAllLabel}</span>}
+          </button>
+        </form>
+      )}
     </nav>
   );
 }
 
-/** Log out in the top bar, for phones and tablets, where the sidebar is hidden. */
-export function SignOutButton({ label, className }: { label: string; className?: string }) {
+/** Log out in the top bar, for phones and tablets, where the sidebar is hidden. Opens a small menu: this device or all devices. */
+export function SignOutButton({ label, allLabel, className }: { label: string; allLabel: string; className?: string }) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !wrap.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+  const item = "flex w-full items-center gap-2.5 rounded-[12px] px-3 py-2.5 text-left text-[13px] font-bold hover:bg-muted";
   return (
-    <form action={signOut} className={className}>
+    <div ref={wrap} className={cn("relative", className)}>
       <button
-        type="submit"
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-haspopup="menu"
         title={label}
         aria-label={label}
         className="flex h-9 items-center gap-1.5 rounded-full bg-muted px-2.5 text-[12px] font-extrabold text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] hover:text-foreground"
@@ -171,6 +208,23 @@ export function SignOutButton({ label, className }: { label: string; className?:
         <LogOut className="h-4 w-4" aria-hidden />
         <span className="hidden sm:inline">{label}</span>
       </button>
-    </form>
+      {open && (
+        <div role="menu" className="absolute right-0 top-[calc(100%+8px)] z-30 grid w-[250px] gap-0.5 rounded-[18px] bg-[var(--card-solid)] p-1.5 shadow-[0_12px_32px_rgb(0_0_0/.25),inset_0_0_0_1px_var(--border)]">
+          <form action={signOut}>
+            <button type="submit" role="menuitem" className={item}>
+              <LogOut className="h-4 w-4 shrink-0" aria-hidden />
+              {label}
+            </button>
+          </form>
+          <form action={signOut}>
+            <input type="hidden" name="scope" value="global" />
+            <button type="submit" role="menuitem" className={item}>
+              <MonitorSmartphone className="h-4 w-4 shrink-0" aria-hidden />
+              {allLabel}
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
   );
 }

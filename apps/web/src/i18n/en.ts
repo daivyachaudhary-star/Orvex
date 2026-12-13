@@ -10,6 +10,7 @@ export const en = {
     demoBanner: "Demo mode: no login, and everything you enter is forgotten when the server restarts.",
     signIn: "Sign in",
     signOut: "Log out",
+    signOutAll: "Log out on all devices",
     language: "Language",
     back: "Back",
     next: "Next",

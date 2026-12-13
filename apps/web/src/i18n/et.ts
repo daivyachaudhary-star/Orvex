@@ -9,6 +9,7 @@ export const et: Dict = {
     demoBanner: "Demorežiim: sisselogimist pole ja kõik sisestatu kaob serveri taaskäivitamisel.",
     signIn: "Logi sisse",
     signOut: "Logi välja",
+    signOutAll: "Logi välja kõigis seadmetes",
     language: "Keel",
     back: "Tagasi",
     next: "Edasi",
