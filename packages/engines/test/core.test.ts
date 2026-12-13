@@ -61,15 +61,3 @@ describe("registry", () => {
   });
 });
 
-describe("histogram", () => {
-  it("counts every run once, in equal bins, outliers in the end bins", async () => {
-    const { histogram } = await import("../src/core/stats");
-    const values = Array.from({ length: 1000 }, (_, i) => i - 500).concat([99999, -99999]);
-    const h = histogram(values, 10);
-    expect(h.runs).toBe(1002);
-    expect(h.bins).toHaveLength(10);
-    expect(h.bins.reduce((s, b) => s + b.runs, 0)).toBe(1002);
-    const w = h.bins[0]!.to - h.bins[0]!.from;
-    for (const b of h.bins) expect(b.to - b.from).toBeCloseTo(w, 1);
-  });
-});

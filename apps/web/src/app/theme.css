@@ -11,6 +11,9 @@
  * Our own values; no code or photo copied.
  */
 :root {
+  /* Profit and loss in charts: green above zero, red below. Strong enough on every light theme. */
+  --chart-gain: #15803d;
+  --chart-loss: #c0262d;
   --accent: #0b6652; /* deep teal-green. Swap this one value to re-colour links, icons and highlights. */
   --accent-deep: color-mix(in srgb, var(--accent) 44%, #1d1410);
   --accent-strong: color-mix(in srgb, var(--accent) 78%, #000);
@@ -88,6 +91,8 @@
 }
 
 .dark {
+  --chart-gain: #4ade80;
+  --chart-loss: #ff7a7a;
   --accent: #75dac0;
   --accent-ink: #8fe3cc;
   --accent-deep: #1e1612;

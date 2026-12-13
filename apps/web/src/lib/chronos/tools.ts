@@ -144,8 +144,7 @@ type OkRun = Extract<RunResult, { ok: true }>;
 
 function outcomeOf(sim: SimRef, run: OkRun): OutcomeChart {
   const d = run.result.delta.operatingProfit!;
-  const h = run.result.detail.profitChangeSpread;
-  return { simulationId: sim.id, name: sim.name, currency: d.unit.split("/")[0] ?? "", p10: d.p10, p50: d.p50, p90: d.p90, chanceUp: d.probabilityPositive, runs: h.runs, bins: h.bins };
+  return { simulationId: sim.id, name: sim.name, currency: d.unit.split("/")[0] ?? "", today: run.result.baseline.operatingProfit!.p50, p10: d.p10, p50: d.p50, p90: d.p90, chanceUp: d.probabilityPositive };
 }
 
 function assumedKeys(run: OkRun): string[] {
