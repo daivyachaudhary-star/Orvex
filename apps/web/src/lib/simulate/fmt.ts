@@ -37,4 +37,5 @@ export const ASSUMPTION_KIND: Record<string, MetricKind> = {
   staffHourlyCost: "money",
   fixedCostsWeekly: "money",
   minStaffWhenOpen: "count",
+  ownerHourValue: "money",
 };

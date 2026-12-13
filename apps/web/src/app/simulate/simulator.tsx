@@ -79,9 +79,10 @@ export function Simulator({
     staffing: [blankChange("staffing", today)],
     hours: [blankChange("hours", today)],
     price: [blankChange("price", today)],
+    owner: [blankChange("owner", today)],
     ...(initial ? { [initial.draft.kind]: initial.draft.changes } : {}),
   }));
-  const [name, setName] = useState<Record<ScenarioKind, string | null>>(() => ({ staffing: null, hours: null, price: null, ...(initial?.name ? { [initial.draft.kind]: initial.name } : {}) }));
+  const [name, setName] = useState<Record<ScenarioKind, string | null>>(() => ({ staffing: null, hours: null, price: null, owner: null, ...(initial?.name ? { [initial.draft.kind]: initial.name } : {}) }));
   const [result, setResult] = useState<{ res: RunResult; draft: ScenarioDraft; name: string } | null>(null);
   const [pending, start] = useTransition();
 
@@ -181,6 +182,7 @@ export function Simulator({
               { value: "staffing", label: s.kinds.staffing },
               { value: "hours", label: s.kinds.hours },
               { value: "price", label: s.kinds.price },
+              { value: "owner", label: s.kinds.owner },
             ]}
           />
         </div>
@@ -417,7 +419,27 @@ function ChangeEditor({
         </div>
       </div>
 
-      {change.kind === "set_staff" ? (
+      {change.kind === "owner_off" ? (
+        <div className="grid gap-3">
+          <div className="grid grid-cols-2 gap-3 sm:max-w-sm">
+            <HourSelect id={id("from")} label={s.owner.from} value={change.fromHour} from={0} to={23} onChange={(n) => onChange({ fromHour: n })} />
+            <HourSelect id={id("to")} label={s.to} value={change.toHour} from={1} to={24} onChange={(n) => onChange({ toHour: n })} />
+          </div>
+          <div>
+            <span className="mb-1.5 block text-[13px] font-bold text-muted-foreground">{s.owner.cover}</span>
+            <Segmented
+              label={s.owner.cover}
+              value={change.cover}
+              onChange={(v) => onChange({ cover: v } as Partial<ChangeDraft>)}
+              options={[
+                { value: "hire", label: s.owner.coverHire },
+                { value: "none", label: s.owner.coverNone },
+              ]}
+            />
+          </div>
+          <p className="text-[12.5px] text-muted-foreground">{s.owner.help}</p>
+        </div>
+      ) : change.kind === "set_staff" ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <HourSelect id={id("from")} label={s.from} value={change.fromHour} from={0} to={23} onChange={(n) => onChange({ fromHour: n })} />
           <HourSelect id={id("to")} label={s.to} value={change.toHour} from={1} to={24} onChange={(n) => onChange({ toHour: n })} />

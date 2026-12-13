@@ -36,6 +36,16 @@ const HoursChange = z.object({
     .describe("Only if the OWNER said how many customers a newly opened hour would bring. Never guess it yourself."),
 });
 
+const OwnerOff = z.object({
+  kind: z.literal("owner_off"),
+  days: z.array(Weekday).min(1),
+  fromHour: Hour.describe("First hour the owner is away, 0-23"),
+  toHour: Hour.describe("Exclusive end hour: 18 means until 18:00"),
+  cover: z
+    .enum(["hire", "none"])
+    .describe("hire = a new paid person works instead of the owner (same number on shift); none = nobody replaces the owner (one fewer on shift)"),
+});
+
 const PriceChange = z.object({
   kind: z.literal("set_price"),
   percent: z.number().min(PRICE_PERCENT.min).max(PRICE_PERCENT.max).refine((n) => n !== 0, "must not be 0").describe("Price change in percent: 10 = +10%, -5 = -5%"),
@@ -48,8 +58,8 @@ export const TOOL_INPUTS = {
   run_simulation: z.object({
     name: z.string().min(1).max(120).describe("Short name of the what-if, in the owner's language"),
     preset: z.string().optional().describe("Id of a ready-made change from get_profile's presets. Use this OR changes."),
-    kind: z.enum(["staffing", "hours", "price"]).optional(),
-    changes: z.array(z.discriminatedUnion("kind", [StaffChange, HoursChange, PriceChange])).max(7).optional(),
+    kind: z.enum(["staffing", "hours", "price", "owner"]).optional(),
+    changes: z.array(z.discriminatedUnion("kind", [StaffChange, HoursChange, PriceChange, OwnerOff])).max(7).optional(),
   }),
   compare_simulations: z.object({
     simulationIds: z.array(z.string()).min(2).max(4).describe("Ids of simulations already run in this conversation"),
@@ -61,7 +71,7 @@ export const TOOL_INPUTS = {
   propose_fact_update: z.object({
     key: z.enum(EDITABLE.map((e) => e.key) as [string, ...string[]]),
     value: z.unknown().describe(
-      "opening_hours: {weekday,saturday,sunday} each {open,close} or \"closed\"; customers_per_day: {weekday,weekend}; staff_on_shift: {weekday,weekend} whole people; food_cost_share and vat_rate: percent 0-100; others: one number in the business currency.",
+      "opening_hours: {weekday,saturday,sunday} each {open,close} or \"closed\"; customers_per_day: {weekday,weekend}; staff_on_shift: {weekday,weekend} whole people; food_cost_share and vat_rate: percent 0-100; owner_hour_value: what one hour of the owner's own time is worth to them, per hour; others: one number in the business currency.",
     ),
     reason: z.string().max(300).describe("What the owner said that this is based on"),
   }),
@@ -78,7 +88,7 @@ const DESCRIPTIONS: Record<ToolName, string> = {
   get_profile:
     "Read the business profile: every stored fact with its value, unit and source (user_provided = the owner told us, default = our assumption, verified = from their systems), today's week (hours and staff per day) and ready-made what-if presets. Call this before talking about the business's numbers.",
   run_simulation:
-    "Run a what-if on staffing, opening hours or prices (one price change per run, not mixed with other kinds) with the simulation engine. Returns simulated ranges (p10/p50/p90) for the week, the verdict, the chance profit goes up, what moves the answer most and which inputs are assumptions. Results are simulations, not predictions.",
+    "Run a what-if on staffing, opening hours, prices, or the owner's own time (owner_off: the owner stops working in some hours, a new paid person covers or nobody does) with the simulation engine. One kind of change per run. Returns simulated ranges (p10/p50/p90) for the week, the verdict, the chance profit goes up, what moves the answer most and which inputs are assumptions. Results are simulations, not predictions.",
   compare_simulations:
     "Compare two to four simulations from this conversation side by side: likely weekly profit change, range, chance profit goes up, verdict. Includes which one ranks first and the gap between them, already calculated.",
   scan_ideas:
@@ -142,10 +152,28 @@ function assumedKeys(run: OkRun): string[] {
   return [...run.inputs.filter((i) => i.source === "default").map((i) => i.key), ...run.result.assumptionsUsed.filter((a) => a.source === "default").map((a) => a.key)];
 }
 
+/** For owner_off runs: the owner's hours back set against what they cost in cash. */
+function ownerSummary(run: OkRun) {
+  const r = run.result;
+  const o = r.detail.owner;
+  if (!o) return undefined;
+  return {
+    hoursBackPerWeek: o.hoursFreed,
+    cover: o.cover,
+    breakEvenHourValue: o.breakEvenHourValue,
+    breakEvenNote: "The change is worth its cash cost only if one hour of the owner's own time is worth more than this to them.",
+    ownerHourValue: { low: o.hourValue.low, likely: o.hourValue.mode, high: o.hourValue.high, source: o.hourValueSource },
+    weeklyCashAndTimeTogether: range(r.delta.profitWithOwnerTime!),
+    note: "weeklyProfitChange is cash only. weeklyCashAndTimeTogether adds the owner's hours back at ownerHourValue, which is not cash.",
+  };
+}
+
 function compactRun(sim: SimRef, run: OkRun) {
   const r = run.result;
   const d = r.delta;
+  const owner = ownerSummary(run);
   return {
+    ...(owner ? { ownerTime: owner } : {}),
     simulationId: sim.id,
     name: sim.name,
     source: "simulated",
@@ -222,7 +250,9 @@ async function runSimulation(ctx: ToolContext, input: z.infer<(typeof TOOL_INPUT
   } else if (input.changes?.length) {
     const hasPrice = input.changes.some((c) => c.kind === "set_price");
     if (hasPrice && (input.changes.length > 1 || input.changes.some((c) => c.kind !== "set_price"))) return err("a price change must be the only change in its run");
-    const kind = hasPrice ? "price" : input.kind && input.kind !== "price" ? input.kind : input.changes.every((c) => c.kind === "set_staff") ? "staffing" : "hours";
+    const hasOwner = input.changes.some((c) => c.kind === "owner_off");
+    if (hasOwner && input.changes.some((c) => c.kind !== "owner_off")) return err("owner_off changes must not be mixed with other kinds in one run");
+    const kind = hasPrice ? "price" : hasOwner ? "owner" : input.kind === "staffing" || input.kind === "hours" ? input.kind : input.changes.every((c) => c.kind === "set_staff") ? "staffing" : "hours";
     draft = { kind, changes: input.changes.map((c) => (c.kind === "set_hours" ? { ...c, newHourCovers: c.newHourCovers ?? null } : c)) };
   }
   if (!draft) return err("give a preset or at least one change");

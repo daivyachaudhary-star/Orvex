@@ -26,7 +26,8 @@ export type BasisCode =
   | "demandLevelVerified"
   | "demandLevelEstimated"
   | "priceElasticity"
-  | "priceTestOwn";
+  | "priceTestOwn"
+  | "ownerHourValue";
 
 const ENGINE_DEFAULT_CODES = [
   "foodCostShare",
@@ -41,6 +42,7 @@ const ENGINE_DEFAULT_CODES = [
   "demandLevelVerified",
   "demandLevelEstimated",
   "priceElasticity",
+  "ownerHourValue",
 ] as const;
 
 export function explainBasis(basis: string | undefined): { code: BasisCode; values: Record<string, string | number> } | null {

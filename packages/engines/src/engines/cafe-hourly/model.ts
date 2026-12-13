@@ -26,6 +26,8 @@ export interface ResolvedParams {
   ranges: Record<UncertainKey, Range>;
   /** Present only when the scenario changes prices. */
   pricing?: ResolvedPricing;
+  /** Present only when the scenario takes the owner off the floor (owner_off). */
+  owner?: { hourValue: Range };
   hourlyNoiseCv: number;
   staffHourlyCost: number;
   fixedCostsWeekly: number;
@@ -43,6 +45,25 @@ export interface ResolvedPricing {
 }
 
 export const PRICE_KEYS = ["priceElasticity", "priceSalesShare"] as const;
+
+/**
+ * Adds the owner's hour value when the scenario has an owner_off change. Without the owner's own number
+ * the default is tied to what a staff hour costs: half to double it, most likely the same.
+ */
+export function resolveOwner(input: CafeInput, scenario: CafeScenario, p: ResolvedParams): void {
+  if (!scenario.changes.some((c) => c.kind === "owner_off")) return;
+  const cur = input.business.currency;
+  const given = input.assumptions.ownerHourValue;
+  if (given) {
+    p.assumptions.push(record("ownerHourValue", given.value, given.source, given.basis, cur));
+    p.owner = { hourValue: toRange(given.value) };
+    return;
+  }
+  const w = p.staffHourlyCost;
+  const value = { low: r2(w * 0.5), mode: r2(w), high: r2(w * 2) };
+  p.assumptions.push(record("ownerHourValue", value, "default", DEFAULTS.ownerHourValue.basis, cur));
+  p.owner = { hourValue: value };
+}
 export type PriceKey = (typeof PRICE_KEYS)[number];
 
 interface Meta {
@@ -50,7 +71,7 @@ interface Meta {
   unit: string;
 }
 
-const META: Record<UncertainKey | PriceKey | "hourlyNoiseCv" | "staffHourlyCost" | "fixedCostsWeekly" | "minStaffWhenOpen", Meta> = {
+const META: Record<UncertainKey | PriceKey | "ownerHourValue" | "hourlyNoiseCv" | "staffHourlyCost" | "fixedCostsWeekly" | "minStaffWhenOpen", Meta> = {
   demandLevel: { label: "Real traffic vs stated demand curve", unit: "multiplier" },
   avgTicketNet: { label: "Average spend per cover (net of VAT)", unit: "CUR" },
   foodCostShare: { label: "Food and drink cost share", unit: "share of revenue" },
@@ -66,6 +87,7 @@ const META: Record<UncertainKey | PriceKey | "hourlyNoiseCv" | "staffHourlyCost"
   minStaffWhenOpen: { label: "Minimum staff while open", unit: "staff" },
   priceElasticity: { label: "How strongly customers react to price (price elasticity)", unit: "% sold per 1% price" },
   priceSalesShare: { label: "Share of sales the repriced items make up", unit: "share of sales" },
+  ownerHourValue: { label: "What one hour of the owner's own time is worth to them", unit: "CUR/hour" },
 };
 
 /**
@@ -90,6 +112,14 @@ export const DEFAULTS = {
   slowServiceLoss: {
     value: { low: 0.15, mode: 0.35, high: 0.6 },
     basis: "Guess: of customers facing a longer wait, the share lost to walking away now or coming back less often; no café-specific data",
+  },
+  /**
+   * [I'm guessing]: only the owner knows what their hour is worth (rest, family, a second job, work on the
+   * business instead of in it). Tied to the staff hour cost so the answer reads "worth it if your hour is
+   * worth more than a staff hour costs"; the range is wide on purpose.
+   */
+  ownerHourValue: {
+    basis: "Guess: an hour of your own time valued at about what a staff hour costs you (half to double). Only you know what it is worth to you; set your own",
   },
   hourlyNoiseCv: { value: 0.15, basis: "Guess for normal week-to-week swing in one hour's covers" },
   minStaffWhenOpen: { value: 1, basis: "Someone must be on the floor while open" },
@@ -228,6 +258,8 @@ export interface WeekPlan {
   scenario: WeekState;
   /** Hours open in the scenario but not in the baseline. */
   newHours: Map<string, NewHourDemand>;
+  /** Scenario hours the owner no longer works on the floor (owner_off). Each one is paid at a staff hour's cost. */
+  ownerOff: Grid<boolean>;
   warnings: Warning[];
 }
 
@@ -277,13 +309,27 @@ export function buildPlan(input: CafeInput, scenario: CafeScenario, minStaff: nu
   const open = baseline.open.map((r) => [...r]);
   const staff = baseline.staff.map((r) => [...r]);
   const ownEstimates = new Map<string, Range>();
+  const ownerOff = grid(false);
+  const ownerSkipped: Slot[] = [];
   let estimatedDefault = false;
 
   for (const c of scenario.changes) {
     if (c.kind === "set_price") continue; // prices change demand, not the week's shape; see evaluateWeek
     for (const d of c.days) {
       const i = dayIdx(d);
-      if (c.kind === "set_hours") {
+      if (c.kind === "owner_off") {
+        for (let h = c.fromHour; h < c.toHour; h++) {
+          if (ownerOff[i]![h]) continue;
+          // The owner can only step out of an hour they work: open, with someone on shift.
+          if (!open[i]![h] || staff[i]![h]! < 1) {
+            if (open[i]![h]) ownerSkipped.push({ day: d, hour: h });
+            continue;
+          }
+          ownerOff[i]![h] = true;
+          // Nobody takes over: one fewer person serves. Labour cost is unchanged, see evaluateWeek.
+          if (c.cover === "none") staff[i]![h] = staff[i]![h]! - 1;
+        }
+      } else if (c.kind === "set_hours") {
         for (let h = 0; h < 24; h++) {
           const nowOpen = c.open !== undefined && h >= c.open && h < c.close!;
           if (open[i]![h] && !nowOpen) staff[i]![h] = 0; // closing an hour sends its staff home
@@ -336,6 +382,13 @@ export function buildPlan(input: CafeInput, scenario: CafeScenario, minStaff: nu
       message: `Scenario has open hours below the minimum staff: ${slotList(thin)}.`,
       params: { count: thin.length, slots: thin },
     });
+  if (ownerSkipped.length)
+    warnings.push({
+      code: "OWNER_OFF_NOBODY_ON_SHIFT",
+      severity: "info",
+      message: `Skipped open hours with nobody on shift, so the owner cannot be working there: ${slotList(ownerSkipped)}.`,
+      params: { count: ownerSkipped.length, slots: ownerSkipped },
+    });
   if (estimatedDefault)
     warnings.push({
       code: "NEW_HOURS_ESTIMATED",
@@ -343,7 +396,7 @@ export function buildPlan(input: CafeInput, scenario: CafeScenario, minStaff: nu
       message: "Newly opened hours have no data; their traffic is a default share of the nearest hour. This is the weakest number in the result.",
     });
 
-  return { baseCovers, baseline, scenario: { open, staff }, newHours, warnings };
+  return { baseCovers, baseline, scenario: { open, staff }, newHours, ownerOff, warnings };
 }
 
 function nearestOpenCovers(open: boolean[], covers: number[], h: number): number | null {
@@ -371,6 +424,8 @@ export type Draw = Record<UncertainKey, number> & {
   newHourOwn: Map<string, number>;
   /** Drawn price assumptions; only when the scenario changes prices. */
   price?: { elasticity: number; salesShare: number };
+  /** Drawn value of one owner hour; only when the scenario has an owner_off change. */
+  ownerHourValue?: number;
 };
 
 export interface HourRow {
@@ -410,6 +465,12 @@ export interface WeekTotals {
   avgSpendPerCover: number;
   openHours: number;
   staffHours: number;
+  /** Hours a week the owner no longer works on the floor (v0.4.0). Zero in the baseline. */
+  ownerHoursFreed: number;
+  /** Those hours at the owner's own hour value. Not cash; never part of operating profit. */
+  ownerTimeValue: number;
+  /** Operating profit plus ownerTimeValue: the owner's whole trade, cash and time together. */
+  profitWithOwnerTime: number;
 }
 
 export function evaluateWeek(
@@ -431,6 +492,7 @@ export function evaluateWeek(
     revenue: 0, foodCost: 0, labourCost: 0, runningCost: 0, fixedCosts: p.fixedCostsWeekly, contribution: 0,
     operatingProfit: 0, coversServed: 0, coversLostToCapacity: 0, coversLostToWaits: 0, coversLostToClosedHours: 0,
     labourShareOfRevenue: 0, avgSpendPerCover: 0, openHours: 0, staffHours: 0,
+    ownerHoursFreed: 0, ownerTimeValue: 0, profitWithOwnerTime: 0,
   };
 
   WEEKDAYS.forEach((day, i) => {
@@ -478,7 +540,12 @@ export function evaluateWeek(
       const served = Math.min(d - lostToWaits, capacity);
       const revenue = served * draw.avgTicketNet * pf.spend;
       const food = served * draw.avgTicketNet * draw.foodCostShare;
-      const labour = staff * p.staffHourlyCost;
+      // Today the owner is one of the people on shift and draws no wage for it: in an hour they step out of,
+      // either a paid person takes their place (same staff, one more paid hour) or nobody does (one fewer
+      // person; the one gone was unpaid). Both pay one more staff hour than staff × cost.
+      const ownerOut = which === "scenario" && isOpen && plan.ownerOff[i]![h]!;
+      const labour = (staff + (ownerOut ? 1 : 0)) * p.staffHourlyCost;
+      if (ownerOut) t.ownerHoursFreed += 1;
       const running = isOpen ? draw.runningCostPerOpenHour : 0;
 
       t.revenue += revenue;
@@ -504,6 +571,8 @@ export function evaluateWeek(
   t.operatingProfit = t.contribution - t.fixedCosts;
   t.labourShareOfRevenue = t.revenue > 0 ? t.labourCost / t.revenue : 0;
   t.avgSpendPerCover = t.coversServed > 0 ? t.revenue / t.coversServed : 0;
+  t.ownerTimeValue = t.ownerHoursFreed * (draw.ownerHourValue ?? 0);
+  t.profitWithOwnerTime = t.operatingProfit + t.ownerTimeValue;
   return { totals: t, rows };
 }
 
@@ -537,3 +606,5 @@ const pad = (h: number) => String(h).padStart(2, "0");
 export const slotList = (s: Slot[]) => `${s.slice(0, 6).map((x) => `${x.day} ${pad(x.hour)}:00`).join(", ")}${s.length > 6 ? "…" : ""}`;
 const round1 = (x: number) => Math.round(x * 10) / 10;
 const round2 = (x: number) => Math.round(x * 100) / 100;
+
+const r2 = (x: number) => Math.round(x * 100) / 100;

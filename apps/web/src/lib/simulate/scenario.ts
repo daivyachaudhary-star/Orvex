@@ -8,7 +8,7 @@ export type Weekday = (typeof WEEKDAYS)[number];
 export const WEEKDAYS_MON_FRI: Weekday[] = ["mon", "tue", "wed", "thu", "fri"];
 export const WEEKEND: Weekday[] = ["sat", "sun"];
 
-export type ScenarioKind = "staffing" | "hours" | "price";
+export type ScenarioKind = "staffing" | "hours" | "price" | "owner";
 
 export interface StaffChangeDraft {
   kind: "set_staff";
@@ -29,6 +29,19 @@ export interface HoursChangeDraft {
   newHourCovers?: { low: number; high: number } | null;
 }
 
+/**
+ * The owner stops working in the café in these hours. "hire": a paid person takes their place.
+ * "none": nobody does, so one fewer person is on shift. Assumes the owner is one of today's people on shift.
+ */
+export interface OwnerOffDraft {
+  kind: "owner_off";
+  days: Weekday[];
+  fromHour: number;
+  /** Exclusive: 18 means up to 18:00. */
+  toHour: number;
+  cover: "hire" | "none";
+}
+
 export interface PriceChangeDraft {
   kind: "set_price";
   /** Price change in percent, e.g. 10 for +10%. */
@@ -42,7 +55,10 @@ export interface PriceChangeDraft {
 /** Price changes the screens accept, in percent. The engine accepts more, but beyond ±30% its studies say little. */
 export const PRICE_PERCENT = { min: -30, max: 30 } as const;
 
-export type ChangeDraft = StaffChangeDraft | HoursChangeDraft | PriceChangeDraft;
+export type ChangeDraft = StaffChangeDraft | HoursChangeDraft | PriceChangeDraft | OwnerOffDraft;
+
+/** The kind of change each kind of run holds. A run holds one kind only. */
+export const CHANGE_OF_KIND = { staffing: "set_staff", hours: "set_hours", price: "set_price", owner: "owner_off" } as const satisfies Record<ScenarioKind, ChangeDraft["kind"]>;
 
 export interface ScenarioDraft {
   kind: ScenarioKind;
@@ -98,6 +114,12 @@ export function presetsFor(today: DayToday[]): Preset[] {
       changes: we.map((d) => ({ kind: "set_staff" as const, days: [d.day], fromHour: d.open, toHour: d.close, staff: weStaff - 1 })),
     });
 
+  // The owner's own time: a paid person takes over weekday afternoons.
+  if (wk.length && wkStaff !== null && wkStaff >= 1 && wkClose !== null && wkClose > 15) {
+    const from = Math.max(14, (wkOpen ?? 0) + 1);
+    out.push({ id: "ownerAfternoonsHire", kind: "owner", values: { from }, changes: [{ kind: "owner_off", days: days(wk), fromHour: from, toHour: wkClose, cover: "hire" }] });
+  }
+
   // Opening hours
   if (wk.length && wkOpen !== null && wkClose !== null && wkClose - wkOpen > 2) {
     out.push({ id: "hoursCloseEarlier", kind: "hours", values: { close: wkClose - 1 }, changes: [{ kind: "set_hours", days: days(wk), closed: false, open: wkOpen, close: wkClose - 1 }] });
@@ -130,6 +152,7 @@ export function blankChange(kind: ScenarioKind, today: DayToday[]): ChangeDraft 
   const close = first?.close ?? 17;
   if (kind === "price") return { kind: "set_price", percent: 5, scope: "all", sharePercent: 50 };
   if (kind === "staffing") return { kind: "set_staff", days, fromHour: open, toHour: close, staff: first?.staff ?? 1 };
+  if (kind === "owner") return { kind: "owner_off", days, fromHour: Math.min(close - 1, Math.max(14, open + 1)), toHour: close, cover: "hire" };
   return { kind: "set_hours", days, closed: false, open, close };
 }
 
@@ -147,7 +170,7 @@ export function draftProblems(draft: ScenarioDraft): Array<{ index: number; prob
       return;
     }
     if (c.days.length === 0) out.push({ index, problem: "noDays" });
-    if (c.kind === "set_staff" && c.toHour <= c.fromHour) out.push({ index, problem: "hoursOrder" });
+    if ((c.kind === "set_staff" || c.kind === "owner_off") && c.toHour <= c.fromHour) out.push({ index, problem: "hoursOrder" });
     if (c.kind === "set_hours" && !c.closed && c.close <= c.open) out.push({ index, problem: "hoursOrder" });
     if (c.kind === "set_hours" && c.newHourCovers && c.newHourCovers.high < c.newHourCovers.low) out.push({ index, problem: "coversOrder" });
   });
@@ -160,6 +183,7 @@ export function draftToEngineScenario(draft: ScenarioDraft, name: string) {
     name,
     changes: draft.changes.map((c) => {
       if (c.kind === "set_staff") return { kind: c.kind, days: c.days, fromHour: c.fromHour, toHour: c.toHour, staff: c.staff };
+      if (c.kind === "owner_off") return { kind: c.kind, days: c.days, fromHour: c.fromHour, toHour: c.toHour, cover: c.cover };
       if (c.kind === "set_price")
         return {
           kind: c.kind,

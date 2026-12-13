@@ -30,7 +30,7 @@ export interface Warning {
   message: string;
   severity: "info" | "caution" | "serious";
   /** The values inside `message`, so an app can show the warning in another language. */
-  params?: { count?: number; total?: number; slots?: Slot[]; day?: string; hours?: number[] };
+  params?: { count?: number; total?: number; slots?: Slot[]; day?: string; hours?: number[]; value?: number };
 }
 
 /** How much one uncertain assumption moves the headline number, others held at their most-likely value. */

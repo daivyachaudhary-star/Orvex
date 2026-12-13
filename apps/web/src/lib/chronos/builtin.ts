@@ -39,12 +39,16 @@ const W = {
   help: ["help", "what can you", "what do you", "abi", "mida sa oskad", "mida sa saad", "помощ", "что ты умеешь", "что ты можешь"],
   hourCost: ["per hour", "an hour", "hourly", "tunnis", "tunnitasu", "tunni", "в час"],
   cost: ["cost", "wage", "pay ", "maksa", "palk", "kulu", "стоит", "зарплат", "стоимость", "плачу"],
+  /** "My time is worth 20 an hour": the owner's own hour value, not a wage. */
+  ownTime: ["my time", "my own time", "my hour", "hour of mine", "minu aeg", "minu enda aeg", "minu tund", "моё время", "мое время", "мой час", "моего времени"],
+  worth: ["worth", "value", "väärt", "väärtus", "стоит", "ценю", "стоимость"],
 };
 
 /** What the owner is asking for. A change sentence the reader understands wins over the word lists, except for explicit requests. */
 function intent(raw: string): Intent {
   const s = ` ${raw.toLowerCase()} `;
   const num = s.match(/(\d+(?:[.,]\d+)?)/);
+  if (num && has(s, W.ownTime) && (has(s, W.worth) || has(s, W.hourCost)) && !s.includes("%")) return { kind: "fact", key: "owner_hour_value", value: Number(num[1]!.replace(",", ".")) };
   if (num && has(s, W.cost) && has(s, W.hourCost) && !s.includes("%")) return { kind: "fact", key: "staff_hourly_cost", value: Number(num[1]!.replace(",", ".")) };
   if (has(s, W.compare)) return { kind: "compare" };
   if (has(s, W.decisions)) return { kind: "decisions" };
@@ -215,6 +219,27 @@ export function builtinModel(): ChatModel {
           Math.round(lc.coversLostToClosedHours ?? 0) ? fill(b.sim.figClosed, { v: `${lc.coversLostToClosedHours > 0 ? "+" : "−"}${n(lc.coversLostToClosedHours)}` }) : "",
         ].filter(Boolean);
         if (fig.length) parts.push(`${b.sim.figHead} ${fig.join("; ")}.`);
+        const ot = o.ownerTime as
+          | { hoursBackPerWeek: number; breakEvenHourValue: number | null; ownerHourValue: { low: number; likely: number; high: number; source: string }; weeklyCashAndTimeTogether: { p10: number; p50: number; p90: number } }
+          | undefined;
+        if (ot) {
+          const money = (x: number) => `${n(x, 2)} ${c}`.trim();
+          const lines = [fill(b.sim.ownerHours, { hours: n(ot.hoursBackPerWeek) })];
+          if (ot.breakEvenHourValue !== null) lines.push(ot.breakEvenHourValue > 0 ? fill(b.sim.ownerBreakEven, { v: money(ot.breakEvenHourValue) }) : b.sim.ownerFree);
+          const v = ot.ownerHourValue;
+          const both = ot.weeklyCashAndTimeTogether;
+          lines.push(
+            fill(v.source === "default" ? b.sim.ownerValueGuess : b.sim.ownerValueOwn, {
+              low: money(v.low),
+              likely: money(v.likely),
+              high: money(v.high),
+              p50: signed(both.p50, c),
+              p10: signed(both.p10, c),
+              p90: signed(both.p90, c),
+            }),
+          );
+          parts.push(lines.join(" "));
+        }
         parts.push(b.sim.why[draftKind] ?? "");
         const warn = (o.warnings as Array<{ code: string; severity: string }>)
           .filter((w) => w.severity !== "info" && t.simulate.result.warnings[w.code] && !t.simulate.result.warnings[w.code]!.includes("{"))
@@ -226,7 +251,8 @@ export function builtinModel(): ChatModel {
         const assumed = [...new Set(o.assumedInputs as string[])].map(nameOf);
         parts.push(assumed.length ? `${mine.length ? fill(b.sim.mine, { list: mine.slice(0, 5).join(", ") }) + " " : ""}${fill(b.sim.assumed, { list: assumed.slice(0, 5).join(", ") })}` : b.sim.allMine);
         const topAssumed = top && (o.assumedInputs as string[]).includes(top);
-        parts.push(`${b.sim.nextLabel} ${topAssumed ? fill(b.sim.nextAssumed, { driver: nameOf(top) }) : o.verdict === "likely_better" ? b.sim.nextGood : b.sim.nextOther}`);
+        const ownerGuess = ot && ot.ownerHourValue.source === "default";
+        parts.push(`${b.sim.nextLabel} ${ownerGuess ? b.sim.nextOwner : topAssumed ? fill(b.sim.nextAssumed, { driver: nameOf(top) }) : o.verdict === "likely_better" ? b.sim.nextGood : b.sim.nextOther}`);
         parts.push(b.sim.note);
         const follow = [f.decide, f.why];
         if (sims.length >= 1) follow.push(f.compare);

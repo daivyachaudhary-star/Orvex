@@ -23,6 +23,7 @@ export function describeChange(t: Dict, c: ChangeDraft): string {
   }
   const days = daysLabel(t, c.days);
   if (c.kind === "set_staff") return fill(s.staff, { days, from: hh(c.fromHour), to: hh(c.toHour), n: c.staff });
+  if (c.kind === "owner_off") return fill(c.cover === "hire" ? s.ownerHire : s.ownerAlone, { days, from: hh(c.fromHour), to: hh(c.toHour) });
   if (c.closed) return fill(s.closed, { days });
   return fill(s.hours, { days, open: hh(c.open), close: hh(c.close) });
 }
