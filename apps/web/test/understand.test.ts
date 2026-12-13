@@ -77,3 +77,26 @@ describe("hiring so the owner works less", () => {
     expect(understandChange("one more person at lunch", today)).toMatchObject({ ok: true, draft: { kind: "staffing" } });
   });
 });
+
+describe("letting someone go", () => {
+  it("reads fire / let go / lay off / one less in en, et and ru, typos included, and ignores today's headcount", () => {
+    for (const q of [
+      "right now i have 2 emplys, what if i fire one of them",
+      "what if i let one employee go",
+      "lay off a worker",
+      "one less person",
+      "mul on 2 töötajat, mis siis kui vallandan ühe",
+      "lasen ühe töötaja lahti",
+      "у меня 2 сотрудника, что если уволить одного",
+      "уволить сотрудника",
+    ]) {
+      const r = u(q);
+      expect(r, q).toMatchObject({ ok: true, draft: { kind: "staffing" } });
+      expect(r.ok && r.draft.changes.every((c) => c.kind === "set_staff" && c.staff === 1), q).toBe(true);
+    }
+  });
+  it("still reads a hire with typos", () => {
+    const r = u("what if i hier another staf");
+    expect(r.ok && r.draft.changes.every((c) => c.kind === "set_staff" && c.staff === 3)).toBe(true);
+  });
+});

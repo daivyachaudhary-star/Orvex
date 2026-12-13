@@ -31,12 +31,12 @@ const W = {
   down: stems("lower", "cut", "reduc", "decreas", "cheaper", "drop", "discount", "aland", "langet", "vähend", "odavam", "allahind", "сниз", "пониз", "уменьш", "дешев", "удешев", "скидк"),
 
   staff: stems(
-    "person", "people", "staff", "worker", "employ", "hire", "hiring", "recruit", "barista", "waiter", "waitress", "server", "shift", "helper", "hand",
-    "inimes", "inimene", "inimest", "töötaja", "palka", "palkam", "võtta tööle", "võtan tööle", "teenindaja", "barista", "vahetus", "kolleeg", "abiline",
-    "человек", "сотрудник", "нанять", "найм", "нанима", "взять на работу", "работник", "бариста", "официант", "смен", "помощник", "персонал",
+    "person", "people", "staff", "staf", "worker", "employ", "emplo", "emply", "empoy", "imploy", "hire", "hiring", "hier", "recruit", "fire", "firing", "let go", "let one go", "lay off", "layoff", "sack", "dismiss", "barista", "waiter", "waitress", "server", "shift", "helper", "hand",
+    "inimes", "inimene", "inimest", "töötaja", "tootaja", "töötaj", "palka", "palkam", "vallanda", "lase lahti", "lasen lahti", "lahti lasta", "koonda", "võtta tööle", "võtan tööle", "teenindaja", "barista", "vahetus", "kolleeg", "abiline",
+    "человек", "сотрудник", "сотрудн", "нанять", "найм", "нанима", "увол", "уволь", "взять на работу", "работник", "бариста", "официант", "смен", "помощник", "персонал",
   ),
   more: stems("more", "extra", "add", "another", "hire", "hiring", "recruit", "new ", "palka", "uus ", "нанять", "нанима", "новый", "нового", "additional", "plus", "veel", "lisa", "rohkem", "juurde", "ещё", "еще", "добав", "больше", "дополнит", "плюс"),
-  fewer: stems("fewer", "less", "remove", "drop", "minus", "cut", "one down", "vähem", "maha", "ära", "меньше", "убра", "сократ", "минус", "сниз"),
+  fewer: stems("fewer", "less", "remove", "drop", "minus", "cut", "one down", "fire", "firing", "let go", "let one go", "let him go", "let her go", "lay off", "layoff", "sack", "dismiss", "get rid", "vallanda", "lase lahti", "lasen lahti", "lahti lasta", "koonda", "увол", "уволь", "отпуст", "избав", "vähem", "maha", "ära", "меньше", "убра", "сократ", "минус", "сниз"),
 
   close: stems("close", "closed", "closing", "shut", "day off", "sulge", "suletud", "kinni", "puhkepäev", "закр", "выходн"),
   dontOpen: /(?:don'?t|do not|not) open|ei ava|не (?:откр|работ)/u,
@@ -131,6 +131,8 @@ function findHourAmount(s: string): number | null {
 /** "one more person" → 1, "2 extra staff" → 2. Ignores numbers that are clock times or percents. */
 function findCount(s: string): number | null {
   const cleaned = s
+    // "I have 2 employees", "right now 2 people", "mul on 2 töötajat", "у меня 2 сотрудника": today's headcount, not the change.
+    .replace(/(?:i (?:have|got|employ)|we have|there are|right now|currently|at the moment|today|mul on|meil on|praegu|hetkel|у меня|у нас|сейчас)\s(?:\p{L}+\s)?\d{1,2}(?![\d:.%])/gu, " ")
     .replace(new RegExp(`${HOUR}\\s?(?:-|to|until|till|kuni|до)\\s?${HOUR}`, "gu"), " ")
     .replace(/(?:at|by|from|until|till|kell|kella|kuni|alates|в|до|с|к)\s\d{1,2}(?:[:.]00)?/gu, " ")
     .replace(/\d{1,2}[:.]00/gu, " ");

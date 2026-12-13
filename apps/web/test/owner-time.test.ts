@@ -97,6 +97,12 @@ describe("CHRONOS answers the hiring question", () => {
     }
   });
 
+  it("built-in mode answers \"I have 2 employees, what if I fire one\" with checked numbers", async () => {
+    const r = await runChronos({ store: memoryStore, model: builtinModel(), lang: "en", state: empty, message: "right now i have 2 emplys, what if i fire one of them", today: "2026-12-11" });
+    expect(r.ok && r.flags).toEqual([]);
+    expect(r.ok && r.sims[0]!.draft.changes.every((c) => c.kind === "set_staff" && c.staff === 1)).toBe(true);
+  });
+
   it("built-in mode turns \"my time is worth 25 an hour\" into a profile proposal", async () => {
     const r = await runChronos({ store: memoryStore, model: builtinModel(), lang: "en", state: empty, message: "my time is worth 25 an hour", today: "2026-12-11" });
     expect(r.ok && r.proposals).toEqual([expect.objectContaining({ kind: "fact_update", key: "owner_hour_value", value: 25 })]);
