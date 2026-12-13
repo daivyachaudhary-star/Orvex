@@ -3,7 +3,7 @@ import { InputBeam } from "@/components/ui/border-beam";
 import { GlyphField } from "@/components/glyph-field";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { AlertTriangle, ArrowRight, Check, CircleAlert, Info, Send, Sparkles, Wrench, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, CircleAlert, History as HistoryIcon, Info, Lock, Send, Sparkles, Wrench, X } from "lucide-react";
 import { draftHref } from "@/lib/simulate/draft-url";
 import { fill, LOCALE, type Dict, type Lang } from "@/i18n";
 import type { ChatState, PastTurn, ChronosReply, NumberFlag, ChronosChart, OutcomeChart as OutcomeData, Proposal, SimRef, SourcesUsed, TraceEntry } from "@/lib/chronos/types";
@@ -13,7 +13,11 @@ import { SourceBadge } from "@/components/ui/source-badge";
 import { PriceChart } from "@/components/price-chart";
 import { OutcomeChart } from "@/components/outcome-chart";
 import { cn } from "@/lib/cn";
-import { askChronos, confirmDecision, confirmFactUpdate } from "./actions";
+import type { ChatSummary } from "@/lib/store/types";
+import type { ChatView, SavedMessage } from "@/lib/chronos/history";
+import { useSearchParams } from "next/navigation";
+import { askChronos, confirmDecision, confirmFactUpdate, deleteChat, openChat, rememberProposal } from "./actions";
+import { History } from "./history";
 
 type ProposalState = "open" | "saving" | "saved" | "dismissed" | "failed";
 
@@ -21,6 +25,8 @@ type Msg =
   | { role: "user"; text: string }
   | {
       role: "assistant";
+      /** Id of the saved answer, when it was saved. */
+      answerId?: string;
       text: string;
       flags: NumberFlag[];
       revised: boolean;
@@ -37,6 +43,24 @@ type Msg =
       outcome: OutcomeData | null;
     }
   | { role: "error"; text: string };
+
+/** A saved conversation as the chat shows it, with what the owner did to each proposal. */
+function fromSaved(messages: SavedMessage[], errors: Record<string, string | undefined>, fallbackError: string): { msgs: Msg[]; sims: SimRef[]; savedIds: Record<string, string> } {
+  const msgs: Msg[] = [];
+  const sims: SimRef[] = [];
+  const savedIds: Record<string, string> = {};
+  for (const m of messages) {
+    if (m.role === "user") msgs.push({ role: "user", text: m.text });
+    else if (m.role === "error") msgs.push({ role: "error", text: errors[m.error] ?? fallbackError });
+    else {
+      const { proposalStates = {}, ...a } = m.answer;
+      sims.push(...a.sims);
+      for (const [pid, st] of Object.entries(proposalStates)) if (st.decisionId) savedIds[pid] = st.decisionId;
+      msgs.push({ role: "assistant", answerId: m.id, ...a, proposals: a.proposals.map((p) => ({ ...p, state: proposalStates[p.id]?.state ?? "open" })) });
+    }
+  }
+  return { msgs, sims, savedIds };
+}
 
 /** The answer with every number the guard could not trace marked. */
 function Marked({ text, flags, title }: { text: string; flags: NumberFlag[]; title: string }) {
@@ -68,19 +92,104 @@ function formatValue(v: unknown, lang: Lang, t: Dict): string {
   return String(v);
 }
 
-export function Chat({ t, lang, mode, modelLabel, initialQuestion = "" }: { t: Dict; lang: Lang; mode: "builtin" | "llm"; modelLabel: string; currency: string; initialQuestion?: string }) {
+export function Chat({
+  t,
+  lang,
+  mode,
+  modelLabel,
+  initialQuestion = "",
+  chats: initialChats = [],
+  historyReady = true,
+  saved = null,
+  missing = false,
+}: {
+  t: Dict;
+  lang: Lang;
+  mode: "builtin" | "llm";
+  modelLabel: string;
+  currency: string;
+  initialQuestion?: string;
+  chats?: ChatSummary[];
+  historyReady?: boolean;
+  saved?: ChatView | null;
+  missing?: boolean;
+}) {
   const c = t.chronos;
-  const [msgs, setMsgs] = useState<Msg[]>([]);
-  const [sims, setSims] = useState<SimRef[]>([]);
+  const [start0] = useState(() => (saved ? fromSaved(saved.messages, c.errors, c.errors.provider_failed!) : { msgs: [], sims: [], savedIds: {} }));
+  const [msgs, setMsgs] = useState<Msg[]>(start0.msgs);
+  const [sims, setSims] = useState<SimRef[]>(start0.sims);
   /** Proposal id → id of the decision saved from it, for the "open it" link. */
-  const [savedIds, setSavedIds] = useState<Record<string, string>>({});
+  const [savedIds, setSavedIds] = useState<Record<string, string>>(start0.savedIds);
+  const [chatId, setChatId] = useState<string | null>(saved?.chat.id ?? null);
+  const [chats, setChats] = useState<ChatSummary[]>(initialChats);
+  /** True after an answer that could not be saved. */
+  const [saveFailed, setSaveFailed] = useState(!historyReady);
+  const [showMissing, setShowMissing] = useState(missing);
   const [draft, setDraft] = useState(initialQuestion);
   const [pending, start] = useTransition();
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (msgs.length === 0 && !pending) return;
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [msgs.length, pending]);
+
+  /** Keeps the address bar on the open conversation, so reload and back show it again. */
+  function setUrl(id: string | null) {
+    window.history.replaceState(null, "", id ? `/chronos?chat=${encodeURIComponent(id)}` : "/chronos");
+  }
+
+  // The address bar decides which conversation is open. Opening one from the list (or going back to plain
+  // /chronos) can reuse this mounted chat, so load what the address asks for when it differs.
+  const urlChat = useSearchParams().get("chat");
+  const [opening, setOpening] = useState(false);
+  useEffect(() => {
+    if (urlChat === chatId || pending) return;
+    if (!urlChat) {
+      startNew();
+      return;
+    }
+    let live = true;
+    setOpening(true);
+    openChat(urlChat)
+      .catch(() => null)
+      .then((view) => {
+        if (!live) return;
+        setOpening(false);
+        if (!view) {
+          startNew();
+          setShowMissing(true);
+          return;
+        }
+        const s = fromSaved(view.messages, c.errors, c.errors.provider_failed!);
+        setMsgs(s.msgs);
+        setSims(s.sims);
+        setSavedIds(s.savedIds);
+        setChatId(view.chat.id);
+        setShowMissing(false);
+      });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlChat]);
+
+  function startNew() {
+    setMsgs([]);
+    setSims([]);
+    setSavedIds({});
+    setChatId(null);
+    setShowMissing(false);
+    setUrl(null);
+  }
+
+  async function removeChat(id: string): Promise<boolean> {
+    const res = await deleteChat(id);
+    if (!res.ok) return false;
+    setChats((all) => all.filter((x) => x.id !== id));
+    if (id === chatId) startNew();
+    return true;
+  }
 
   function send(text: string) {
     const q = text.trim();
@@ -91,10 +200,24 @@ export function Chat({ t, lang, mode, modelLabel, initialQuestion = "" }: { t: D
     };
     setMsgs((m) => [...m, { role: "user", text: q }]);
     setDraft("");
+    setShowMissing(false);
     start(async () => {
       let r: ChronosReply;
+      let answerId: string | null = null;
       try {
-        r = await askChronos(state, q);
+        const res = await askChronos(chatId, state, q);
+        r = res.reply;
+        answerId = res.answerId;
+        if (res.chat) {
+          const chat = res.chat;
+          setSaveFailed(false);
+          if (chat.id !== chatId) {
+            setChatId(chat.id);
+            setUrl(chat.id);
+          }
+          // Most recently used first.
+          setChats((all) => [{ ...chat, updatedAt: new Date().toISOString() }, ...all.filter((x) => x.id !== chat.id)]);
+        } else if (r.ok) setSaveFailed(true);
       } catch {
         r = { ok: false, error: "provider_failed" };
       }
@@ -103,20 +226,27 @@ export function Chat({ t, lang, mode, modelLabel, initialQuestion = "" }: { t: D
         return;
       }
       setSims((s) => [...s, ...r.sims]);
-      setMsgs((m) => [...m, { role: "assistant", ...r, proposals: r.proposals.map((p) => ({ ...p, state: "open" as const })) }]);
+      const { ok: _ok, ...answer } = r;
+      setMsgs((m) => [...m, { role: "assistant", ...answer, ...(answerId ? { answerId } : {}), proposals: r.proposals.map((p) => ({ ...p, state: "open" as const })) }]);
     });
   }
 
-  function setProposal(msgIndex: number, id: string, state: ProposalState) {
+  function setProposal(msgIndex: number, id: string, state: ProposalState, decisionId?: string) {
     setMsgs((all) => all.map((m, i) => (i === msgIndex && m.role === "assistant" ? { ...m, proposals: m.proposals.map((p) => (p.id === id ? { ...p, state } : p)) } : m)));
+    // Remember final choices in the saved conversation.
+    const m = msgs[msgIndex];
+    if ((state === "saved" || state === "dismissed") && chatId && m?.role === "assistant" && m.answerId) {
+      rememberProposal(chatId, m.answerId, id, state, decisionId).catch(() => {});
+    }
   }
 
   async function confirm(msgIndex: number, p: Proposal) {
     setProposal(msgIndex, p.id, "saving");
     try {
       const res = p.kind === "fact_update" ? await confirmFactUpdate(p.key, p.value) : await confirmDecision(p, sims);
-      if (res.ok && "id" in res && typeof res.id === "string") { const id = res.id; setSavedIds((m) => ({ ...m, [p.id]: id })); }
-      setProposal(msgIndex, p.id, res.ok ? "saved" : "failed");
+      const decisionId = res.ok && "id" in res && typeof res.id === "string" ? res.id : undefined;
+      if (decisionId) setSavedIds((m) => ({ ...m, [p.id]: decisionId }));
+      setProposal(msgIndex, p.id, res.ok ? "saved" : "failed", decisionId);
     } catch {
       setProposal(msgIndex, p.id, "failed");
     }
@@ -137,7 +267,26 @@ export function Chat({ t, lang, mode, modelLabel, initialQuestion = "" }: { t: D
         </p>
       </HeroCard>
 
-      <Card className="isolate grid gap-5">
+      {historyReady && (
+        <details className="glass min-w-0 rounded-[18px] px-4 py-3 lg:hidden">
+          <summary className="flex cursor-pointer list-none items-center gap-2 text-[14px] font-extrabold">
+            <HistoryIcon className="h-4 w-4" aria-hidden />
+            {c.history.title} {chats.length > 0 && <span className="text-muted-foreground">({chats.length})</span>}
+          </summary>
+          <div className="pt-3">
+            <History t={t} lang={lang} chats={chats} activeId={chatId} onDelete={removeChat} onNew={startNew} showTitle={false} />
+          </div>
+        </details>
+      )}
+
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <Card className="isolate grid min-w-0 gap-5">
+        {showMissing && (
+          <p role="status" className="flex items-center gap-2 rounded-[12px] bg-[var(--src-default-bg)] px-4 py-3 text-[14px] font-semibold text-[var(--src-default)]">
+            <CircleAlert className="h-4 w-4 shrink-0" aria-hidden />
+            {c.history.notFound}
+          </p>
+        )}
         {msgs.length > 0 && <GlyphField thinking={pending} />}
         {msgs.length === 0 && (
           <div className="grid gap-2 sm:grid-cols-2">
@@ -278,6 +427,7 @@ export function Chat({ t, lang, mode, modelLabel, initialQuestion = "" }: { t: D
             </div>
           ) : null;
         })()}
+        {opening && <p className="animate-pulse text-[14px] font-semibold text-muted-foreground">{c.thinking}</p>}
         {pending && <p className="animate-pulse text-[14px] font-semibold text-muted-foreground">{c.thinking}</p>}
         <div ref={endRef} />
 
@@ -310,12 +460,33 @@ export function Chat({ t, lang, mode, modelLabel, initialQuestion = "" }: { t: D
             <span className="hidden sm:inline">{c.send}</span>
           </Button>
         </form>
-        {msgs.length > 0 && (
-          <button type="button" onClick={() => { setMsgs([]); setSims([]); }} className="justify-self-start text-[13px] font-bold text-accent-ink hover:underline underline-offset-[3px]">
-            {c.clear}
-          </button>
-        )}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          {msgs.length > 0 && (
+            <button type="button" onClick={startNew} className="text-[13px] font-bold text-accent-ink hover:underline underline-offset-[3px]">
+              {c.clear}
+            </button>
+          )}
+          {chatId && !saveFailed ? (
+            <p className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+              <Lock className="h-3.5 w-3.5" aria-hidden />
+              {c.history.saved}
+            </p>
+          ) : saveFailed && msgs.length > 0 ? (
+            <p className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+              <Info className="h-3.5 w-3.5" aria-hidden />
+              {c.history.notSaved}
+            </p>
+          ) : null}
+        </div>
       </Card>
+      {historyReady && (
+        <aside className="sticky top-4 hidden lg:block">
+          <Card className="max-h-[calc(100vh-2rem)] overflow-y-auto">
+            <History t={t} lang={lang} chats={chats} activeId={chatId} onDelete={removeChat} onNew={startNew} />
+          </Card>
+        </aside>
+      )}
+      </div>
     </div>
   );
 }

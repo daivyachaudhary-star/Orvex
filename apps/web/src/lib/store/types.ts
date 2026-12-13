@@ -72,6 +72,24 @@ export interface SalesRow {
 
 export type SalesInput = Pick<SalesRow, "day" | "offeringId" | "sold" | "unsold">;
 
+/** A saved CHRONOS conversation, as the history list shows it. */
+export interface ChatSummary {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ChatRole = "user" | "assistant" | "error";
+
+/** One saved message. The body is what the app showed (see lib/chronos/history.ts); the store does not look inside. */
+export interface StoredChatMessage {
+  id: string;
+  role: ChatRole;
+  body: unknown;
+  createdAt: string;
+}
+
 export interface AppUser {
   id: string;
   email?: string;
@@ -119,4 +137,19 @@ export interface Store {
   getDecision(businessId: string, id: string): Promise<Decision | null>;
   /** Stores the actual numbers as user_provided facts, then the check-in (with those fact ids) on the decision. */
   recordOutcome(businessId: string, id: string, outcome: Omit<Outcome, "factIds">, facts: FactInput[]): Promise<void>;
+
+  /**
+   * Saved CHRONOS conversations. Each belongs to the signed-in user in this business; nobody else
+   * can read or change it. Newest first.
+   */
+  listChats(businessId: string): Promise<ChatSummary[]>;
+  /** One conversation with its messages, oldest first; null if it isn't this user's. */
+  getChat(businessId: string, id: string): Promise<{ chat: ChatSummary; messages: StoredChatMessage[] } | null>;
+  createChat(businessId: string, title: string): Promise<ChatSummary>;
+  /** Appends messages in order and marks the conversation as just used. Returns the new message ids. */
+  addChatMessages(chatId: string, messages: Array<{ role: ChatRole; body: unknown }>): Promise<string[]>;
+  /** Replaces one message's body (an answer whose proposal the owner confirmed or dismissed). */
+  updateChatMessage(chatId: string, messageId: string, body: unknown): Promise<void>;
+  /** Deletes the conversation and all its messages. */
+  deleteChat(businessId: string, id: string): Promise<void>;
 }

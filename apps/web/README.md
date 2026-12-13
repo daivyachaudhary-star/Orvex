@@ -35,9 +35,11 @@ With no Supabase values set the app runs in **demo mode**: no login, data kept i
 
 Tests: `npm test` (from `apps/web`) runs the migration on an in-process Postgres (PGlite) and checks versioning, provenance rules and row-level security; plus onboarding, store and translation tests.
 
+**Saved CHRONOS conversations.** Every question and answer on `/chronos` is saved per user (`chronos_chat` + `chronos_message`, migration `20261216000000_chronos_chats.sql`), with the answer exactly as shown (sources, charts, simulations), so `/chronos?chat=<id>` reopens it and the next question carries on from the saved turns. The list sits beside the chat (under a fold on phones); each conversation has a delete button. Row-level security: only the user who wrote a conversation, and only while they own the business, can read or add to it. Without the migration CHRONOS still answers, unsaved, and logs `[chronos] … history unavailable`.
+
 ## Connect Supabase
 
-1. In the Supabase dashboard: **SQL Editor → New query**, paste the whole of `supabase/migrations/20261211000000_core.sql`, **Run**. Then do the same with each later file in `supabase/migrations/`, in name order (decision log, legal acceptance, daily sales).
+1. In the Supabase dashboard: **SQL Editor → New query**, paste the whole of `supabase/migrations/20261211000000_core.sql`, **Run**. Then do the same with each later file in `supabase/migrations/`, in name order (decision log, legal acceptance, daily sales, business lookup, CHRONOS chats).
 2. **Authentication → URL Configuration**: set Site URL to the app's address and add `<address>/auth/callback` to Redirect URLs.
 3. **Project Settings → API**: copy the Project URL and the `anon` `public` key into the hosting environment (or `.env.local` locally) as `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and set `NEXT_PUBLIC_SITE_URL`. See `.env.example`.
 

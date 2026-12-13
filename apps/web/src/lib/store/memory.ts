@@ -1,7 +1,7 @@
 import type { FactInput, StoredFact } from "../facts";
 import { todayIn } from "../sales/day";
 import type { Decision, NewDecision, Outcome } from "../decisions/types";
-import type { AppUser, Business, BusinessStatus, Location, LocationInput, NewBusiness, Offering, SalesRow, Store } from "./types";
+import type { AppUser, Business, BusinessStatus, ChatSummary, Location, LocationInput, NewBusiness, Offering, SalesRow, StoredChatMessage, Store } from "./types";
 
 /** Demo mode: one pretend user, data held in server memory. Mirrors the database's versioning rules. */
 interface MemoryDb {
@@ -13,6 +13,7 @@ interface MemoryDb {
   sales?: Array<SalesRow & { businessId: string }>;
   saleEvents?: Array<{ businessId: string; offeringId: string; at: string; day: string; qty: number }>;
   decisions: Array<Decision & { businessId: string }>;
+  chats?: Array<ChatSummary & { businessId: string; messages: StoredChatMessage[] }>;
 }
 
 const g = globalThis as unknown as { __orvexDemoDb?: MemoryDb };
@@ -22,6 +23,8 @@ db.decisions ??= [];
 const offerings = (db.offerings ??= []);
 const salesRows = (db.sales ??= []);
 const saleEvents = (db.saleEvents ??= []);
+const chats = (db.chats ??= []);
+const copy = <T,>(v: T): T => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
 const nameKey = (n: string) => n.trim().toLowerCase();
 
 const DEMO_USER: AppUser = { id: "demo-user", email: "demo@example.com" };
@@ -37,6 +40,7 @@ export function resetMemoryStore() {
   salesRows.length = 0;
   saleEvents.length = 0;
   db.decisions.length = 0;
+  chats.length = 0;
 }
 
 export const memoryStore: Store = {
@@ -179,5 +183,41 @@ export const memoryStore: Store = {
     }
     salesRows.push({ businessId, offeringId, day, sold: Math.max(0, qty), unsold: null, origin: "manual", source: "user_provided" });
     return Math.max(0, qty);
+  },
+  async listChats(businessId) {
+    return chats
+      .filter((c) => c.businessId === businessId)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .map(({ id, title, createdAt, updatedAt }) => ({ id, title, createdAt, updatedAt }));
+  },
+  async getChat(businessId, chatId) {
+    const c = chats.find((x) => x.businessId === businessId && x.id === chatId);
+    return c ? { chat: { id: c.id, title: c.title, createdAt: c.createdAt, updatedAt: c.updatedAt }, messages: copy(c.messages) } : null;
+  },
+  async createChat(businessId, title) {
+    if (!title.trim() || title.length > 120) throw new Error("bad title");
+    const now = new Date().toISOString();
+    const c = { id: id(), businessId, title, createdAt: now, updatedAt: now, messages: [] };
+    chats.push(c);
+    return { id: c.id, title, createdAt: now, updatedAt: now };
+  },
+  async addChatMessages(chatId, messages) {
+    const c = chats.find((x) => x.id === chatId);
+    if (!c) throw new Error("unknown conversation");
+    const ids = messages.map((m) => {
+      const msg = { id: id(), role: m.role, body: copy(m.body), createdAt: new Date().toISOString() };
+      c.messages.push(msg);
+      return msg.id;
+    });
+    c.updatedAt = new Date().toISOString();
+    return ids;
+  },
+  async updateChatMessage(chatId, messageId, body) {
+    const m = chats.find((x) => x.id === chatId)?.messages.find((x) => x.id === messageId);
+    if (m) m.body = copy(body);
+  },
+  async deleteChat(businessId, chatId) {
+    const i = chats.findIndex((x) => x.businessId === businessId && x.id === chatId);
+    if (i >= 0) chats.splice(i, 1);
   },
 };

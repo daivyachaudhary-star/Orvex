@@ -2,7 +2,7 @@ import "server-only";
 import { createSupabaseServer } from "../supabase/server";
 import type { FactInput, StoredFact } from "../facts";
 import type { Decision, NewDecision, Outcome } from "../decisions/types";
-import type { Business, BusinessStatus, Location, NewBusiness, Offering, SalesRow, Store } from "./types";
+import type { Business, BusinessStatus, ChatSummary, Location, NewBusiness, Offering, SalesRow, Store } from "./types";
 
 type Row = Record<string, any>;
 
@@ -63,6 +63,9 @@ const toDecision = (r: Row): Decision => ({
 });
 
 const DECISION_COLS = "*";
+
+const toChat = (r: Row): ChatSummary => ({ id: r.id, title: r.title, createdAt: r.created_at, updatedAt: r.updated_at });
+const CHAT_COLS = "id, title, created_at, updated_at";
 
 function check<T>(res: { data: T; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
@@ -269,5 +272,37 @@ export const supabaseStore: Store = {
         .eq("business_id", businessId)
         .eq("id", id),
     );
+  },
+  async listChats(businessId) {
+    const sb = await createSupabaseServer();
+    const rows = check(await sb.from("chronos_chat").select(CHAT_COLS).eq("business_id", businessId).order("updated_at", { ascending: false }).limit(100));
+    return (rows ?? []).map(toChat);
+  },
+  async getChat(businessId, id) {
+    const sb = await createSupabaseServer();
+    const chats = check(await sb.from("chronos_chat").select(CHAT_COLS).eq("business_id", businessId).eq("id", id).limit(1));
+    if (!chats?.[0]) return null;
+    const msgs = check(await sb.from("chronos_message").select("id, role, body, created_at").eq("chat_id", id).order("created_at", { ascending: true }).limit(500));
+    return { chat: toChat(chats[0]), messages: (msgs ?? []).map((m: Row) => ({ id: m.id, role: m.role, body: m.body, createdAt: m.created_at })) };
+  },
+  async createChat(businessId, title) {
+    const sb = await createSupabaseServer();
+    return toChat(check(await sb.from("chronos_chat").insert({ business_id: businessId, title }).select(CHAT_COLS).single()) as Row);
+  },
+  async addChatMessages(chatId, messages) {
+    const sb = await createSupabaseServer();
+    const ids: string[] = [];
+    // One insert per message, so created_at keeps their order.
+    for (const m of messages) ids.push((check(await sb.from("chronos_message").insert({ chat_id: chatId, role: m.role, body: m.body }).select("id").single()) as Row).id);
+    check(await sb.from("chronos_chat").update({ updated_at: new Date().toISOString() }).eq("id", chatId));
+    return ids;
+  },
+  async updateChatMessage(chatId, messageId, body) {
+    const sb = await createSupabaseServer();
+    check(await sb.from("chronos_message").update({ body }).eq("chat_id", chatId).eq("id", messageId));
+  },
+  async deleteChat(businessId, id) {
+    const sb = await createSupabaseServer();
+    check(await sb.from("chronos_chat").delete().eq("business_id", businessId).eq("id", id));
   },
 };
