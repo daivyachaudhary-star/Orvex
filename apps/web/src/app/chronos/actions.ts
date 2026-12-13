@@ -2,6 +2,7 @@
 import { getStore } from "@/lib/store";
 import { getLang } from "@/i18n/server";
 import { runChronos } from "@/lib/chronos/agent";
+import { builtinModel } from "@/lib/chronos/builtin";
 import { chronosModel } from "@/lib/chronos/model";
 import { DEFAULT_CHECK_IN_DAYS, recordDecision, todayIn } from "@/lib/decisions/record";
 import { updateProfileFact, type UpdateResult } from "@/lib/profile/update";
@@ -15,7 +16,7 @@ export async function askChronos(state: ChatState, message: string): Promise<Chr
     turns: Array.isArray(state?.turns) ? state.turns.filter((t) => (t.role === "user" || t.role === "assistant") && typeof t.text === "string").slice(-40) : [],
     sims: Array.isArray(state?.sims) ? state.sims : [],
   };
-  return runChronos({ store: getStore(), model: chronosModel(), lang: await getLang(), state: safe, message: typeof message === "string" ? message : "", today: today() });
+  return runChronos({ store: getStore(), model: chronosModel(), lang: await getLang(), state: safe, message: typeof message === "string" ? message : "", today: today(), fallback: builtinModel() });
 }
 
 /** The owner pressed "Yes, save it" on a profile change CHRONOS proposed. Same rules as editing the profile by hand. */

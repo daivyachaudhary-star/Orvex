@@ -1008,6 +1008,7 @@ export const en = {
       daily_limit: "You've used today's questions for CHRONOS. It resets tomorrow; the \"Try a change\" page still works without limits.",
     } as Record<string, string>,
     flagged: "Some numbers in this answer could not be checked against your data. They are marked: don't rely on them.",
+    fallback: "The AI didn't answer in time, so CHRONOS answered in built-in mode: same numbers from your profile and the engine, plainer words.",
     revised: "The first draft had numbers we couldn't check, so it was rewritten.",
     outcome: {
       title: "Your weekly profit: today and after the change",
