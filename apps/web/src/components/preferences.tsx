@@ -32,7 +32,7 @@ export function LanguageSwitcher({ lang, label, names }: { lang: Lang; label: st
   );
 }
 
-/** Picks one of the four looks. Applies it at once on the page, then saves it in a cookie for the server. */
+/** Picks one of the looks. Applies it at once on the page, then saves it in a cookie for the server. */
 export function ThemePicker({ theme, label, names }: { theme: Theme; label: string; names: Record<Theme, string> }) {
   const [current, setCurrent] = useState<Theme>(theme);
   const [open, setOpen] = useState(false);

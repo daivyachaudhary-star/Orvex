@@ -27,7 +27,7 @@ export const et: Dict = {
     sidebarExpand: "Näita kogu külgriba",
     side: { home: "Alusta siit", profile: "Sinu numbrid ja eeldused", sales: "Mis müüdi, mis jäi üle", menu: "Mida sa müüd", simulate: "Töötajad, lahtiolek või hinnad", decisions: "Mida muutsid ja kuidas läks", chronos: "Küsi tavaliste sõnadega" },
     theme: "Värviteema",
-    themes: { "brown-dark": "Tumepruun", "brown-light": "Helepruun", black: "Must", silver: "Hõbe" },
+    themes: { "brown-dark": "Tumepruun", "brown-light": "Helepruun", black: "Must", silver: "Hõbe", mint: "Piparmünt", desert: "Kõrbepäike" },
     loading: "Laadin…",
     dockShort: { profile: "Profiil", sales: "Müük", simulate: "Proovi", decisions: "Otsused", chronos: "CHRONOS" },
   },

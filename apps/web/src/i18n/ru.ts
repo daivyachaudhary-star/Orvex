@@ -27,7 +27,7 @@ export const ru: Dict = {
     sidebarExpand: "Показать всю боковую панель",
     side: { home: "Начните здесь", profile: "Ваши цифры и допущения", sales: "Что продали, что осталось", menu: "Что вы продаёте", simulate: "Персонал, часы или цены", decisions: "Что изменили и как вышло", chronos: "Спросите простыми словами" },
     theme: "Цветовая тема",
-    themes: { "brown-dark": "Тёмно-коричневая", "brown-light": "Светло-коричневая", black: "Чёрная", silver: "Серебристая" },
+    themes: { "brown-dark": "Тёмно-коричневая", "brown-light": "Светло-коричневая", black: "Чёрная", silver: "Серебристая", mint: "Мята и бирюза", desert: "Солнце пустыни" },
     loading: "Загрузка…",
     dockShort: { profile: "Профиль", sales: "Продажи", simulate: "Изменить", decisions: "Решения", chronos: "CHRONOS" },
   },

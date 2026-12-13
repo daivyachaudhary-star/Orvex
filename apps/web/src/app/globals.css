@@ -41,7 +41,7 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; font-
     radial-gradient(40% 55% at 92% 30%, var(--scene-warm), transparent 72%),
     radial-gradient(45% 40% at 30% 96%, var(--scene-cool), transparent 70%),
     radial-gradient(120% 90% at 50% 40%, transparent 55%, var(--scene-shade)),
-    linear-gradient(116deg, rgb(73 48 37 / .28), transparent 43%, rgb(162 101 63 / .2) 76%, transparent),
+    linear-gradient(116deg, var(--scene-tint-a, rgb(73 48 37 / .28)), transparent 43%, var(--scene-tint-b, rgb(162 101 63 / .2)) 76%, transparent),
     var(--scene-base);
   transition: background-color .45s var(--ease);
 }
@@ -96,6 +96,15 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; font-
     radial-gradient(60% 90% at 0% 100%, var(--hero-glow-b), transparent 70%),
     var(--hero-bg);
   box-shadow: inset 1px 1px 1px rgb(255 242 225 / .25), inset -1px -1px 1px rgb(0 0 0 / .3), var(--glass-shadow);
+}
+
+/* Source badges inside the dark panels (hero and result card) use their light-on-dark colours in every theme;
+   the light-theme colours dropped to about 2:1 there. */
+.hero-grid, .glow-card {
+  --src-verified: #8fe0b2; --src-verified-bg: rgb(99 199 141 / .16);
+  --src-user: var(--hero-good); --src-user-bg: rgb(255 255 255 / .1);
+  --src-default: #f5c76a; --src-default-bg: rgb(241 190 88 / .16);
+  --src-simulated: #c8bdff; --src-simulated-bg: rgb(169 155 240 / .18);
 }
 
 }
