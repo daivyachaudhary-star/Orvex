@@ -37,8 +37,11 @@ export function makeFormatter(t: Dict, lang: Lang, currency: string) {
         return fill(f.priceTest, { p: signedPct(v.priceChange), q: signedPct(v.itemsSoldChange) });
       case "covers_per_staff_hour":
         return ranged(v, (n) => fill(f.perStaffHour, { n: num(n, 1) }));
+      case "wait_patience_minutes":
+        return ranged(v, (n) => fill(f.minutes, { n: num(n, 1) }));
       case "vat_rate":
       case "food_cost_share":
+      case "slow_service_loss":
         return ranged(v, pct);
       case "demand_day_shape":
         return f.dayShape;

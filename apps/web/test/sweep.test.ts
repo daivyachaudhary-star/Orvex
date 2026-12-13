@@ -29,3 +29,15 @@ describe("slider sweep", () => {
     expect(ms).toBeLessThan(4000);
   });
 });
+
+describe("slider sweep: service quality", () => {
+  it("one fewer person on sample-café afternoons saves less than the wages, and shows a range", () => {
+    const staff = sweepOnInput(sampleInput("2026-12-12"), "staff");
+    if (!staff.ok) throw new Error(staff.error);
+    const one = staff.points.find((p) => p.value === staff.current - 1)!;
+    // The wage saving alone was a flat +€280 (4 hours × 5 days × €14) before engine 0.3.0.
+    expect(one.p50).toBeLessThan(280);
+    expect(one.p10).toBeLessThan(one.p90);
+  });
+});
+

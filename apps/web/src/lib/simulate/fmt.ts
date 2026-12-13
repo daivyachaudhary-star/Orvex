@@ -31,6 +31,8 @@ export const ASSUMPTION_KIND: Record<string, MetricKind> = {
   closedHourRecapture: "share",
   newHourDemandFactor: "share",
   runningCostPerOpenHour: "money",
+  waitPatienceMinutes: "count",
+  slowServiceLoss: "share",
   hourlyNoiseCv: "share",
   staffHourlyCost: "money",
   fixedCostsWeekly: "money",

@@ -264,14 +264,15 @@ async function profileCounts(ctx: ToolContext) {
 async function scanIdeas(ctx: ToolContext): Promise<ToolOutcome> {
   const setup = await loadSimulationSetup(ctx.store);
   if (!setup.ok) return err(setup.error);
-  const ideas: Array<{ preset: string; kind: string; values: Record<string, string | number>; verdict: string; profitChangeLikely: number; profitChangeLow: number; profitChangeHigh: number; chanceProfitUpPercent: number; unit: string }> = [];
+  const ideas: Array<{ preset: string; kind: string; values: Record<string, string | number>; changes: unknown[]; verdict: string; profitChangeLikely: number; profitChangeLow: number; profitChangeHigh: number; chanceProfitUpPercent: number; unit: string }> = [];
   const assumed = new Set<string>();
   for (const p of presetsFor(setup.today)) {
     const run = await runScenario(ctx.store, { kind: p.kind, changes: p.changes }, p.id);
     if (!run.ok) continue;
     const d = run.result.delta.operatingProfit!;
     assumedKeys(run).forEach((k) => assumed.add(k));
-    ideas.push({ preset: p.id, kind: p.kind, values: p.values, verdict: run.result.verdict, profitChangeLikely: Math.round(d.p50), profitChangeLow: Math.round(d.p10), profitChangeHigh: Math.round(d.p90), chanceProfitUpPercent: pct(d.probabilityPositive), unit: d.unit });
+    // The changes go out too, so hours named in a preset's label (e.g. "12–14") are checked numbers.
+    ideas.push({ preset: p.id, kind: p.kind, values: p.values, changes: p.changes, verdict: run.result.verdict, profitChangeLikely: Math.round(d.p50), profitChangeLow: Math.round(d.p10), profitChangeHigh: Math.round(d.p90), chanceProfitUpPercent: pct(d.probabilityPositive), unit: d.unit });
   }
   ideas.sort((a, b) => b.profitChangeLikely - a.profitChangeLikely);
   return {

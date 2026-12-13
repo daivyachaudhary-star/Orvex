@@ -37,12 +37,23 @@ Constant-elasticity demand on the repriced items: items sold × (1 + priceChange
 - **Verdict held back**: with the default elasticity, if the break-even lies inside the assumed range, `likely_better`/`likely_worse` becomes `uncertain` and `PRICE_VERDICT_HELD_BACK` is raised. Also `PRICE_REACTION_ASSUMED` (serious), `PRICE_CHANGE_LARGE` (|change| > 25%), `PRICE_STEADY_STATE` (info).
 - Price draws come after all other draws, so scenarios without a price change give exactly the numbers of v0.1.0.
 
+### Service quality (v0.3.0)
+
+Fewer staff means longer queues, and some customers are lost: they walk away, or come back less often after slow service. Per hour, the share of customers who would wait longer than `waitPatienceMinutes` comes from the M/M/c queue (Erlang C): `P(wait > t) = C(c, a) · e^(−(cμ − λ)t)`, with λ = customers per hour, c = staff, μ = covers per staff-hour, a = λ/μ. At or above full capacity it is 1. Of those customers, `slowServiceLoss` are lost.
+
+- **Today is the reference.** The stated customer numbers are what the café serves today, so today's waits are already in them. Only the change in waits against today counts: a cut loses customers, an extra person at a stretched hour wins some back (negative `coversLostToWaits`). The baseline is unchanged from v0.2.0.
+- `coversLostToCapacity` now means all customers lost to being too busy (longer waits plus demand beyond capacity); `coversLostToWaits` is the waits part.
+- **Defaults, both guesses** ([I'm guessing] on size, [Most likely] right in shape): `waitPatienceMinutes` 3 … 5 … 8, `slowServiceLoss` 0.15 … 0.35 … 0.6. Owners set their own from the profile (`wait_patience_minutes`, `slow_service_loss`). `slowServiceLoss: 0` switches the effect off.
+- With the defaults at their middle, cutting one of two people breaks even at roughly 80% busy for the one left (16 an hour at 20 per person, €14 wage, €6.50 spend, 30% food cost). Below that the cut wins, above it it loses.
+- A staff cut on a default `slowServiceLoss` that loses customers raises `SERVICE_LOSS_ASSUMED` (caution). `STAFF_CUT_LOOKS_FREE` now only fires when the cut loses nobody even counting queues.
+- Service draws use their own random stream, so every other draw matches v0.2.0 for the same seed.
+
 Baseline and scenario use the same random draws, so the delta is the effect of the change alone. Verdict: `likely_better` / `likely_worse` when 80% of runs agree, `negligible` when p10–p90 stays within 0.5% of baseline revenue, else `uncertain`.
 
 ## Known limits (read before trusting a number)
 
 - **Defaults are guesses.** Food cost share, covers per staff-hour, recapture, new-hour factor and running cost are placeholders, labelled `default` with their basis. Phase 0 interviews and till data must replace them.
-- **Only serving capacity is modelled.** Prep, cleaning, breaks, queues and service quality are not. A staff cut that loses no sales raises `STAFF_CUT_LOOKS_FREE`.
+- **Serving capacity and queues are modelled; other work is not.** Prep, cleaning, dishes and breaks (who covers a solo person's break?) are not. The queue model assumes random arrivals and service times; real counters serve more evenly (shorter waits) but people arrive in bursts (longer waits). A staff cut that loses nobody raises `STAFF_CUT_LOOKS_FREE`.
 - **Lost demand does not spill to the next hour** when an hour is over capacity, and closing an hour has no long-run effect on regulars.
 - **No country rules yet** (minimum shift length, wage law, VAT). Ticket is net of VAT; wage is fully loaded.
 - **Price reaction is one number for the whole menu.** No cross-effects (a pricier coffee selling fewer pastries), no reference-price or "round number" effects, no competitor response. Steady state only.

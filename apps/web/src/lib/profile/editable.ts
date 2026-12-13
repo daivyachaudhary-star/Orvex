@@ -48,13 +48,22 @@ export const EDITABLE: EditableFact[] = [
   // Not asked at onboarding; the engine uses a default until the owner gives their own.
   { key: K.coversPerStaffHour, kind: "number", unit: "customers/staff-hour", schema: z.number().positive().max(200) },
   { key: K.runningCostPerOpenHour, kind: "money", unit: "CUR/hour", schema: z.number().min(0).max(1_000) },
+  { key: K.waitPatienceMinutes, kind: "number", unit: "minutes", schema: z.number().positive().max(60) },
+  { key: K.slowServiceLoss, kind: "percent", unit: "share", schema: Percent(0, 100) },
   { key: K.priceTest, kind: "priceTest", unit: "share change", schema: PriceTest },
 ];
 
 export const findEditable = (key: string) => EDITABLE.find((e) => e.key === key);
 
 /** Optional facts the profile offers to add when they are missing. */
-export const OPTIONAL_KEYS: string[] = [K.revenueMonthlyGross, K.coversPerStaffHour, K.runningCostPerOpenHour, K.priceTest];
+export const OPTIONAL_KEYS: string[] = [
+  K.revenueMonthlyGross,
+  K.coversPerStaffHour,
+  K.waitPatienceMinutes,
+  K.slowServiceLoss,
+  K.runningCostPerOpenHour,
+  K.priceTest,
+];
 
 /** Engine assumption or input → the profile fact that sets it. */
 export const ASSUMPTION_FACT: Record<string, string> = {
@@ -67,6 +76,8 @@ export const ASSUMPTION_FACT: Record<string, string> = {
   fixedCostsWeekly: K.fixedCostsMonthly,
   coversPerStaffHour: K.coversPerStaffHour,
   runningCostPerOpenHour: K.runningCostPerOpenHour,
+  waitPatienceMinutes: K.waitPatienceMinutes,
+  slowServiceLoss: K.slowServiceLoss,
   priceElasticity: K.priceTest,
 };
 
