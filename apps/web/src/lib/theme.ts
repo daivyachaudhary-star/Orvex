@@ -1,5 +1,5 @@
-/** The four looks an owner can pick. Stored in the "theme" cookie so the server renders the right one (no flash). */
-export const THEMES = ["brown-dark", "brown-light", "black", "silver"] as const;
+/** The looks an owner can pick. Stored in the "theme" cookie so the server renders the right one (no flash). */
+export const THEMES = ["brown-dark", "brown-light", "black", "silver", "mint", "desert"] as const;
 export type Theme = (typeof THEMES)[number];
 export const DEFAULT_THEME: Theme = "brown-light";
 export const THEME_COOKIE = "theme";
@@ -16,7 +16,7 @@ export const isDarkTheme = (t: Theme) => t === "brown-dark" || t === "black";
 
 /** Attributes for <html>. Brown themes use the base palette; the others add data-theme overrides (theme.css). */
 export function themeAttrs(t: Theme): { className: string; dataTheme: string | undefined } {
-  return { className: isDarkTheme(t) ? "dark" : "", dataTheme: t === "black" || t === "silver" ? t : undefined };
+  return { className: isDarkTheme(t) ? "dark" : "", dataTheme: t === "brown-dark" || t === "brown-light" ? undefined : t };
 }
 
 /** Colours of the little swatch shown for each theme in the picker. */
@@ -25,4 +25,6 @@ export const SWATCH: Record<Theme, [string, string]> = {
   "brown-light": ["#e9d8c6", "#2a201c"],
   black: ["#0d1112", "#12707a"],
   silver: ["#c9cdd2", "#f2c200"],
+  mint: ["#a8dcc6", "#0f6e7a"],
+  desert: ["#e8c08c", "#14213d"],
 };

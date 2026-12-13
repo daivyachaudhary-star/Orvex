@@ -11,8 +11,8 @@ function useLook(): Look {
     const el = document.documentElement;
     const read = () => {
       const t = el.dataset.theme;
-      // Warm glow for the brown themes, petrol-blue for black, gold for silver.
-      setLook({ dark: el.classList.contains("dark"), variant: t === "black" ? "ice" : t === "silver" ? "gold" : "sunset" });
+      // Warm glow for brown and desert, petrol-blue for black and mint, gold for silver.
+      setLook({ dark: el.classList.contains("dark"), variant: t === "black" || t === "mint" ? "ice" : t === "silver" ? "gold" : "sunset" });
     };
     read();
     const obs = new MutationObserver(read);
