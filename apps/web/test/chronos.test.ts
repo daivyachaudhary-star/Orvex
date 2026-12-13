@@ -302,6 +302,61 @@ describe("CHRONOS loop with a real-model stand-in", () => {
   });
 });
 
+describe("price chart under the answer", () => {
+  it.each(["en", "et", "ru"] as const)("comes with a price answer in %s, every point from the engine (built-in model)", async (lang) => {
+    const q = { en: "Raise prices 10%", et: "Tõstame hindu 10%", ru: "Поднять цены на 10%" }[lang];
+    const r = await ask(demoModel(), q, empty, lang);
+    if (!r.ok) throw new Error("no answer");
+    const chart = r.chart!;
+    expect(chart).not.toBeNull();
+    expect(chart.scope).toBe("all");
+    expect(chart.currency).toBe("EUR");
+    expect(chart.discussed).toEqual([{ percent: 10, simulationId: r.sims[0]!.id, name: r.sims[0]!.name }]);
+    expect(chart.points.map((p) => p.percent)).toEqual([-20, -15, -10, -5, 0, 5, 10, 15, 20]);
+    expect(chart.points.find((p) => p.percent === 0)).toEqual({ percent: 0, p10: 0, p50: 0, p90: 0 });
+    for (const p of chart.points) expect(p.p10 <= p.p50 && p.p50 <= p.p90).toBe(true);
+    // The marked point is the very run the answer quotes.
+    const run = await executeTool(ctx(), "run_simulation", { name: "x", changes: [{ kind: "set_price", percent: 10, scope: "all", sharePercent: 50 }] });
+    const d = (run.output as { weeklyProfitChange: { p10: number; p50: number; p90: number } }).weeklyProfitChange;
+    const at10 = chart.points.find((p) => p.percent === 10)!;
+    expect(at10.p50).toBeCloseTo(d.p50, 1);
+    expect(at10.p10).toBeCloseTo(d.p10, 1);
+    expect(at10.p90).toBeCloseTo(d.p90, 1);
+  });
+
+  it("is not there when the answer is not about prices", async () => {
+    const r = await ask(demoModel(), "close an hour earlier on weekdays");
+    expect(r.ok && r.chart).toBeNull();
+    const help = await ask(demoModel(), "help");
+    expect(help.ok && help.chart).toBeNull();
+  });
+
+  it("widens to a discussed price further out and keeps part-of-menu changes apart", async () => {
+    const model = scripted([
+      tool("run_simulation", { name: "Drinks +25%", changes: [{ kind: "set_price", percent: 25, scope: "part", sharePercent: 40 }] }),
+      text("See the chart below."),
+    ]);
+    const r = await ask(model, "What if I raise drink prices a lot?");
+    if (!r.ok) throw new Error("no answer");
+    expect(r.chart).toMatchObject({ scope: "part", sharePercent: 40, discussed: [{ percent: 25 }] });
+    expect(r.chart!.points.at(0)!.percent).toBe(-25);
+    expect(r.chart!.points.at(-1)!.percent).toBe(25);
+  });
+
+  it("marks every price change a comparison is about, with a real model too", async () => {
+    const model = scripted([
+      tool("run_simulation", { name: "+5%", changes: [{ kind: "set_price", percent: 5, scope: "all", sharePercent: 50 }] }),
+      tool("run_simulation", { name: "+10%", changes: [{ kind: "set_price", percent: 10, scope: "all", sharePercent: 50 }] }),
+      tool("compare_simulations", { simulationIds: ["sim_1", "sim_2"] }),
+      text("Both are simulated; see the chart."),
+    ]);
+    const r = await ask(model, "Compare raising prices 5% and 10%");
+    if (!r.ok) throw new Error("no answer");
+    expect(r.mode).toBe("llm");
+    expect(r.chart!.discussed.map((d) => d.percent)).toEqual([5, 10]);
+  });
+});
+
 describe("cost guard", () => {
   it("stops paid-model questions at the daily limit, but never the free demo", async () => {
     const m = scripted([text("Fine.")]);

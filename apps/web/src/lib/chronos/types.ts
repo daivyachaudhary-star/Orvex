@@ -87,6 +87,20 @@ export interface SourcesUsed {
   simulations: Array<{ id: string; name: string }>;
 }
 
+/**
+ * A price curve for the answer: the same price change at a row of sizes, every point straight from the engine
+ * (never from the model's text). Weekly profit change against today, p10 to p90 with the most likely in between.
+ */
+export interface PriceChartData {
+  scope: "all" | "part";
+  /** For scope "part": share of today's sales the repriced items make up, in percent. */
+  sharePercent: number;
+  currency: string;
+  points: Array<{ percent: number; p10: number; p50: number; p90: number }>;
+  /** The price changes this answer is about, marked on the chart. */
+  discussed: Array<{ percent: number; simulationId: string; name: string }>;
+}
+
 export interface NumberFlag {
   start: number;
   end: number;
@@ -109,5 +123,7 @@ export type ChronosReply =
       mode: "builtin" | "llm";
       model: string;
       followUps: string[];
+      /** Set when the answer is about a price change. */
+      chart: PriceChartData | null;
     }
   | { ok: false; error: "signed_out" | "no_business" | "not_cafe" | "empty" | "too_long" | "provider_failed" | "refused" | "daily_limit" };

@@ -7,6 +7,7 @@ import type { Store } from "../store/types";
 import { checkNumbers, collectNumbers, extractNumbers } from "./guard";
 import { revisePrompt, systemPrompt } from "./prompt";
 import { takeQuestion } from "./limit";
+import { buildPriceChart } from "./price-chart";
 import { executeTool, toolSpecs, type ToolContext } from "./tools";
 import type { ChatModel, ChatState, ChronosReply, ModelTurn, Proposal, SimRef, SourcesUsed, ToolResult, TraceEntry } from "./types";
 
@@ -75,6 +76,12 @@ export async function runChronos({ store, model, lang, state, message, today, da
   let profile: SourcesUsed["profile"] = null;
   const assumed = new Set<string>();
   const usedSims = new Map<string, string>();
+  /** Every simulation this answer ran or looked at, in order: the price chart is drawn from these. */
+  const touched: SimRef[] = [];
+  const touch = (id: string) => {
+    const s = ctx.sims.find((x) => x.id === id);
+    if (s && !touched.includes(s)) touched.push(s);
+  };
   let revised = false;
 
   for (let step = 0; step < MAX_STEPS; step++) {
@@ -97,13 +104,16 @@ export async function runChronos({ store, model, lang, state, message, today, da
           collectNumbers(out.output, allowedThisTurn);
         }
         if (out.sim) {
+          touch(out.sim.id);
           newSims.push(out.sim);
           usedSims.set(out.sim.id, out.sim.name);
         }
         if (call.name === "get_result" && !out.isError) {
           const id = (call.input as { simulationId: string }).simulationId;
           usedSims.set(id, sims.find((s) => s.id === id)?.name ?? id);
+          touch(id);
         }
+        if (call.name === "compare_simulations" && !out.isError) for (const id of (call.input as { simulationIds: string[] }).simulationIds) touch(id);
         if (out.proposal) proposals.push(out.proposal);
         if (out.profileSources) profile = out.profileSources;
         for (const k of out.assumedKeys ?? []) assumed.add(k);
@@ -122,6 +132,12 @@ export async function runChronos({ store, model, lang, state, message, today, da
       turns.push({ role: "user", text: revisePrompt(guard.flags.map((f) => f.text)) });
       continue;
     }
+    let chart = null;
+    try {
+      chart = await buildPriceChart(store, touched);
+    } catch {
+      chart = null;
+    }
     return {
       ok: true,
       text: answer,
@@ -135,6 +151,7 @@ export async function runChronos({ store, model, lang, state, message, today, da
       mode: model.kind,
       model: model.label,
       followUps: (reply.followUps ?? []).filter((x) => typeof x === "string" && x.trim()).slice(0, 4),
+      chart,
     };
   }
   return { ok: false, error: "provider_failed" };
