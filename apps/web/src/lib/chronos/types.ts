@@ -106,20 +106,21 @@ export interface ChronosChart {
 }
 
 /**
- * "What happens", drawn: how the weekly profit change spread over the simulated weeks of one simulation.
- * The same engine run as the answer's numbers; the bars are counts of runs, nothing smoothed or invented.
+ * "What happens", drawn: weekly operating profit today (the engine's baseline, most likely) and after the
+ * change (baseline + the simulated change: most likely, and p10 to p90). Same engine run as the answer's numbers.
  */
 export interface OutcomeChart {
   simulationId: string;
   name: string;
   currency: string;
+  /** Weekly operating profit today, most likely. */
+  today: number;
+  /** Simulated change in weekly operating profit. */
   p10: number;
   p50: number;
   p90: number;
   /** Share of simulated weeks where profit was higher, 0–1. */
   chanceUp: number;
-  runs: number;
-  bins: Array<{ from: number; to: number; runs: number }>;
 }
 
 export interface NumberFlag {

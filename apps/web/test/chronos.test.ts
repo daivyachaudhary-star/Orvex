@@ -371,7 +371,8 @@ describe("outcome chart: what happens, drawn", () => {
     const again = await executeTool(ctx([r.sims[0]!]), "get_result", { simulationId: r.sims[0]!.id });
     const profit = (again.output as { metrics: Array<{ metric: string; change: { p10: number; p50: number; p90: number } }> }).metrics.find((m) => m.metric === "operatingProfit")!.change;
     expect([o.p10, o.p50, o.p90]).toEqual([profit.p10, profit.p50, profit.p90]);
-    expect(o.bins.reduce((s, b) => s + b.runs, 0)).toBe(o.runs);
+    const base = (again.output as { metrics: Array<{ metric: string; today: { p50: number } }> }).metrics.find((m) => m.metric === "operatingProfit")!.today.p50;
+    expect(o.today).toBe(base);
     expect(o.chanceUp).toBeGreaterThanOrEqual(0);
     expect(o.chanceUp).toBeLessThanOrEqual(1);
   });
