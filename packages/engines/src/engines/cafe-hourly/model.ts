@@ -15,7 +15,11 @@ export const UNCERTAIN_KEYS = [
   "closedHourRecapture",
   "newHourDemandFactor",
   "runningCostPerOpenHour",
+  "waitPatienceMinutes",
+  "slowServiceLoss",
 ] as const;
+/** Service-quality assumptions (v0.3.0). Drawn after everything else so other draws match earlier versions. */
+export const SERVICE_KEYS = ["waitPatienceMinutes", "slowServiceLoss"] as const;
 export type UncertainKey = (typeof UNCERTAIN_KEYS)[number];
 
 export interface ResolvedParams {
@@ -54,6 +58,8 @@ const META: Record<UncertainKey | PriceKey | "hourlyNoiseCv" | "staffHourlyCost"
   closedHourRecapture: { label: "Customers of a closed hour who come another hour", unit: "share" },
   newHourDemandFactor: { label: "New hour's traffic vs nearest existing hour", unit: "share" },
   runningCostPerOpenHour: { label: "Running cost per open hour", unit: "CUR/hour" },
+  waitPatienceMinutes: { label: "Wait after which customers start to give up", unit: "minutes" },
+  slowServiceLoss: { label: "Customers lost when the wait is too long (walk away or come back less)", unit: "share" },
   hourlyNoiseCv: { label: "Week-to-week variation per hour", unit: "coefficient of variation" },
   staffHourlyCost: { label: "Loaded cost per staff hour", unit: "CUR/hour" },
   fixedCostsWeekly: { label: "Fixed costs per week", unit: "CUR/week" },
@@ -72,6 +78,19 @@ export const DEFAULTS = {
   closedHourRecapture: { value: { low: 0.1, mode: 0.25, high: 0.4 }, basis: "Guess: most customers of a closed hour go elsewhere; no café-specific data" },
   newHourDemandFactor: { value: { low: 0.3, mode: 0.5, high: 0.7 }, basis: "Guess: a new hour starts well below the nearest existing hour while customers learn of it" },
   runningCostPerOpenHour: { value: { low: 2, mode: 4, high: 6 }, basis: "Guess for utilities and consumables per open hour; replace with energy bills" },
+  /**
+   * [I'm guessing] on both service-quality defaults. No café-specific study found; the shape (losses grow
+   * steeply as staff get busy) comes from queueing theory, the size is a placeholder the owner should
+   * replace from what they see at the counter.
+   */
+  waitPatienceMinutes: {
+    value: { low: 3, mode: 5, high: 8 },
+    basis: "Guess: how long a counter customer waits before the queue puts them off; no café-specific data",
+  },
+  slowServiceLoss: {
+    value: { low: 0.15, mode: 0.35, high: 0.6 },
+    basis: "Guess: of customers facing a longer wait, the share lost to walking away now or coming back less often; no café-specific data",
+  },
   hourlyNoiseCv: { value: 0.15, basis: "Guess for normal week-to-week swing in one hour's covers" },
   minStaffWhenOpen: { value: 1, basis: "Someone must be on the floor while open" },
   demandLevelVerified: { value: { low: 0.95, mode: 1, high: 1.05 }, basis: "Demand curve is from till data; ±5% for drift since the export" },
@@ -168,6 +187,8 @@ export function resolveParams(input: CafeInput): ResolvedParams {
     closedHourRecapture: uncertain("closedHourRecapture", a.closedHourRecapture, DEFAULTS.closedHourRecapture),
     newHourDemandFactor: uncertain("newHourDemandFactor", a.newHourDemandFactor, DEFAULTS.newHourDemandFactor),
     runningCostPerOpenHour: uncertain("runningCostPerOpenHour", input.runningCostPerOpenHour, DEFAULTS.runningCostPerOpenHour),
+    waitPatienceMinutes: uncertain("waitPatienceMinutes", a.waitPatienceMinutes, DEFAULTS.waitPatienceMinutes),
+    slowServiceLoss: uncertain("slowServiceLoss", a.slowServiceLoss, DEFAULTS.slowServiceLoss),
   };
 
   return {
@@ -360,7 +381,10 @@ export interface HourRow {
   demand: number;
   capacity: number;
   served: number;
+  /** Customers lost because the café was too busy: long waits plus demand beyond capacity. */
   lostToCapacity: number;
+  /** The part of lostToCapacity lost to longer waits than today (walk-aways, fewer return visits). Negative = won back. */
+  lostToWaits: number;
   revenue: number;
   labourCost: number;
   /** Revenue minus food cost, labour and running cost for this hour. Excludes fixed costs. */
@@ -376,7 +400,10 @@ export interface WeekTotals {
   contribution: number;
   operatingProfit: number;
   coversServed: number;
+  /** Lost because the café was too busy: long waits plus demand beyond capacity (v0.3.0: waits included). */
   coversLostToCapacity: number;
+  /** The part of coversLostToCapacity lost to longer waits than today. Zero in the baseline; negative = won back. */
+  coversLostToWaits: number;
   coversLostToClosedHours: number;
   labourShareOfRevenue: number;
   /** Net sales per customer served. */
@@ -402,16 +429,19 @@ export function evaluateWeek(
   const rows: HourRow[] = [];
   const t: WeekTotals = {
     revenue: 0, foodCost: 0, labourCost: 0, runningCost: 0, fixedCosts: p.fixedCostsWeekly, contribution: 0,
-    operatingProfit: 0, coversServed: 0, coversLostToCapacity: 0, coversLostToClosedHours: 0,
+    operatingProfit: 0, coversServed: 0, coversLostToCapacity: 0, coversLostToWaits: 0, coversLostToClosedHours: 0,
     labourShareOfRevenue: 0, avgSpendPerCover: 0, openHours: 0, staffHours: 0,
   };
 
   WEEKDAYS.forEach((day, i) => {
     const demand = new Array<number>(24).fill(0);
+    /** Today's customers per hour, before any change: today's queue losses are measured against these. */
+    const todayDemand = new Array<number>(24).fill(0);
     let closedDemand = 0;
     for (let h = 0; h < 24; h++) {
       const stated = plan.baseCovers[i]![h]!;
       const natural = stated * draw.demandLevel * noiseAt(i, h);
+      if (plan.baseline.open[i]![h]) todayDemand[h] = natural;
       if (plan.baseline.open[i]![h] && state.open[i]![h]) demand[h] = natural;
       else if (plan.baseline.open[i]![h]) closedDemand += natural;
       else if (state.open[i]![h]) {
@@ -437,7 +467,15 @@ export function evaluateWeek(
       const staff = state.staff[i]![h]!;
       const d = isOpen ? demand[h]! : 0;
       const capacity = staff * draw.coversPerStaffHour;
-      const served = Math.min(d, capacity);
+      // Service quality: customers who would wait longer than their patience are partly lost. The stated
+      // customer numbers are what the café serves today, so today's waits are already in them: only the
+      // change in waits against today counts. Negative = customers won back by shorter waits.
+      const mu = draw.coversPerStaffHour;
+      const patience = draw.waitPatienceMinutes / 60;
+      const waitLoss = (dem: number, st: number) => (dem > 0 ? dem * longWaitShare(dem, st, mu, patience) * draw.slowServiceLoss : 0);
+      const todayStaff = plan.baseline.staff[i]![h]!;
+      const lostToWaits = isOpen ? waitLoss(d, staff) - waitLoss(todayDemand[h]!, todayStaff) : 0;
+      const served = Math.min(d - lostToWaits, capacity);
       const revenue = served * draw.avgTicketNet * pf.spend;
       const food = served * draw.avgTicketNet * draw.foodCostShare;
       const labour = staff * p.staffHourlyCost;
@@ -448,14 +486,15 @@ export function evaluateWeek(
       t.labourCost += labour;
       t.runningCost += running;
       t.coversServed += served;
-      t.coversLostToCapacity += d - served;
+      t.coversLostToCapacity += Math.max(0, d - served);
+      t.coversLostToWaits += lostToWaits;
       t.openHours += isOpen ? 1 : 0;
       t.staffHours += staff;
 
       if (withRows && (isOpen || staff > 0))
         rows.push({
           day, hour: h, open: isOpen, staff,
-          demand: round1(d), capacity: round1(capacity), served: round1(served), lostToCapacity: round1(d - served),
+          demand: round1(d), capacity: round1(capacity), served: round1(served), lostToCapacity: round1(Math.max(0, d - served)), lostToWaits: round1(lostToWaits),
           revenue: round2(revenue), labourCost: round2(labour), contribution: round2(revenue - food - labour - running),
         });
     }
@@ -466,6 +505,32 @@ export function evaluateWeek(
   t.labourShareOfRevenue = t.revenue > 0 ? t.labourCost / t.revenue : 0;
   t.avgSpendPerCover = t.coversServed > 0 ? t.revenue / t.coversServed : 0;
   return { totals: t, rows };
+}
+
+/**
+ * Share of an hour's customers who would wait longer than `patienceHours` in the queue, from the
+ * M/M/c queue (Erlang C): random arrivals at `demand` per hour, `staff` servers each serving
+ * `perStaffHour` customers per hour. P(wait > t) = C(c, a) · e^(−(cμ − λ)t). At or above full
+ * capacity every customer faces a long wait (1).
+ *
+ * [Most likely] right in shape: one person at 70% busy makes people wait far more than two at 35%.
+ * [I'm guessing] on size: real counters serve more evenly than this assumes (shorter waits) but
+ * customers arrive in bursts (longer waits).
+ */
+export function longWaitShare(demand: number, staff: number, perStaffHour: number, patienceHours: number): number {
+  if (demand <= 0 || perStaffHour <= 0) return 0;
+  if (staff <= 0) return 1;
+  const a = demand / perStaffHour;
+  if (a >= staff) return 1;
+  let term = 1;
+  let below = 0;
+  for (let k = 0; k < staff; k++) {
+    below += term;
+    term *= a / (k + 1);
+  }
+  const top = (term * staff) / (staff - a);
+  const erlangC = top / (below + top);
+  return Math.min(1, erlangC * Math.exp(-(staff * perStaffHour - demand) * patienceHours));
 }
 
 const pad = (h: number) => String(h).padStart(2, "0");

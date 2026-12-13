@@ -69,14 +69,17 @@ describe("runScenario", () => {
     }
   });
 
-  it("flags a staff cut that only looks free", async () => {
+  it("a staff cut costs customers to longer waits, and says that rests on a guess", async () => {
     const r = await runScenario(
       memoryStore,
       { kind: "staffing", changes: [{ kind: "set_staff", days: ["mon", "tue", "wed", "thu", "fri"], fromHour: 16, toHour: 18, staff: 1 }] },
       "cut",
     );
     expect(r.ok).toBe(true);
-    if (r.ok) expect(r.result.warnings.map((w) => w.code)).toContain("STAFF_CUT_LOOKS_FREE");
+    if (!r.ok) return;
+    expect(r.result.delta.coversLostToWaits!.p50).toBeGreaterThan(0);
+    expect(r.result.warnings.map((w) => w.code)).toContain("SERVICE_LOSS_ASSUMED");
+    for (const k of ["waitPatienceMinutes", "slowServiceLoss"]) expect(r.bases[r.result.assumptionsUsed.find((a) => a.key === k)!.basis!]).toMatchObject({ code: k });
   });
 
   it("uses the owner's own guess for a new day and marks it as theirs", async () => {

@@ -70,6 +70,19 @@ describe("editing a profile number", () => {
     expect(r.result.assumptionsUsed.find((a) => a.key === "coversPerStaffHour")!.source).toBe("user_provided");
   });
 
+  it("lets the owner set the service-quality effect: wait patience in minutes, loss as a percentage", async () => {
+    expect((await updateProfileFact(memoryStore, "wait_patience_minutes", 6, TODAY)).ok).toBe(true);
+    expect((await updateProfileFact(memoryStore, "slow_service_loss", 20, TODAY)).ok).toBe(true);
+    expect(await updateProfileFact(memoryStore, "slow_service_loss", 140, TODAY)).toEqual({ ok: false, error: "invalid" });
+    const { biz, facts: fs } = await facts();
+    const input = cafeFactsToEngineInput(biz, fs);
+    expect(input.assumptions.waitPatienceMinutes).toMatchObject({ value: 6, source: "user_provided" });
+    expect(input.assumptions.slowServiceLoss).toMatchObject({ value: 0.2, source: "user_provided" });
+    const r = await runScenario(memoryStore, { kind: "staffing", changes: [{ kind: "set_staff", days: ["mon"], fromHour: 12, toHour: 14, staff: 1 }] }, "x");
+    if (!r.ok) throw new Error(r.error);
+    expect(r.result.assumptionsUsed.find((a) => a.key === "slowServiceLoss")).toMatchObject({ value: 0.2, source: "user_provided" });
+  });
+
   it("prefills the form with the middle of an assumed range", () => {
     expect(formValue(findEditable("customers_per_day")!, { weekday: { low: 70, mode: 120, high: 180 }, weekend: 140 })).toEqual({ weekday: 120, weekend: 140 });
     expect(formValue(findEditable("food_cost_share")!, { low: 0.28, mode: 0.32, high: 0.38 })).toBe(32);

@@ -19,6 +19,8 @@ export type BasisCode =
   | "closedHourRecapture"
   | "newHourDemandFactor"
   | "runningCostPerOpenHour"
+  | "waitPatienceMinutes"
+  | "slowServiceLoss"
   | "hourlyNoiseCv"
   | "minStaffWhenOpen"
   | "demandLevelVerified"
@@ -32,6 +34,8 @@ const ENGINE_DEFAULT_CODES = [
   "closedHourRecapture",
   "newHourDemandFactor",
   "runningCostPerOpenHour",
+  "waitPatienceMinutes",
+  "slowServiceLoss",
   "hourlyNoiseCv",
   "minStaffWhenOpen",
   "demandLevelVerified",

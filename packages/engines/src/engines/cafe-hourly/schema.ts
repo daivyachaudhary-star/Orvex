@@ -59,8 +59,28 @@ export const CafeAssumptionsSchema = z
      * the owner has measured it (for example with a two-week price test).
      */
     priceElasticity: SourcedUncertainSchema.optional(),
+    /**
+     * Minutes of waiting in the queue after which customers start to give up. Used with
+     * slowServiceLoss: the model works out, from queueing theory, the share of each hour's customers
+     * who would wait longer than this, given how many staff are on and how busy the hour is.
+     */
+    waitPatienceMinutes: SourcedUncertainSchema.optional(),
+    /**
+     * Of the customers who would face a wait longer than waitPatienceMinutes, the share the café loses:
+     * people who walk away from the queue plus visits lost because they come back less often.
+     * 0 turns the service-quality effect off.
+     */
+    slowServiceLoss: SourcedUncertainSchema.optional(),
   })
   .superRefine((a, ctx) => {
+    const span = (x: { value: number | { low: number; high: number } } | undefined) =>
+      x === undefined ? undefined : typeof x.value === "number" ? { lo: x.value, hi: x.value } : { lo: x.value.low, hi: x.value.high };
+    const w = span(a.waitPatienceMinutes);
+    if (w && (w.lo <= 0 || w.hi > 120))
+      ctx.addIssue({ code: "custom", path: ["waitPatienceMinutes"], message: "wait patience must be above 0 and at most 120 minutes" });
+    const l = span(a.slowServiceLoss);
+    if (l && (l.lo < 0 || l.hi > 1))
+      ctx.addIssue({ code: "custom", path: ["slowServiceLoss"], message: "slow-service loss must be between 0 and 1" });
     const v = a.priceElasticity?.value;
     if (v === undefined) return;
     const hi = typeof v === "number" ? v : v.high;

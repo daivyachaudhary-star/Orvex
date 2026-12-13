@@ -5,6 +5,7 @@ import { createRng, sampleNormal, sampleTriangular } from "../../core/random";
 import { summarize, summarizeDelta, type SimulatedDelta, type SimulatedRange } from "../../core/stats";
 import {
   UNCERTAIN_KEYS,
+  SERVICE_KEYS,
   priceFactors,
   resolvePricing,
   buildPlan,
@@ -22,7 +23,7 @@ import { CafeInputSchema, CafeScenarioSchema, WEEKDAYS, type CafeInput, type Caf
 
 export const ENGINE_ID = "cafe-hourly";
 /** Bump on any change that can move a number. Stored with every result. */
-export const ENGINE_VERSION = "0.2.0";
+export const ENGINE_VERSION = "0.3.0";
 export const DEFAULT_SEED = 20261211;
 export const DEFAULT_RUNS = 2000;
 
@@ -62,6 +63,7 @@ const METRICS: Array<{ key: keyof WeekTotals; unit: (cur: string) => string; dp?
   { key: "operatingProfit", unit: (c) => `${c}/week` },
   { key: "coversServed", unit: () => "covers/week", dp: 0 },
   { key: "coversLostToCapacity", unit: () => "covers/week", dp: 0 },
+  { key: "coversLostToWaits", unit: () => "covers/week", dp: 0 },
   { key: "coversLostToClosedHours", unit: () => "covers/week", dp: 0 },
   { key: "labourShareOfRevenue", unit: () => "share", dp: 4 },
   { key: "avgSpendPerCover", unit: (c) => `${c}/cover` },
@@ -79,8 +81,11 @@ function mostLikelyDraw(p: ResolvedParams, plan: WeekPlan): Draw {
   return { ...d, noise: null, newHourOwn, ...(price ? { price } : {}) };
 }
 
-function randomDraw(rng: () => number, p: ResolvedParams, plan: WeekPlan): Draw {
-  const d = Object.fromEntries(UNCERTAIN_KEYS.map((k) => [k, sampleTriangular(rng, p.ranges[k])])) as Record<UncertainKey, number>;
+function randomDraw(rng: () => number, serviceRng: () => number, p: ResolvedParams, plan: WeekPlan): Draw {
+  const service = SERVICE_KEYS as readonly string[];
+  const d = Object.fromEntries(
+    UNCERTAIN_KEYS.filter((k) => !service.includes(k)).map((k) => [k, sampleTriangular(rng, p.ranges[k])]),
+  ) as Record<UncertainKey, number>;
   const noise = WEEKDAYS.map(() => Array.from({ length: 24 }, () => sampleNormal(rng)));
   const newHourOwn = new Map<string, number>();
   for (const [k, nh] of plan.newHours) if (nh.ownEstimate) newHourOwn.set(k, sampleTriangular(rng, nh.ownEstimate));
@@ -88,6 +93,8 @@ function randomDraw(rng: () => number, p: ResolvedParams, plan: WeekPlan): Draw 
   const price = p.pricing
     ? { elasticity: sampleTriangular(rng, p.pricing.elasticity), salesShare: sampleTriangular(rng, p.pricing.salesShare) }
     : undefined;
+  // Service-quality draws (v0.3.0) come from their own stream, so every other draw matches v0.2.0 for the same seed.
+  for (const k of SERVICE_KEYS) d[k] = sampleTriangular(serviceRng, p.ranges[k]);
   return { ...d, noise, newHourOwn, ...(price ? { price } : {}) };
 }
 
@@ -151,13 +158,14 @@ export function simulateCafe(rawInput: unknown, rawScenario: unknown, options: R
 
   // Paired Monte Carlo: baseline and scenario see the same draws, so the delta is the effect of the change alone.
   const rng = createRng(seed);
+  const serviceRng = createRng((seed ^ 0x5eed5) >>> 0);
   const series = {
     baseline: Object.fromEntries(METRICS.map((m) => [m.key, [] as number[]])) as Record<keyof WeekTotals, number[]>,
     scenario: Object.fromEntries(METRICS.map((m) => [m.key, [] as number[]])) as Record<keyof WeekTotals, number[]>,
     delta: Object.fromEntries(METRICS.map((m) => [m.key, [] as number[]])) as Record<keyof WeekTotals, number[]>,
   };
   for (let r = 0; r < runs; r++) {
-    const draw = randomDraw(rng, p, plan);
+    const draw = randomDraw(rng, serviceRng, p, plan);
     const b = evaluateWeek(plan, "baseline", p, draw).totals;
     const s = hasChanges ? evaluateWeek(plan, "scenario", p, draw).totals : b;
     for (const m of METRICS) {
@@ -181,7 +189,15 @@ export function simulateCafe(rawInput: unknown, rawScenario: unknown, options: R
       code: "STAFF_CUT_LOOKS_FREE",
       severity: "serious",
       message:
-        "This cut saves wages with no lost sales in the model, because the model only sees serving capacity. It does not see prep, cleaning, breaks, queue length or service quality. Check those with the owner before trusting the saving.",
+        "This cut saves wages with no lost sales in the model. The model counts serving speed and queues, but not prep, cleaning or breaks. Check those with the owner before trusting the saving.",
+    });
+  const serviceGuess = p.assumptions.find((a) => a.key === "slowServiceLoss")?.source === "default";
+  if (cutsStaff && staffDelta < 0 && serviceGuess && delta.coversLostToWaits!.p50 >= 1)
+    warnings.push({
+      code: "SERVICE_LOSS_ASSUMED",
+      severity: "caution",
+      message:
+        "Fewer staff means longer waits, and the customers this loses rest on our guess of how many walk away or come back less. Watch queues and repeat customers for two weeks before trusting the saving.",
     });
 
   const pricing = p.pricing ? pricingDetail(plan, p, central, scenario) : undefined;
@@ -245,7 +261,7 @@ function qualityWarnings(p: ResolvedParams, plan: WeekPlan, central: Draw): Warn
       params: { count: defaults, total: p.assumptions.length },
     });
   const rows = evaluateWeek(plan, "baseline", p, central, true).rows;
-  const short = rows.filter((r) => r.lostToCapacity > 0.5).map((r) => ({ day: r.day, hour: r.hour }));
+  const short = rows.filter((r) => r.demand - r.capacity > 0.5).map((r) => ({ day: r.day, hour: r.hour }));
   if (short.length)
     out.push({
       code: "UNDERSTAFFED_HOURS",
@@ -332,4 +348,4 @@ export const cafeHourlyEngine: Engine<CafeInput, CafeScenario, CafeDetail> = {
 export * from "./schema";
 export { DEFAULTS } from "./model";
 export type { HourRow, WeekTotals } from "./model";
-export { priceFactors } from "./model";
+export { priceFactors, longWaitShare } from "./model";

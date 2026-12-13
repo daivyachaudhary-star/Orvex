@@ -27,6 +27,8 @@ function tinyCafe(overrides: Record<string, unknown> = {}) {
       coversPerStaffHour: u(20),
       closedHourRecapture: u(0.5),
       newHourDemandFactor: u(0.5),
+      // Off here so the capacity arithmetic stays hand-checkable; the service-quality tests turn it on.
+      slowServiceLoss: u(0),
     },
     ...overrides,
   };
@@ -139,9 +141,19 @@ describe("cafe-hourly: sample café", () => {
     expect(r.verdict).toBe("negligible");
   });
 
-  it("a staff cut with no lost sales is flagged as looking too free", () => {
+  it("a staff cut now costs customers to longer waits, and says that rests on a guess", () => {
     const r = simulateCafe(sampleCafe, scenarios.oneStaffWeekdayAfternoons, RUNS);
     expect(r.delta.labourCost!.p50).toBeCloseTo(-5 * 3 * 13.5, 5);
+    expect(r.delta.coversLostToWaits!.p50).toBeGreaterThan(1);
+    expect(r.delta.revenue!.p50).toBeLessThan(0);
+    const codes = r.warnings.map((w) => w.code);
+    expect(codes).toContain("SERVICE_LOSS_ASSUMED");
+    expect(codes).not.toContain("STAFF_CUT_LOOKS_FREE");
+  });
+
+  it("a staff cut that loses nobody is still flagged as looking too free", () => {
+    const input = { ...sampleCafe, assumptions: { slowServiceLoss: { value: 0, source: "user_provided" as const } } };
+    const r = simulateCafe(input, scenarios.oneStaffWeekdayAfternoons, RUNS);
     expect(r.warnings.map((w) => w.code)).toContain("STAFF_CUT_LOOKS_FREE");
   });
 
@@ -192,5 +204,82 @@ describe("cafe-hourly: input validation", () => {
   });
   it("rejects too few runs", () => {
     expect(() => simulateCafe(tinyCafe(), { name: "x" }, { runs: 10 })).toThrow(/runs/);
+  });
+});
+
+describe("cafe-hourly: service quality (v0.3.0)", () => {
+  const { longWaitShare } = cafeHourly;
+
+  it("long-wait share matches the M/M/c queue by hand", () => {
+    // One person, 10 an hour, serves 20 an hour, patience 5 min: C = ρ = 0.5; P = 0.5 · e^(−10 · 5/60).
+    expect(longWaitShare(10, 1, 20, 5 / 60)).toBeCloseTo(0.5 * Math.exp(-10 / 12), 10);
+    // Two people, same customers: a = 0.5, C = 0.1; P = 0.1 · e^(−30 · 5/60).
+    expect(longWaitShare(10, 2, 20, 5 / 60)).toBeCloseTo(0.1 * Math.exp(-30 / 12), 10);
+    expect(longWaitShare(20, 1, 20, 5 / 60)).toBe(1);
+    expect(longWaitShare(0, 1, 20, 5 / 60)).toBe(0);
+    expect(longWaitShare(5, 0, 20, 5 / 60)).toBe(1);
+  });
+
+  it("today's customers already include today's waits: no change, no loss", () => {
+    const base = tinyCafe();
+    const input = { ...base, assumptions: { ...base.assumptions, slowServiceLoss: u(0.5), waitPatienceMinutes: u(5) } };
+    const r = simulateCafe(input, { name: "none" }, RUNS);
+    expect(r.baseline.revenue!.p50).toBe(150);
+    expect(r.baseline.coversLostToWaits!.p50).toBe(0);
+  });
+
+  it("a second person wins back the customers today's waits cost, hand-checked", () => {
+    const base = tinyCafe();
+    const input = { ...base, assumptions: { ...base.assumptions, slowServiceLoss: u(0.5), waitPatienceMinutes: u(5) } };
+    const r = simulateCafe(input, { name: "add", changes: [{ kind: "set_staff", days: ["mon"], fromHour: 9, toHour: 10, staff: 2 }] }, RUNS);
+    // 09: 10 customers. One person: 0.5·e^(−10/12) wait long; two: 0.1·e^(−30/12). Won back: 10 × (that difference) × 0.5.
+    const wonBack = 10 * (0.5 * Math.exp(-10 / 12) - 0.1 * Math.exp(-30 / 12)) * 0.5;
+    // Margin per customer €5 × 0.7 = €3.50, extra person €10.
+    expect(r.delta.operatingProfit!.p50).toBeCloseTo(wonBack * 3.5 - 10, 1);
+  });
+
+  /** One open hour with `covers` customers, two people on today, no randomness, default service guesses at their middle. */
+  function oneHour(covers: number) {
+    const c = new Array(24).fill(0);
+    c[12] = covers;
+    return {
+      business: { name: "One hour", currency: "EUR" },
+      openingHours: { ...u(0), value: [{ days: ["mon"], open: 12, close: 13 }] },
+      demand: [{ days: ["mon"], coversByHour: c, source: "verified" }],
+      staffing: { ...u(0), value: [{ days: ["mon"], fromHour: 12, toHour: 13, staff: 2 }] },
+      avgTicketNet: u(6.5),
+      foodCostShare: u(0.3),
+      staffHourlyCost: u(14),
+      fixedCostsWeekly: u(0),
+      runningCostPerOpenHour: u(0),
+      assumptions: { demandLevel: u(1), hourlyNoiseCv: u(0), coversPerStaffHour: u(20), waitPatienceMinutes: u(5), slowServiceLoss: u(0.35) },
+    };
+  }
+  const toOne = { name: "one person", changes: [{ kind: "set_staff" as const, days: ["mon" as const], fromHour: 12, toHour: 13, staff: 1 }] };
+
+  it("cutting to one person wins in a quiet hour", () => {
+    expect(simulateCafe(oneHour(5), toOne, RUNS).delta.operatingProfit!.p50).toBeGreaterThan(0);
+  });
+
+  it("cutting to one person loses in a busy hour even though one person could serve everyone", () => {
+    // 18 an hour is within one person's 20: v0.2.0 called this cut free (+€14). One person 90% busy means
+    // long waits for most customers, which now makes it lose. Break-even sits near 80% busy (16 an hour).
+    const r = simulateCafe(oneHour(18), toOne, RUNS);
+    expect(r.delta.coversLostToCapacity!.p50).toBeGreaterThan(2);
+    expect(r.delta.operatingProfit!.p50).toBeLessThan(0);
+  });
+
+  it("the service assumptions are listed as defaults with their basis when the owner gave none", () => {
+    const r = simulateCafe(sampleCafe, scenarios.oneStaffWeekdayAfternoons, RUNS);
+    for (const key of ["waitPatienceMinutes", "slowServiceLoss"]) {
+      const a = r.assumptionsUsed.find((x) => x.key === key)!;
+      expect(a.source).toBe("default");
+      expect(a.basis).toMatch(/Guess/);
+    }
+    expect(r.drivers.map((d) => d.key)).toContain("slowServiceLoss");
+  });
+
+  it("rejects a loss share outside 0–1", () => {
+    expect(() => simulateCafe({ ...sampleCafe, assumptions: { slowServiceLoss: { value: 1.5, source: "user_provided" } } }, scenarios.baseline, RUNS)).toThrow();
   });
 });

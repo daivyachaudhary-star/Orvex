@@ -27,6 +27,7 @@ function tinyCafe(over: { capacity?: number; elasticity?: number } = {}) {
       coversPerStaffHour: u(over.capacity ?? 20),
       closedHourRecapture: u(0.5),
       newHourDemandFactor: u(0.5),
+      slowServiceLoss: u(0),
       ...(over.elasticity !== undefined ? { priceElasticity: u(over.elasticity) } : {}),
     },
   };

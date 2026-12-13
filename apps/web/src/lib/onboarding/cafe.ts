@@ -151,6 +151,10 @@ export const CAFE_FACT_KEYS = {
   /** Optional, added from the profile later. Without them the engine uses its defaults. */
   coversPerStaffHour: "covers_per_staff_hour",
   runningCostPerOpenHour: "running_cost_per_open_hour",
+  /** Minutes in the queue before customers start to give up. */
+  waitPatienceMinutes: "wait_patience_minutes",
+  /** Share of customers facing a too-long wait whom the café loses (walk away or come back less). */
+  slowServiceLoss: "slow_service_loss",
   /** Result of the owner's own price test: { priceChange, itemsSoldChange } as shares (0.1 = +10%). */
   priceTest: "price_test",
 } as const;
@@ -343,6 +347,10 @@ export function cafeFactsToEngineInput(
   // Optional owner numbers replace the engine's own defaults.
   const throughput = byKey.get(K.coversPerStaffHour);
   if (throughput) assumptions.coversPerStaffHour = { ...prov(throughput), value: throughput.value as MaybeRange };
+  const patience = byKey.get(K.waitPatienceMinutes);
+  if (patience) assumptions.waitPatienceMinutes = { ...prov(patience), value: patience.value as MaybeRange };
+  const serviceLoss = byKey.get(K.slowServiceLoss);
+  if (serviceLoss) assumptions.slowServiceLoss = { ...prov(serviceLoss), value: serviceLoss.value as MaybeRange };
   const running = byKey.get(K.runningCostPerOpenHour);
   if (running) input.runningCostPerOpenHour = { ...prov(running), value: running.value as MaybeRange };
   const test = byKey.get(K.priceTest);
