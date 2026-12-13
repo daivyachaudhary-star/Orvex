@@ -54,7 +54,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <div className="flex shrink-0 items-center gap-1.5">
               <LanguageSwitcher lang={lang} label={t.common.language} names={names} />
               <ThemePicker theme={theme} label={t.common.theme} names={t.common.themes} />
-              {signedIn && <SignOutButton label={t.common.signOut} className="lg:hidden" />}
+              {signedIn && <SignOutButton label={t.common.signOut} allLabel={t.common.signOutAll} className="lg:hidden" />}
             </div>
           </header>
 
@@ -64,6 +64,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               collapseLabel={t.common.sidebarCollapse}
               expandLabel={t.common.sidebarExpand}
               signOutLabel={signedIn ? t.common.signOut : undefined}
+              signOutAllLabel={signedIn ? t.common.signOutAll : undefined}
               items={[
                 { key: "home", href: "/", label: t.common.home, hint: t.common.side.home },
                 { key: "profile", href: "/profile", label: t.profile.title, hint: t.common.side.profile },
