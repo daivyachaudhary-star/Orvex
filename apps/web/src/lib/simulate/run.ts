@@ -184,18 +184,6 @@ export async function sweepScenario(store: Store, kind: SweepKind): Promise<Swee
 
 // ------------------------------------------------------------------ price curve (CHRONOS chart)
 
-export interface PricePoint {
-  /** Price change in percent against today: 0 is today's prices. */
-  percent: number;
-  /** Weekly operating-profit change against today: p10, most likely, p90. Zero at 0%. */
-  p10: number;
-  p50: number;
-  p90: number;
-}
-export type PriceCurve =
-  | { ok: true; scope: "all" | "part"; sharePercent: number; unit: string; points: PricePoint[] }
-  | { ok: false; error: "signed_out" | "no_business" | "not_cafe" | "bad_profile" | "failed" };
-
 /** The percents a curve is drawn at: every 5% out to ±20% (wider when a discussed price is further out), plus the discussed ones. */
 export function curvePercents(discussed: number[]): number[] {
   const far = Math.max(20, ...discussed.map((p) => Math.ceil(Math.abs(p) / 5) * 5));
@@ -208,28 +196,37 @@ export function curvePercents(discussed: number[]): number[] {
 }
 
 /**
- * The same price change at a row of sizes, each a full engine run exactly like run_simulation's
- * (same input, same seed, same number of runs), so a discussed price lands on the same numbers the answer quotes.
+ * One chart's points: each draft run through the engine exactly like run_simulation (same input, seed and
+ * number of runs), so a discussed change lands on the same numbers the answer quotes. A null draft is today.
+ * Points whose draft the engine refuses are left out.
  */
-export function priceCurveOnInput(input: cafeHourly.CafeInput, scope: "all" | "part", sharePercent: number, percents: number[]): PriceCurve {
-  const points: PricePoint[] = [];
-  let unit = "";
-  for (const percent of percents) {
-    if (percent === 0) {
-      points.push({ percent, p10: 0, p50: 0, p90: 0 });
+export function curveOnInput(input: cafeHourly.CafeInput, row: Array<{ x: number; draft: ScenarioDraft | null }>): Array<{ x: number; p10: number; p50: number; p90: number }> {
+  const out: Array<{ x: number; p10: number; p50: number; p90: number }> = [];
+  for (const { x, draft } of row) {
+    if (!draft) {
+      out.push({ x, p10: 0, p50: 0, p90: 0 });
       continue;
     }
-    const run = runOnInput(input, { kind: "price", changes: [{ kind: "set_price", percent, scope, sharePercent }] }, "price curve");
-    if (!run.ok) return { ok: false, error: "failed" };
+    const run = runOnInput(input, draft, "chart");
+    if (!run.ok) continue;
     const d = run.result.delta.operatingProfit!;
-    unit = d.unit;
-    points.push({ percent, p10: d.p10, p50: d.p50, p90: d.p90 });
+    out.push({ x, p10: d.p10, p50: d.p50, p90: d.p90 });
   }
-  return { ok: true, scope, sharePercent, unit, points };
+  return out;
 }
 
-export async function priceCurve(store: Store, scope: "all" | "part", sharePercent: number, percents: number[]): Promise<PriceCurve> {
+/** Load the owner's profile, let `build` lay out the row from today's week, run it. */
+export async function chartCurve(
+  store: Store,
+  build: (week: DayToday[]) => Array<{ x: number; draft: ScenarioDraft | null }> | null,
+): Promise<{ ok: true; currency: string; points: Array<{ x: number; p10: number; p50: number; p90: number }> } | { ok: false }> {
   const r = await loadInput(store);
-  if (!r.ok) return r;
-  return priceCurveOnInput(r.input, scope, sharePercent, percents);
+  if (!r.ok) return { ok: false };
+  const row = build(weekToday(r.input));
+  if (!row) return { ok: false };
+  try {
+    return { ok: true, currency: r.biz.currency, points: curveOnInput(r.input, row) };
+  } catch {
+    return { ok: false };
+  }
 }

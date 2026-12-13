@@ -950,6 +950,17 @@ export const et: Dict = {
     } as Record<string, string>,
     flagged: "Mõnda selle vastuse numbrit ei saanud sinu andmetega kontrollida. Need on märgitud: ära neile toetu.",
     revised: "Esimeses mustandis oli numbreid, mida ei saanud kontrollida, seega kirjutati see ümber.",
+    outcome: {
+      title: "Mis võiks juhtuda sinu nädala kasumiga",
+      up: "Kasum suurem {p}% simuleeritud nädalatest",
+      likely: "Kõige tõenäolisem {v}",
+      none: "Muutust pole",
+      less: "Väiksema kasumiga nädalad",
+      more: "Suurema kasumiga nädalad",
+      range: "8 simuleeritud nädalat 10-st: {lo} kuni {hi}",
+      note: "Iga tulp loeb simuleeritud nädalaid (kokku {runs}) nädala kasumi muutusega võrreldes tänasega, sinu numbrite ja meie eelduste põhjal. Simulatsioon, mitte ennustus.",
+      aria: "Graafik: simuleeritud nädala kasumi muutus. Kõige tõenäolisem {v}; 8 simuleeritud nädalat 10-st vahemikus {lo} kuni {hi}; kasum suurem {p}% neist.",
+    },
     chart: {
       title: "Mida teised hinnamuutused võiksid teha",
       titlePart: "Hinnad osal menüüst ({share}% müügist): mida teised muutused võiksid teha",

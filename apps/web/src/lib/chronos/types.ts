@@ -88,17 +88,38 @@ export interface SourcesUsed {
 }
 
 /**
- * A price curve for the answer: the same price change at a row of sizes, every point straight from the engine
- * (never from the model's text). Weekly profit change against today, p10 to p90 with the most likely in between.
+ * A chart for the answer: the same change at a row of sizes, every point straight from the engine (never from
+ * the model's text). Weekly profit change against today, p10 to p90 with the most likely in between.
+ * x is the price change in percent. The kind leaves room for other axes later.
  */
-export interface PriceChartData {
-  scope: "all" | "part";
-  /** For scope "part": share of today's sales the repriced items make up, in percent. */
-  sharePercent: number;
+export interface ChronosChart {
+  kind: "price";
+  /** price only. */
+  scope?: "all" | "part";
+  sharePercent?: number;
   currency: string;
-  points: Array<{ percent: number; p10: number; p50: number; p90: number }>;
-  /** The price changes this answer is about, marked on the chart. */
-  discussed: Array<{ percent: number; simulationId: string; name: string }>;
+  /** Where today sits on x; null when the day is closed today. */
+  today: number | null;
+  points: Array<{ x: number; p10: number; p50: number; p90: number }>;
+  /** The changes this answer is about, marked on the chart. */
+  discussed: Array<{ x: number; simulationId: string; name: string }>;
+}
+
+/**
+ * "What happens", drawn: how the weekly profit change spread over the simulated weeks of one simulation.
+ * The same engine run as the answer's numbers; the bars are counts of runs, nothing smoothed or invented.
+ */
+export interface OutcomeChart {
+  simulationId: string;
+  name: string;
+  currency: string;
+  p10: number;
+  p50: number;
+  p90: number;
+  /** Share of simulated weeks where profit was higher, 0–1. */
+  chanceUp: number;
+  runs: number;
+  bins: Array<{ from: number; to: number; runs: number }>;
 }
 
 export interface NumberFlag {
@@ -124,6 +145,8 @@ export type ChronosReply =
       model: string;
       followUps: string[];
       /** Set when the answer is about a price change. */
-      chart: PriceChartData | null;
+      chart: ChronosChart | null;
+      /** Set when the answer is about one simulation: the spread of its simulated weeks. */
+      outcome: OutcomeChart | null;
     }
   | { ok: false; error: "signed_out" | "no_business" | "not_cafe" | "empty" | "too_long" | "provider_failed" | "refused" | "daily_limit" };
