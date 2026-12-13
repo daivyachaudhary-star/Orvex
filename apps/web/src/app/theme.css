@@ -17,7 +17,7 @@
   --accent-bright: #6fd3b8;
   --accent-soft: rgb(11 102 82 / 0.13);
   --on-accent: #f3fbf8;
-  --accent-ink: var(--accent);
+  --accent-ink: #08493b;
 
   /* Main action: a dark brown pill in light mode, a cream pill in dark mode. */
   --primary: #2a201c;
@@ -29,7 +29,7 @@
   --card: rgb(252 245 236 / 0.58);
   --card-solid: #f3e7da;
   --muted: rgb(255 250 244 / 0.42);
-  --muted-foreground: #463830;
+  --muted-foreground: #2a1f19;
   --border: rgb(74 49 33 / 0.13);
   --border-strong: rgb(74 49 33 / 0.22);
   --ring: #194b48;
@@ -57,7 +57,7 @@
   --hero-bg: rgb(43 31 27 / 0.82);
   --hero-ink: #fff4e6;
   --hero-muted: #e4d2c2;
-  --hero-faint: #bfa999;
+  --hero-faint: #cdb8a8;
   --hero-eyebrow: #f2c9a4;
   --hero-good: #75dac0;
 
@@ -67,18 +67,18 @@
   --glowcard-top: #1c1411;
   --glowcard-mid: #241a16;
   --tone-better: #4fd1ad;
-  --tone-worse: #ff7a59;
+  --tone-worse: #ff9478;
   --tone-unsure: #e0b25c;
   --orb: radial-gradient(circle at 32% 30%, #fff7ea, #f2c9a4 35%, #75dac0 70%, #0b6652);
 
   /* Provenance colours: one per source, used on every badge. */
-  --src-verified: #0f5a33;
+  --src-verified: #0a4426;
   --src-verified-bg: rgb(29 119 69 / 0.13);
-  --src-user: #08503f;
+  --src-user: #063d30;
   --src-user-bg: var(--accent-soft);
-  --src-default: #744300;
+  --src-default: #5a3200;
   --src-default-bg: rgb(190 120 20 / 0.15);
-  --src-simulated: #4a3796;
+  --src-simulated: #3b2b7a;
   --src-simulated-bg: rgb(83 64 168 / 0.12);
 
   --radius-card: 24px;
@@ -208,7 +208,7 @@
    4.5:1 on the glass. */
 [data-theme="silver"] {
   --accent: #f2c200;
-  --accent-ink: #6f5300;
+  --accent-ink: #574100;
   --accent-deep: #2a2d33;
   --accent-strong: #d9ad00;
   --accent-bright: #ffd84a;
@@ -224,7 +224,7 @@
   --card: rgb(246 247 249 / 0.6);
   --card-solid: #e8eaed;
   --muted: rgb(255 255 255 / 0.45);
-  --muted-foreground: #3d424a;
+  --muted-foreground: #2a2e34;
   --border: rgb(30 34 40 / 0.12);
   --border-strong: rgb(30 34 40 / 0.22);
   --ring: #1a1c20;
@@ -261,13 +261,13 @@
   --tone-unsure: #ffd84a;
   --orb: radial-gradient(circle at 32% 30%, #ffffff, #d7dbe0 35%, #ffd84a 70%, #8a6a00);
 
-  --src-verified: #0f5a33;
+  --src-verified: #0a4426;
   --src-verified-bg: rgb(29 119 69 / 0.13);
-  --src-user: #6f5300;
+  --src-user: #574100;
   --src-user-bg: rgb(242 194 0 / 0.2);
-  --src-default: #7a4200;
+  --src-default: #5a3000;
   --src-default-bg: rgb(220 120 20 / 0.14);
-  --src-simulated: #4a3796;
+  --src-simulated: #3b2b7a;
   --src-simulated-bg: rgb(83 64 168 / 0.12);
 }
 
