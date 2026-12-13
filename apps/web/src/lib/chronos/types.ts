@@ -144,8 +144,8 @@ export type ChronosReply =
       allowed: number[];
       mode: "builtin" | "llm";
       model: string;
-      /** True when the AI failed or ran out of time and the built-in model answered instead. */
-      fallback?: boolean;
+      /** Set when the built-in model answered instead of the AI: it failed or was slow, or today's AI questions are used up. */
+      fallback?: "failed" | "limit";
       followUps: string[];
       /** Set when the answer is about a price change. */
       chart: ChronosChart | null;

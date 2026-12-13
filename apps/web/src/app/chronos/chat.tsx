@@ -30,7 +30,7 @@ type Msg =
       allowed: number[];
       mode: "builtin" | "llm";
       model: string;
-      fallback?: boolean;
+      fallback?: "failed" | "limit";
       followUps: string[];
       sims: SimRef[];
       chart: ChronosChart | null;
@@ -177,7 +177,7 @@ export function Chat({ t, lang, mode, modelLabel, initialQuestion = "" }: { t: D
               {m.fallback && (
                 <p className="flex items-start gap-2 rounded-[10px] bg-[var(--src-default-bg)] px-3 py-2 text-[13px] font-semibold text-[var(--src-default)]">
                   <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                  {c.fallback}
+                  {m.fallback === "limit" ? c.fallbackLimit : c.fallback}
                 </p>
               )}
               {m.flags.length > 0 && (

@@ -17,6 +17,7 @@ type Intent =
   | { kind: "profile" }
   | { kind: "change" }
   | { kind: "detail" }
+  | { kind: "pushBack" }
   | { kind: "decide" }
   | { kind: "compare" }
   | { kind: "ideas" }
@@ -30,6 +31,14 @@ const has = (s: string, words: string[]) => words.some((w) => s.includes(w));
 const W = {
   decide: ["decide", "decided", "log it", "log this", "record it", "record this", "go ahead", "otsus", "otsusta", "salvesta", "решил", "решение", "запиш", "сохрани"],
   detail: ["detail", "why", "explain", "break it down", "üksikasj", "miks", "selgita", "подробн", "почему", "объясни"],
+  /** Push-back on the last answer: "how does my profit go down if I don't pay them?" Explain it, don't rerun it. */
+  pushBack: [
+    "how come", "how does my profit", "how is my profit", "how can my profit", "how can profit", "how does profit", "how is that", "how is it",
+    "go down", "goes down", "going down", "went down", "doesn't make sense", "does not make sense", "dont understand", "don't understand",
+    "don't have to pay", "dont have to pay", "dont hav to pay", "not paying", "but i save", "but i don", "but i dont", "but i hdont", "but if",
+    "kuidas nii", "kuidas mu kasum", "kuidas kasum", "läheb alla", "langeb", "ei saa aru", "ei pea maksma", "aga ma ", "aga kui",
+    "как так", "как моя прибыль", "как прибыль", "падает", "снижается", "не понимаю", "не нужно платить", "не надо платить", "но я ", "но если",
+  ],
   compare: ["compare", "comparison", "versus", " vs", "side by side", "which is better", "võrdle", "kumb on parem", "сравн", "что лучше"],
   ideas: ["improve", "opportunit", "idea", "what should i", "what could i", "make more money", "earn more", "best change", "parand", "võimalus", "mida ma võiksin", "mida teha", "rohkem teenida", "улучш", "возможност", "иде", "что мне сделать", "больше заработ"],
   decisions: ["my decisions", "past decisions", "decision log", "previous decisions", "how did", "turn out", "turned out", "predicted vs", "otsused", "otsuseid", "otsuste", "kuidas läks", "решения", "решений", "как прошл", "журнал"],
@@ -57,6 +66,7 @@ function intent(raw: string): Intent {
   if (has(s, W.noData)) return { kind: "noData" };
   if (has(s, W.ideas)) return { kind: "ideas" };
   if (has(s, W.detail)) return { kind: "detail" };
+  if (has(s, W.pushBack)) return { kind: "pushBack" };
   if (has(s, W.profile)) return { kind: "profile" };
   if (has(s, W.help)) return { kind: "help" };
   return { kind: "change" };
@@ -120,9 +130,11 @@ export function builtinModel(): ChatModel {
       const b = t.chronos.builtin;
       const f = b.followUps;
       const text = lastUserText(turns);
-      const ask = intent(text);
-      const done = resultsThisTurn(turns);
+      let ask = intent(text);
       const sims = simIds(turns);
+      // A push-back with nothing run yet is a change question ("but if I close earlier?").
+      if (ask.kind === "pushBack") ask = sims.length ? { kind: "detail" } : { kind: "change" };
+      const done = resultsThisTurn(turns);
       const say = (out: string, followUps: string[] = []) => ({ text: out, toolCalls: [], stop: "end" as const, followUps });
       const use = (c: ToolCall) => ({ text: "", toolCalls: [c], stop: "tool_use" as const });
       const locale = LOCALE[lang];
@@ -259,20 +271,44 @@ export function builtinModel(): ChatModel {
         return say(parts.join("\n\n"), follow);
       }
 
+      /**
+       * The trade-off behind a result in plain words: wages against the customers lost or won, food cost,
+       * running cost, and the total. Every number is a metric of the result.
+       */
+      const explain = (o: any, c: string): string => {
+        const ch = (k: string): number => (o.metrics as Array<{ metric: string; change: { p50: number } }>).find((m) => m.metric === k)?.change.p50 ?? 0;
+        const profit = ch("operatingProfit");
+        const labour = ch("labourCost");
+        const revenue = ch("revenue");
+        const food = ch("foodCost");
+        const running = ch("runningCost");
+        const lost = ch("coversLostToCapacity") + ch("coversLostToClosedHours");
+        const hours = ch("staffHours");
+        const e = b.explain;
+        const lines: string[] = [fill(profit < 0 ? e.headDown : profit > 0 ? e.headUp : e.headFlat, { name: o.name })];
+        if (Math.round(labour)) lines.push(fill(labour < 0 ? e.wagesSaved : e.wagesMore, { v: signed(-labour, c), hours: n(hours) }));
+        if (Math.round(revenue)) lines.push(fill(revenue < 0 ? (Math.round(lost) > 0 ? e.salesLostCustomers : e.salesLost) : Math.round(lost) < 0 ? e.salesWonCustomers : e.salesWon, { v: signed(revenue, c), n: n(lost) }));
+        if (Math.round(food)) lines.push(fill(e.food, { v: signed(-food, c) }));
+        if (Math.round(running)) lines.push(fill(e.running, { v: signed(-running, c) }));
+        lines.push(fill(e.total, { v: signed(profit, c) }));
+        if (labour < 0 && revenue < 0) lines.push(e.staffCut);
+        return lines.join("\n");
+      };
+
       if (r.name === "get_result") {
         const c = cur(o.metrics[0]?.change.unit);
         const KEYS = ["operatingProfit", "revenue", "labourCost", "coversServed", "coversLostToCapacity", "coversLostToClosedHours", "staffHours"];
         const rows = (o.metrics as Array<{ metric: string; today: { p50: number; unit: string }; withChange: { p50: number }; change: { p50: number; p10: number; p90: number; unit: string } }>)
           .filter((m) => KEYS.includes(m.metric) && (m.change.p50 !== 0 || m.metric === "operatingProfit"))
           .map((m) => {
-            const money = m.change.unit.includes("/") || m.metric === "operatingProfit" || m.metric === "revenue" || m.metric === "labourCost";
+            const money = (!!c && m.change.unit.startsWith(`${c}/`)) || m.metric === "operatingProfit" || m.metric === "revenue" || m.metric === "labourCost";
             const u = money ? c : "";
             return fill(b.detail.row, { metric: t.simulate.result.metrics[m.metric] ?? m.metric, today: `${n(m.today.p50)} ${u}`.trim(), with: `${n(m.withChange.p50)} ${u}`.trim(), change: signed(m.change.p50, u) });
           });
         const own = (o.assumptions as Array<{ key: string; source: string }>).filter((a) => a.source !== "default").map((a) => nameOf(a.key));
         const assumed = (o.assumptions as Array<{ key: string; source: string }>).filter((a) => a.source === "default").map((a) => nameOf(a.key));
         const drivers = (o.drivers as Array<{ key: string; profitChangeAtLow: number; profitChangeAtHigh: number }>).slice(0, 2).map((d) => fill(b.detail.driverRow, { name: nameOf(d.key), low: signed(d.profitChangeAtLow, c), high: signed(d.profitChangeAtHigh, c) }));
-        const parts = [fill(b.detail.head, { name: o.name }), rows.join("\n")];
+        const parts = [explain(o, c), fill(b.detail.head, { name: o.name }), rows.join("\n")].filter(Boolean);
         if (drivers.length) parts.push(`${b.detail.drivers}\n${drivers.join("\n")}`);
         if (own.length) parts.push(fill(b.sim.mine, { list: [...new Set(own)].join(", ") }));
         if (assumed.length) parts.push(fill(b.sim.assumed, { list: [...new Set(assumed)].join(", ") }));
