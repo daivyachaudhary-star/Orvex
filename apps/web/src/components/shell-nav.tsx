@@ -2,8 +2,9 @@
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Building2, ChefHat, FlaskConical, Home, NotebookPen, PanelLeftClose, PanelLeftOpen, Receipt, Sparkles, type LucideIcon } from "lucide-react";
+import { Building2, ChefHat, FlaskConical, Home, LogOut, NotebookPen, PanelLeftClose, PanelLeftOpen, Receipt, Sparkles, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { signOut } from "@/app/auth/actions";
 
 export type NavKey = "home" | "profile" | "menu" | "sales" | "simulate" | "decisions" | "chronos";
 type Item = { key: NavKey; href: string; label: string; short?: string };
@@ -65,7 +66,20 @@ export type SideItem = Item & { hint: string };
  * Collapses to icons only; the choice is remembered in this browser. Phones use the bottom dock instead.
  * Cards are translucent without their own blur, so the column stays cheap to scroll.
  */
-export function Sidebar({ items, label, collapseLabel, expandLabel }: { items: SideItem[]; label: string; collapseLabel: string; expandLabel: string }) {
+export function Sidebar({
+  items,
+  label,
+  collapseLabel,
+  expandLabel,
+  signOutLabel,
+}: {
+  items: SideItem[];
+  label: string;
+  collapseLabel: string;
+  expandLabel: string;
+  /** Shown only to a signed-in owner. */
+  signOutLabel?: string;
+}) {
   const path = usePathname();
   const [small, setSmall] = useState(false);
   useEffect(() => {
@@ -124,6 +138,39 @@ export function Sidebar({ items, label, collapseLabel, expandLabel }: { items: S
       >
         {small ? <PanelLeftOpen className="h-4 w-4" aria-hidden /> : <PanelLeftClose className="h-4 w-4" aria-hidden />}
       </button>
+      {signOutLabel && (
+        <form action={signOut} className="mt-2.5">
+          <button
+            type="submit"
+            title={small ? signOutLabel : undefined}
+            aria-label={small ? signOutLabel : undefined}
+            className={cn(
+              "glass flex h-11 w-full items-center gap-3 rounded-[14px] text-[13.5px] font-extrabold text-muted-foreground hover:text-foreground",
+              small ? "justify-center" : "px-3.5",
+            )}
+          >
+            <LogOut className="h-4 w-4 shrink-0" aria-hidden />
+            {!small && <span className="truncate">{signOutLabel}</span>}
+          </button>
+        </form>
+      )}
     </nav>
+  );
+}
+
+/** Log out in the top bar, for phones and tablets, where the sidebar is hidden. */
+export function SignOutButton({ label, className }: { label: string; className?: string }) {
+  return (
+    <form action={signOut} className={className}>
+      <button
+        type="submit"
+        title={label}
+        aria-label={label}
+        className="flex h-9 items-center gap-1.5 rounded-full bg-muted px-2.5 text-[12px] font-extrabold text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)] hover:text-foreground"
+      >
+        <LogOut className="h-4 w-4" aria-hidden />
+        <span className="hidden sm:inline">{label}</span>
+      </button>
+    </form>
   );
 }

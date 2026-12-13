@@ -10,7 +10,7 @@ import { LanguageSwitcher, ThemePicker } from "@/components/preferences";
 import { parseTheme, themeAttrs, THEME_COOKIE } from "@/lib/theme";
 import { LEGAL_DOCS } from "@/legal/types";
 import { Search } from "lucide-react";
-import { Dock, Sidebar } from "@/components/shell-nav";
+import { Dock, Sidebar, SignOutButton } from "@/components/shell-nav";
 
 const manrope = Manrope({ subsets: ["latin", "latin-ext", "cyrillic"], variable: "--font-manrope", display: "swap" });
 
@@ -18,8 +18,12 @@ export const metadata: Metadata = { title: "Orvex", description: "Explore your b
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const { lang, t } = await getI18n();
-  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
+  const jar = await cookies();
+  const theme = parseTheme(jar.get(THEME_COOKIE)?.value);
   const attrs = themeAttrs(theme);
+  // Shows "Log out" when a Supabase session cookie is present. Checked from the cookie, not the auth server,
+  // so the layout adds no network call to every page. Demo mode has no accounts, so nothing to log out of.
+  const signedIn = !isDemoMode() && jar.getAll().some((c) => /^sb-.+-auth-token(\.\d+)?$/.test(c.name));
   const names = Object.fromEntries(LANGS.map((l) => [l, getDict(l).langName])) as Record<Lang, string>;
   return (
     <html lang={lang} className={`${manrope.variable} ${attrs.className}`} data-theme={attrs.dataTheme}>
@@ -50,6 +54,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <div className="flex shrink-0 items-center gap-1.5">
               <LanguageSwitcher lang={lang} label={t.common.language} names={names} />
               <ThemePicker theme={theme} label={t.common.theme} names={t.common.themes} />
+              {signedIn && <SignOutButton label={t.common.signOut} className="lg:hidden" />}
             </div>
           </header>
 
@@ -58,6 +63,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               label={t.common.navMain}
               collapseLabel={t.common.sidebarCollapse}
               expandLabel={t.common.sidebarExpand}
+              signOutLabel={signedIn ? t.common.signOut : undefined}
               items={[
                 { key: "home", href: "/", label: t.common.home, hint: t.common.side.home },
                 { key: "profile", href: "/profile", label: t.profile.title, hint: t.common.side.profile },
