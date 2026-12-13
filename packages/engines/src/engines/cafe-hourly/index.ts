@@ -8,6 +8,7 @@ import {
   SERVICE_KEYS,
   priceFactors,
   resolvePricing,
+  resolveOwner,
   buildPlan,
   evaluateWeek,
   resolveParams,
@@ -23,7 +24,7 @@ import { CafeInputSchema, CafeScenarioSchema, WEEKDAYS, type CafeInput, type Caf
 
 export const ENGINE_ID = "cafe-hourly";
 /** Bump on any change that can move a number. Stored with every result. */
-export const ENGINE_VERSION = "0.3.0";
+export const ENGINE_VERSION = "0.4.0";
 export const DEFAULT_SEED = 20261211;
 export const DEFAULT_RUNS = 2000;
 
@@ -45,10 +46,29 @@ export interface PricingDetail {
   elasticitySource: "verified" | "user_provided" | "default";
 }
 
+/** What taking the owner off the floor trades: cash against the owner's own hours (v0.4.0). */
+export interface OwnerDetail {
+  /** Owner hours a week given back, at the most-likely value of everything else. */
+  hoursFreed: number;
+  /** "hire" = a paid person takes over, "none" = nobody does, "mixed" = both kinds of change. */
+  cover: "hire" | "none" | "mixed";
+  /** Weekly operating-profit change at most-likely values, no noise. Negative = the change costs cash. */
+  cashChangeLikely: number;
+  /**
+   * The hour value at which the change breaks even: −cashChangeLikely ÷ hoursFreed. Above it, the hours back are
+   * worth more to the owner than the cash they cost. 0 when the change does not cost cash. Null when no hours are freed.
+   */
+  breakEvenHourValue: number | null;
+  hourValue: Range;
+  hourValueSource: "verified" | "user_provided" | "default";
+}
+
 export interface CafeDetail {
   period: "week";
   /** Present only for scenarios with a price change. */
   pricing?: PricingDetail;
+  /** Present only for scenarios that take the owner off the floor. */
+  owner?: OwnerDetail;
   /** Hour-by-hour view at the most-likely value of every assumption, no random noise. Not a percentile. */
   hourlyAtMostLikely: { basis: "most_likely_assumptions"; baseline: HourRow[]; scenario: HourRow[] };
 }
@@ -69,6 +89,9 @@ const METRICS: Array<{ key: keyof WeekTotals; unit: (cur: string) => string; dp?
   { key: "avgSpendPerCover", unit: (c) => `${c}/cover` },
   { key: "openHours", unit: () => "hours/week", dp: 0 },
   { key: "staffHours", unit: () => "staff-hours/week", dp: 0 },
+  { key: "ownerHoursFreed", unit: () => "hours/week", dp: 0 },
+  { key: "ownerTimeValue", unit: (c) => `${c}/week` },
+  { key: "profitWithOwnerTime", unit: (c) => `${c}/week` },
 ];
 
 const HEADLINE: keyof WeekTotals = "operatingProfit";
@@ -78,10 +101,10 @@ function mostLikelyDraw(p: ResolvedParams, plan: WeekPlan): Draw {
   const newHourOwn = new Map<string, number>();
   for (const [k, nh] of plan.newHours) if (nh.ownEstimate) newHourOwn.set(k, nh.ownEstimate.mode);
   const price = p.pricing ? { elasticity: p.pricing.elasticity.mode, salesShare: p.pricing.salesShare.mode } : undefined;
-  return { ...d, noise: null, newHourOwn, ...(price ? { price } : {}) };
+  return { ...d, noise: null, newHourOwn, ...(price ? { price } : {}), ...(p.owner ? { ownerHourValue: p.owner.hourValue.mode } : {}) };
 }
 
-function randomDraw(rng: () => number, serviceRng: () => number, p: ResolvedParams, plan: WeekPlan): Draw {
+function randomDraw(rng: () => number, serviceRng: () => number, ownerRng: () => number, p: ResolvedParams, plan: WeekPlan): Draw {
   const service = SERVICE_KEYS as readonly string[];
   const d = Object.fromEntries(
     UNCERTAIN_KEYS.filter((k) => !service.includes(k)).map((k) => [k, sampleTriangular(rng, p.ranges[k])]),
@@ -95,7 +118,9 @@ function randomDraw(rng: () => number, serviceRng: () => number, p: ResolvedPara
     : undefined;
   // Service-quality draws (v0.3.0) come from their own stream, so every other draw matches v0.2.0 for the same seed.
   for (const k of SERVICE_KEYS) d[k] = sampleTriangular(serviceRng, p.ranges[k]);
-  return { ...d, noise, newHourOwn, ...(price ? { price } : {}) };
+  // The owner's hour value (v0.4.0) has its own stream too: other draws stay as in v0.3.0.
+  const ownerHourValue = p.owner ? sampleTriangular(ownerRng, p.owner.hourValue) : undefined;
+  return { ...d, noise, newHourOwn, ...(price ? { price } : {}), ...(ownerHourValue !== undefined ? { ownerHourValue } : {}) };
 }
 
 /** One-at-a-time swing: each uncertain assumption at low and high, others at most-likely, no noise. */
@@ -153,19 +178,21 @@ export function simulateCafe(rawInput: unknown, rawScenario: unknown, options: R
   const cur = input.business.currency;
   const p = resolveParams(input);
   resolvePricing(input, scenario, p);
+  resolveOwner(input, scenario, p);
   const plan = buildPlan(input, scenario, p.minStaffWhenOpen);
   const hasChanges = scenario.changes.length > 0;
 
   // Paired Monte Carlo: baseline and scenario see the same draws, so the delta is the effect of the change alone.
   const rng = createRng(seed);
   const serviceRng = createRng((seed ^ 0x5eed5) >>> 0);
+  const ownerRng = createRng((seed ^ 0x0a11ce) >>> 0);
   const series = {
     baseline: Object.fromEntries(METRICS.map((m) => [m.key, [] as number[]])) as Record<keyof WeekTotals, number[]>,
     scenario: Object.fromEntries(METRICS.map((m) => [m.key, [] as number[]])) as Record<keyof WeekTotals, number[]>,
     delta: Object.fromEntries(METRICS.map((m) => [m.key, [] as number[]])) as Record<keyof WeekTotals, number[]>,
   };
   for (let r = 0; r < runs; r++) {
-    const draw = randomDraw(rng, serviceRng, p, plan);
+    const draw = randomDraw(rng, serviceRng, ownerRng, p, plan);
     const b = evaluateWeek(plan, "baseline", p, draw).totals;
     const s = hasChanges ? evaluateWeek(plan, "scenario", p, draw).totals : b;
     for (const m of METRICS) {
@@ -192,7 +219,8 @@ export function simulateCafe(rawInput: unknown, rawScenario: unknown, options: R
         "This cut saves wages with no lost sales in the model. The model counts serving speed and queues, but not prep, cleaning or breaks. Check those with the owner before trusting the saving.",
     });
   const serviceGuess = p.assumptions.find((a) => a.key === "slowServiceLoss")?.source === "default";
-  if (cutsStaff && staffDelta < 0 && serviceGuess && delta.coversLostToWaits!.p50 >= 1)
+  const ownerLeavesAlone = scenario.changes.some((c) => c.kind === "owner_off" && c.cover === "none");
+  if ((cutsStaff || ownerLeavesAlone) && staffDelta < 0 && serviceGuess && delta.coversLostToWaits!.p50 >= 1)
     warnings.push({
       code: "SERVICE_LOSS_ASSUMED",
       severity: "caution",
@@ -201,6 +229,8 @@ export function simulateCafe(rawInput: unknown, rawScenario: unknown, options: R
     });
 
   const pricing = p.pricing ? pricingDetail(plan, p, central, scenario) : undefined;
+  const owner = p.owner ? ownerDetail(plan, p, central, scenario) : undefined;
+  if (owner) warnings.push(...ownerWarnings(owner, scenario, cur));
   if (p.pricing) warnings.push(...pricingWarnings(p, input));
 
   let verdict = verdictFor(delta[HEADLINE]!, hasChanges, (options.materialityShare ?? 0.005) * baselinePack.revenue!.p50);
@@ -241,6 +271,7 @@ export function simulateCafe(rawInput: unknown, rawScenario: unknown, options: R
     detail: {
       period: "week",
       ...(pricing ? { pricing } : {}),
+      ...(owner ? { owner } : {}),
       hourlyAtMostLikely: {
         basis: "most_likely_assumptions",
         baseline: evaluateWeek(plan, "baseline", p, central, true).rows,
@@ -306,6 +337,47 @@ function pricingDetail(plan: WeekPlan, p: ResolvedParams, central: Draw, scenari
     breakEvenItemsSoldChange: breakEven === null ? null : items(breakEven),
     elasticitySource,
   };
+}
+
+function ownerDetail(plan: WeekPlan, p: ResolvedParams, central: Draw, scenario: CafeScenario): OwnerDetail {
+  const s = evaluateWeek(plan, "scenario", p, central).totals;
+  const b = evaluateWeek(plan, "baseline", p, central).totals;
+  const cash = s.operatingProfit - b.operatingProfit;
+  const hours = s.ownerHoursFreed;
+  const covers = new Set(scenario.changes.flatMap((c) => (c.kind === "owner_off" ? [c.cover] : [])));
+  return {
+    hoursFreed: hours,
+    cover: covers.size > 1 ? "mixed" : ([...covers][0] as "hire" | "none"),
+    cashChangeLikely: r2(cash),
+    breakEvenHourValue: hours > 0 ? r2(Math.max(0, -cash) / hours) : null,
+    hourValue: p.owner!.hourValue,
+    hourValueSource: p.assumptions.find((a) => a.key === "ownerHourValue")!.source,
+  };
+}
+
+function ownerWarnings(o: OwnerDetail, scenario: CafeScenario, cur: string): Warning[] {
+  const out: Warning[] = [];
+  if (o.hoursFreed > 0 && o.breakEvenHourValue !== null && o.breakEvenHourValue > 0)
+    out.push({
+      code: "OWNER_TIME_TRADE",
+      severity: "info",
+      message: `This buys back ${o.hoursFreed} hours of your time a week. It is worth the money only if an hour of your time is worth more than ${o.breakEvenHourValue} ${cur} to you.`,
+      params: { count: o.hoursFreed, value: o.breakEvenHourValue },
+    });
+  if (o.hourValueSource === "default")
+    out.push({
+      code: "OWNER_VALUE_ASSUMED",
+      severity: "caution",
+      message: "What an hour of your time is worth is our guess, tied to what a staff hour costs. Only you know it: set your own number.",
+    });
+  if (scenario.changes.some((c) => c.kind === "owner_off" && c.cover === "hire"))
+    out.push({
+      code: "OWNER_HIRE_NOT_COUNTED",
+      severity: "caution",
+      message:
+        "Not counted: time to find and train the new person, a new person serving slower at first, sick days, and minimum shift lengths in a contract. The model also assumes the new person serves as fast as you do.",
+    });
+  return out;
 }
 
 function pricingWarnings(p: ResolvedParams, input: CafeInput): Warning[] {

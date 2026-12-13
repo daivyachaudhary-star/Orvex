@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { AlertTriangle, FlaskConical, Info, OctagonAlert } from "lucide-react";
+import { AlertTriangle, Clock, FlaskConical, Info, OctagonAlert } from "lucide-react";
 import type { AssumptionRecord, Range, SimulatedRange, Slot, Warning } from "@platform/engines";
 import { fill, type Dict, type Lang } from "@/i18n";
 import { ASSUMPTION_KIND, makeFmt, type Fmt } from "@/lib/simulate/fmt";
@@ -28,7 +28,12 @@ const METRICS: Array<{ key: string; kind: "money" | "count" | "share" | "hours";
   { key: "coversLostToClosedHours", kind: "count", good: "down" },
   { key: "openHours", kind: "hours", good: "none" },
   { key: "staffHours", kind: "hours", good: "none" },
+  // Only for changes to the owner's own time.
+  { key: "ownerHoursFreed", kind: "hours", good: "up" },
+  { key: "ownerTimeValue", kind: "money", good: "up" },
+  { key: "profitWithOwnerTime", kind: "money", good: "up" },
 ];
+const OWNER_METRICS = new Set(["ownerHoursFreed", "ownerTimeValue", "profitWithOwnerTime"]);
 
 export function Results({ t, lang, currency, name, res, sample = false }: { t: Dict; lang: Lang; currency: string; name: string; res: Ok; sample?: boolean }) {
   const r = res.result;
@@ -54,6 +59,7 @@ export function Results({ t, lang, currency, name, res, sample = false }: { t: D
 
       {r.warnings.length > 0 && <WarningsCard t={t} warnings={r.warnings} f={f} />}
       {r.detail.pricing && <PricingCard t={t} res={res} f={f} />}
+      {r.detail.owner && <OwnerCard t={t} res={res} f={f} sample={sample} />}
 
       <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
         <Card>
@@ -75,6 +81,7 @@ export function Results({ t, lang, currency, name, res, sample = false }: { t: D
                   const sc = r.scenario[m.key];
                   const dl = r.delta[m.key];
                   if (!b || !sc || !dl) return null;
+                  if (OWNER_METRICS.has(m.key) && !r.detail.owner) return null;
                   const tone = toneFor(dl.p50, m.good, m.kind === "money" ? 0.5 : m.kind === "share" ? 0.0005 : 0.5);
                   return (
                     <tr key={m.key} className={m.key === "operatingProfit" ? "font-bold" : ""}>
@@ -182,6 +189,7 @@ function warningText(t: Dict, w: Warning, f: Fmt): string {
     slots: slotsText(t, p.slots),
     day: p.day ? (s.dayNames[p.day as keyof typeof s.dayNames] ?? p.day) : "",
     hours: (p.hours ?? []).map((h) => `${String(h).padStart(2, "0")}:00`).join(", "),
+    value: p.value !== undefined ? f.money(p.value) : "",
   });
 }
 
@@ -267,7 +275,7 @@ function HourlyCard({ t, res, f }: { t: Dict; res: Ok; f: Fmt }) {
   for (const k of new Set([...before.keys(), ...after.keys()])) {
     const a = before.get(k);
     const b = after.get(k);
-    if (a && b && a.open === b.open && a.staff === b.staff) continue;
+    if (a && b && a.open === b.open && a.staff === b.staff && a.labourCost === b.labourCost) continue;
     const [day, hour] = k.split(":") as [string, string];
     const cells = line(a, b);
     const sig = `${hour}|${cells.join("|")}`;
@@ -359,6 +367,40 @@ function PricingCard({ t, res, f }: { t: Dict; res: Ok; f: Fmt }) {
           </Link>
         </div>
       </div>
+    </Card>
+  );
+}
+
+function OwnerCard({ t, res, f, sample }: { t: Dict; res: Ok; f: Fmt; sample: boolean }) {
+  const o = t.simulate.owner;
+  const r = res.result;
+  const ow = r.detail.owner!;
+  const cash = r.delta.operatingProfit!;
+  const both = r.delta.profitWithOwnerTime!;
+  const own = ow.hourValueSource !== "default";
+  const range = (x: { p10: number; p50: number; p90: number }) => fill(o.range, { likely: f.money(Math.round(x.p50), true), low: f.money(Math.round(x.p10), true), high: f.money(Math.round(x.p90), true) });
+  return (
+    <Card>
+      <h3 className="flex items-center gap-2 text-[15px] font-extrabold">
+        <Clock className="h-4 w-4 text-accent-ink" aria-hidden /> {o.cardTitle}
+      </h3>
+      <p className="mt-1 text-[14px] leading-relaxed">{fill(o.hoursBack, { n: f.num(ow.hoursFreed) })}</p>
+      <p className="mt-1 text-[14px] leading-relaxed">{fill(o.cash, { range: range(cash) })}</p>
+      <div className="mt-4 rounded-[14px] bg-accent-soft px-4 py-3">
+        <p className="text-[12px] font-extrabold uppercase tracking-[0.06em] text-accent-ink">{o.breakEvenTitle}</p>
+        <p className="mt-1 text-[15px] font-bold leading-snug">
+          {ow.breakEvenHourValue === null ? o.breakEvenNone : ow.breakEvenHourValue > 0 ? fill(o.breakEven, { v: f.money(ow.breakEvenHourValue) }) : o.breakEvenFree}
+        </p>
+      </div>
+      <p className="mt-4 text-[14px] leading-relaxed">
+        {fill(own ? o.valueOwn : o.valueGuess, { low: f.money(ow.hourValue.low), likely: f.money(ow.hourValue.mode), high: f.money(ow.hourValue.high) })}{" "}
+        {fill(o.together, { range: range(both) })}
+      </p>
+      {!sample && (
+        <Link href="/profile/edit/owner_hour_value?from=simulate" className="mt-2 inline-block text-[13.5px] font-bold text-accent-ink hover:underline underline-offset-[3px]">
+          {own ? o.valueUpdate : o.valueEnter}
+        </Link>
+      )}
     </Card>
   );
 }

@@ -16,6 +16,10 @@ export const KNOWN_WARNINGS = [
   "PRICE_VERDICT_HELD_BACK",
   "PRICE_CHANGE_LARGE",
   "PRICE_STEADY_STATE",
+  "OWNER_TIME_TRADE",
+  "OWNER_VALUE_ASSUMED",
+  "OWNER_HIRE_NOT_COUNTED",
+  "OWNER_OFF_NOBODY_ON_SHIFT",
 ] as const;
 export type KnownWarning = (typeof KNOWN_WARNINGS)[number];
 

@@ -157,6 +157,8 @@ export const CAFE_FACT_KEYS = {
   slowServiceLoss: "slow_service_loss",
   /** Result of the owner's own price test: { priceChange, itemsSoldChange } as shares (0.1 = +10%). */
   priceTest: "price_test",
+  /** What one hour of the owner's own time is worth to them, in the business currency. Not cash. */
+  ownerHourValue: "owner_hour_value",
 } as const;
 
 /** How much wider than the point estimate a two-week price test is treated: ±50%. [I'm guessing] on the width. */
@@ -351,6 +353,8 @@ export function cafeFactsToEngineInput(
   if (patience) assumptions.waitPatienceMinutes = { ...prov(patience), value: patience.value as MaybeRange };
   const serviceLoss = byKey.get(K.slowServiceLoss);
   if (serviceLoss) assumptions.slowServiceLoss = { ...prov(serviceLoss), value: serviceLoss.value as MaybeRange };
+  const ownerValue = byKey.get(K.ownerHourValue);
+  if (ownerValue) assumptions.ownerHourValue = { ...prov(ownerValue), value: ownerValue.value as MaybeRange };
   const running = byKey.get(K.runningCostPerOpenHour);
   if (running) input.runningCostPerOpenHour = { ...prov(running), value: running.value as MaybeRange };
   const test = byKey.get(K.priceTest);

@@ -51,6 +51,7 @@ export const EDITABLE: EditableFact[] = [
   { key: K.waitPatienceMinutes, kind: "number", unit: "minutes", schema: z.number().positive().max(60) },
   { key: K.slowServiceLoss, kind: "percent", unit: "share", schema: Percent(0, 100) },
   { key: K.priceTest, kind: "priceTest", unit: "share change", schema: PriceTest },
+  { key: K.ownerHourValue, kind: "money", unit: "CUR/hour", schema: z.number().min(0).max(1_000) },
 ];
 
 export const findEditable = (key: string) => EDITABLE.find((e) => e.key === key);
@@ -63,6 +64,7 @@ export const OPTIONAL_KEYS: string[] = [
   K.slowServiceLoss,
   K.runningCostPerOpenHour,
   K.priceTest,
+  K.ownerHourValue,
 ];
 
 /** Engine assumption or input → the profile fact that sets it. */
@@ -78,6 +80,7 @@ export const ASSUMPTION_FACT: Record<string, string> = {
   runningCostPerOpenHour: K.runningCostPerOpenHour,
   waitPatienceMinutes: K.waitPatienceMinutes,
   slowServiceLoss: K.slowServiceLoss,
+  ownerHourValue: K.ownerHourValue,
   priceElasticity: K.priceTest,
 };
 

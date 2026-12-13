@@ -10,7 +10,7 @@
 import { WEEKDAYS, WEEKDAYS_MON_FRI, WEEKEND, type ChangeDraft, type DayToday, type ScenarioDraft, type Weekday } from "./scenario";
 
 /** Things the reader chose itself. Translation keys under simulate.understand.assumed. */
-export type Assumption = "allOpenDays" | "allDay" | "hoursFromOtherDays" | "drinksShare" | "oneHour" | "onePerson" | "ownerTime";
+export type Assumption = "allOpenDays" | "allDay" | "hoursFromOtherDays" | "drinksShare" | "oneHour" | "onePerson" | "ownerTime" | "ownerAfternoons";
 
 /** Why a sentence wasn't understood. Translation keys under simulate.understand.why. */
 export type NotUnderstood = "empty" | "unknown" | "twoKinds" | "priceNoPercent" | "priceNoDirection" | "staffNoDirection" | "hoursUnclear" | "notOpen" | "nothingChanges";
@@ -44,8 +44,9 @@ const W = {
   earlier: stems("earlier", "sooner", "before", "varem", "varasem", "раньше", "пораньше"),
   later: stems("later", "longer", "hiljem", "kauem", "позже", "позднее", "дольше", "попозже"),
 
-  /** The owner talks about their own time ("so I don't have to be in the shop"): the model doesn't count it. */
-  ownerTime: /(?:i (?:don'?t|do not|wouldn'?t) have to|myself|my own time|be in the shop|in the café|work less|ma ise|ise ei pea|minu aeg|vähem tööl|мне не (?:надо|нужно)|сам(?:а)? не|меньше работать|моё время|мое время)/u,
+  /** The owner talks about their own time ("so I don't have to stay in the shop"): an owner_off change. */
+  ownerTime:
+    /(?:i (?:don'?t|do not|wouldn'?t|won'?t) (?:have|need) to|so i can (?:leave|go|rest|take)|myself|my own time|(?:be|stay|work) (?:in|at) the (?:shop|café|cafe|store)|time off|work less|less time (?:in|at)|instead of me|replace me|ma ise|ise ei pea|ma ei pea|minu aeg|minu asemel|vähem tööl|vähem tööd|saaksin ära|мне не (?:надо|нужно)|сам(?:а)? не|меньше работать|моё время|мое время|вместо меня|чтобы (?:я )?(?:мог|могла) уйти|не (?:быть|сидеть|стоять) в)/u,
   lunch: stems("lunch", "midday", "noon", "lõuna", "обед"),
   afternoon: stems("afternoon", "pärastlõuna", "после обеда", "днём", "днем"),
   morning: stems("morning", "breakfast", "hommik", "утр", "завтрак"),
@@ -205,7 +206,6 @@ function readStaff(s: string, today: DayToday[], assumed: Assumption[]): Underst
     if (has(W.evening, s)) return { from: Math.max(17, d.open), to: d.close };
     return { from: d.open, to: d.close };
   };
-  if (has(W.ownerTime, s)) assumed.push("ownerTime");
   const named = range || has(W.afternoon, s) || has(W.lunch, s) || has(W.morning, s) || has(W.evening, s);
   if (!named) assumed.push("allDay");
 
@@ -224,6 +224,42 @@ function readStaff(s: string, today: DayToday[], assumed: Assumption[]): Underst
   }
   if (!perDay.length) return { ok: false, why: days.some((day) => today.find((x) => x.day === day && isOpen(x))) ? "nothingChanges" : "notOpen" };
   return { ok: true, draft: { kind: "staffing", changes: group(perDay) }, assumed };
+}
+
+/** "Hire someone so I don't have to stay in the shop": the owner steps out, a new person (or nobody) covers. */
+function readOwner(s: string, today: DayToday[], assumed: Assumption[]): Understood {
+  // Hiring words mean a paid person takes over; otherwise the owner just leaves the others to it.
+  const hire = has(W.staff, s) || has(W.more, s);
+  let days = findDays(s);
+  const range = findRange(s);
+  const wholeDay = /(?:same hours|all day|whole day|full[- ]time|opening hours|terve päev|täispäev|täiskoht|kogu päev|весь день|полный день|полную ставку|все часы)/u.test(s);
+  const named = range || wholeDay || has(W.afternoon, s) || has(W.lunch, s) || has(W.morning, s) || has(W.evening, s);
+  if (!days) {
+    days = named ? today.filter(isOpen).map((d) => d.day) : WEEKDAYS_MON_FRI.filter((d) => today.some((x) => x.day === d && isOpen(x)));
+    if (named) assumed.push("allOpenDays");
+  }
+  const window = (d: OpenDay): { from: number; to: number } => {
+    if (range) return range;
+    if (wholeDay) return { from: d.open, to: d.close };
+    if (has(W.lunch, s)) return { from: 12, to: 14 };
+    if (has(W.morning, s)) return { from: d.open, to: Math.min(12, d.close) };
+    if (has(W.evening, s)) return { from: Math.max(17, d.open), to: d.close };
+    return { from: Math.max(14, d.open), to: d.close };
+  };
+  if (!named) assumed.push("ownerAfternoons");
+  const perDay: Array<{ day: Weekday; change: Omit<ChangeDraft & { kind: "owner_off" }, "days"> }> = [];
+  for (const day of days) {
+    const d = today.find((x) => x.day === day);
+    if (!d || !isOpen(d) || d.staff < 1) continue;
+    const w = window(d);
+    const from = Math.max(w.from, d.open);
+    const to = Math.min(w.to, d.close);
+    if (to <= from) continue;
+    perDay.push({ day, change: { kind: "owner_off", fromHour: from, toHour: to, cover: hire ? "hire" : "none" } });
+  }
+  if (!perDay.length) return { ok: false, why: "notOpen" };
+  assumed.push("ownerTime");
+  return { ok: true, draft: { kind: "owner", changes: group(perDay) }, assumed };
 }
 
 function readHours(s: string, today: DayToday[], assumed: Assumption[]): Understood {
@@ -296,6 +332,8 @@ export function understandChange(text: string, today: DayToday[]): Understood {
   if (!text.trim()) return { ok: false, why: "empty" };
   const s = normalise(text);
   const assumed: Assumption[] = [];
+  // About the owner's own time, unless it is plainly a price or opening-hours change.
+  if (has(W.ownerTime, s) && !has(W.price, s) && !has(W.close, s)) return readOwner(s, today, assumed);
   const isPrice = has(W.price, s) || (has(W.drinks, s) && findPercent(s) !== null);
   const isStaff = has(W.staff, s);
   const isHours = !isStaff && (has(W.close, s) || has(W.open, s) || has(W.dontOpen, s) || ((has(W.earlier, s) || has(W.later, s)) && !isPrice));

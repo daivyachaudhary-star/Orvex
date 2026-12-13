@@ -71,6 +71,12 @@ export const CafeAssumptionsSchema = z
      * 0 turns the service-quality effect off.
      */
     slowServiceLoss: SourcedUncertainSchema.optional(),
+    /**
+     * What one hour of the owner's own time is worth to them, in the business currency (v0.4.0).
+     * Only used by owner_off scenarios, to set the hours the owner gets back against what they cost.
+     * Not cash: it never enters operating profit.
+     */
+    ownerHourValue: SourcedUncertainSchema.optional(),
   })
   .superRefine((a, ctx) => {
     const span = (x: { value: number | { low: number; high: number } } | undefined) =>
@@ -81,6 +87,9 @@ export const CafeAssumptionsSchema = z
     const l = span(a.slowServiceLoss);
     if (l && (l.lo < 0 || l.hi > 1))
       ctx.addIssue({ code: "custom", path: ["slowServiceLoss"], message: "slow-service loss must be between 0 and 1" });
+    const o = span(a.ownerHourValue);
+    if (o && (o.lo < 0 || o.hi > 10_000))
+      ctx.addIssue({ code: "custom", path: ["ownerHourValue"], message: "owner hour value must be between 0 and 10000" });
     const v = a.priceElasticity?.value;
     if (v === undefined) return;
     const hi = typeof v === "number" ? v : v.high;
@@ -159,6 +168,20 @@ export const ScenarioChangeSchema = z.discriminatedUnion("kind", [
     newHourCovers: NewHourCoversSchema.optional(),
   }),
   z.object({
+    /**
+     * The owner stops working on the floor in these hours (v0.4.0). Assumes the owner is one of the people
+     * on shift there today and draws no wage for it. cover "hire": a paid employee takes the owner's place,
+     * so the same number of people serve and labour cost rises by one staff hour per hour. cover "none":
+     * nobody replaces the owner, so one fewer person serves and labour cost does not change.
+     * Closed hours and hours with nobody on shift are skipped.
+     */
+    kind: z.literal("owner_off"),
+    days: Days,
+    fromHour: Hour,
+    toHour: EndHour,
+    cover: z.enum(["hire", "none"]),
+  }),
+  z.object({
     kind: z.literal("set_price"),
     /** Relative price change on the affected items, e.g. 0.1 for +10%, -0.05 for −5%. Applies every day. */
     priceChange: z.number().min(PRICE_CHANGE_LIMITS.min).max(PRICE_CHANGE_LIMITS.max),
@@ -175,7 +198,7 @@ export const CafeScenarioSchema = z.object({
   changes: z.array(ScenarioChangeSchema).default([]),
 }).superRefine((s, ctx) => {
   s.changes.forEach((c, i) => {
-    if (c.kind === "set_staff" && c.toHour <= c.fromHour)
+    if ((c.kind === "set_staff" || c.kind === "owner_off") && c.toHour <= c.fromHour)
       ctx.addIssue({ code: "custom", path: ["changes", i, "toHour"], message: "toHour must be after fromHour" });
     if (c.kind === "set_hours") {
       if ((c.open === undefined) !== (c.close === undefined))
