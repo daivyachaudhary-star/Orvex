@@ -5,6 +5,7 @@ import { getStore } from "@/lib/store";
 import { Card } from "@/components/ui/card";
 import { buttonClass } from "@/components/ui/button";
 import { MenuPageEditor } from "./menu-page-editor";
+import { toDraft } from "./draft";
 
 export default async function MenuPage() {
   const store = getStore();
@@ -27,10 +28,13 @@ export default async function MenuPage() {
         <h1 className="mt-2 text-[28px] font-extrabold tracking-[-0.03em]">{t.menu.title}</h1>
         <p className="text-muted-foreground">{t.menu.help}</p>
       </div>
+      {menu.some((o) => o.unitPrice == null || o.unitPrice <= 0) && (
+        <p role="status" className="rounded-[12px] bg-[var(--src-default-bg)] px-4 py-3 text-[14px] font-bold text-[var(--src-default)]">{t.menu.missingBanner}</p>
+      )}
       <MenuPageEditor
         t={t}
         currencySymbol={biz.currency === "EUR" ? "€" : biz.currency}
-        initial={menu.map((o) => ({ id: o.id, name: o.name, price: o.unitPrice == null ? "" : String(o.unitPrice).replace(".", ","), madeAhead: o.madeAhead, category: o.category }))}
+        initial={menu.map(toDraft)}
       />
     </div>
   );

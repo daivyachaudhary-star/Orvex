@@ -141,7 +141,7 @@ export function MenuPhotoImport({ t, existing, onAdd, currencySymbol }: { t: Dic
               type="button"
               disabled={chosen.length === 0}
               onClick={() => {
-                onAdd(chosen.map((r) => ({ name: r.name.trim(), price: r.priceText, madeAhead: r.madeAhead, category: r.category })));
+                onAdd(chosen.map((r) => ({ name: r.name.trim(), price: r.priceText, cost: "", madeAhead: r.madeAhead, category: r.category })));
                 setRows(null);
               }}
             >

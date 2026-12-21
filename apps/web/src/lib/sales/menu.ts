@@ -5,7 +5,10 @@ import { logActivity } from "../activity/log";
 export const MenuItemSchema = z.object({
   id: z.string().min(1).optional(),
   name: z.string().trim().min(1).max(80),
-  unitPrice: z.number().min(0).max(10000).nullable(),
+  /** Required since 2026-12-21: revenue and profit need it. Older items without one are asked for it on the menu page. */
+  unitPrice: z.number().positive().max(10000),
+  /** What the ingredients for one cost, if the owner knows. Missing = estimated from the food cost share. */
+  unitCost: z.number().min(0).max(10000).nullable().optional(),
   madeAhead: z.boolean(),
   category: z.string().max(40).nullable(),
 });
@@ -29,7 +32,7 @@ export async function saveMenu(store: Store, businessId: string, raw: unknown): 
     const known = new Set(current.map((o) => o.id));
     const menu = await store.saveOfferings(
       businessId,
-      items.map((i, position) => ({ ...(i.id && known.has(i.id) ? { id: i.id } : {}), name: i.name, unitPrice: i.unitPrice, madeAhead: i.madeAhead, category: i.category, position })),
+      items.map((i, position) => ({ ...(i.id && known.has(i.id) ? { id: i.id } : {}), name: i.name, unitPrice: i.unitPrice, unitCost: i.unitCost ?? null, madeAhead: i.madeAhead, category: i.category, position })),
     );
     await logMenuChanges(store, businessId, current, menu);
     return { ok: true, menu };

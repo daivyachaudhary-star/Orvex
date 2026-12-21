@@ -39,6 +39,7 @@ const toOffering = (r: Row): Offering => ({
   name: r.name,
   category: r.category ?? null,
   unitPrice: r.unit_price == null ? null : Number(r.unit_price),
+  unitCost: r.unit_cost == null ? null : Number(r.unit_cost),
   madeAhead: r.made_ahead,
   position: r.position,
 });
@@ -174,9 +175,14 @@ export const supabaseStore: Store = {
   },
   async saveOfferings(businessId, items) {
     const sb = await createSupabaseServer();
-    let next = (await this.offerings(businessId)).length;
+    const current = await this.offerings(businessId);
+    let next = current.length;
+    const hadCost = new Set(current.filter((o) => o.unitCost != null).map((o) => o.id));
     for (const it of items) {
-      const row = { name: it.name.trim(), category: it.category, unit_price: it.unitPrice, made_ahead: it.madeAhead };
+      // unit_cost is sent only when there is one to save or to clear, so saving a menu keeps working
+      // before migration 20261221130000_offering_unit_cost.sql has been applied.
+      const cost = it.unitCost != null || (it.id && hadCost.has(it.id)) ? { unit_cost: it.unitCost ?? null } : {};
+      const row = { name: it.name.trim(), category: it.category, unit_price: it.unitPrice, made_ahead: it.madeAhead, ...cost };
       if (it.id) {
         check(await sb.from("offering").update({ ...row, ...(it.position != null ? { position: it.position } : {}) }).eq("id", it.id).eq("business_id", businessId));
       } else {

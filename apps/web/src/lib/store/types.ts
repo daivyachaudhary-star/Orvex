@@ -52,12 +52,14 @@ export interface Offering {
   category: string | null;
   /** Menu price incl. VAT, if the owner gave one. */
   unitPrice: number | null;
+  /** Ingredient cost of one, if the owner gave it. */
+  unitCost: number | null;
   /** Prepared before it is sold, so leftovers can happen. */
   madeAhead: boolean;
   position: number;
 }
 
-export type OfferingInput = Omit<Offering, "id" | "position"> & { id?: string; position?: number };
+export type OfferingInput = Omit<Offering, "id" | "position" | "unitCost"> & { id?: string; position?: number; unitCost?: number | null };
 
 /** Where a day's numbers came from. A connected till is the only "verified" origin. */
 export type SalesOrigin = "manual" | "csv" | "till";

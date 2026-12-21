@@ -158,10 +158,10 @@ export const memoryStore: Store = {
       if (it.id) {
         const o = live().find((x) => x.id === it.id);
         if (!o) throw new Error("offering not found");
-        Object.assign(o, { name, category: it.category, unitPrice: it.unitPrice, madeAhead: it.madeAhead, position: it.position ?? o.position });
+        Object.assign(o, { name, category: it.category, unitPrice: it.unitPrice, unitCost: it.unitCost ?? null, madeAhead: it.madeAhead, position: it.position ?? o.position });
       } else {
         const position = it.position ?? live().length;
-        offerings.push({ id: id(), businessId, archived: false, name, category: it.category, unitPrice: it.unitPrice, madeAhead: it.madeAhead, position });
+        offerings.push({ id: id(), businessId, archived: false, name, category: it.category, unitPrice: it.unitPrice, unitCost: it.unitCost ?? null, madeAhead: it.madeAhead, position });
       }
     }
     return this.offerings(businessId);

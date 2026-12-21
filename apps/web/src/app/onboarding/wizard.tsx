@@ -24,7 +24,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { SourceBadge } from "@/components/ui/source-badge";
 import { cn } from "@/lib/cn";
 import { NamePill } from "./name-pill";
-import { MenuEditor, parsePrice, type MenuDraftItem } from "@/components/menu-editor";
+import { MenuEditor, menuProblem, toMenuItems, type MenuDraftItem } from "@/components/menu-editor";
 import { submitCafeOnboarding, submitWaitlist } from "./actions";
 import { findBusiness } from "./lookup-actions";
 import { FoundStep, formatWeekHours, type FoundPicks, type LookupState } from "./found-step";
@@ -161,10 +161,8 @@ export function OnboardingWizard({ t, lang }: { t: Dict; lang: Lang }) {
       rentMonthly: parseNum(nums.rent),
       cashReserves: parseNum(nums.cash),
       goals,
-      menu: menu.map((m) => {
-        const p = parsePrice(m.price);
-        return { name: m.name.trim(), unitPrice: typeof p === "number" ? p : null, madeAhead: m.madeAhead, category: m.category };
-      }),
+      // validate("menu") has made sure every item has a price before this is sent.
+      menu: toMenuItems(menu),
       ...(found ? { found } : {}),
     };
   }, [name, region, city, hours, nums, skipped, goals, menu, found]);
@@ -173,7 +171,7 @@ export function OnboardingWizard({ t, lang }: { t: Dict; lang: Lang }) {
 
   function validate(s: Step): string | null {
     if (s === "name") return !name.trim() ? o.name.nameRequired : !city.trim() ? o.name.cityRequired : null;
-    if (s === "menu") return menu.some((m) => !m.name.trim() || parsePrice(m.price) === "bad") ? t.menu.invalid : null;
+    if (s === "menu") return menuProblem(t, menu);
     if (s === "hours" && !skipped.has("hours")) {
       if (DAY_TYPES.some((d) => hours[d].open && hours[d].to <= hours[d].from)) return o.hours.invalid;
       if (DAY_TYPES.every((d) => !hours[d].open)) return o.hours.invalid;

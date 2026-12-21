@@ -33,7 +33,7 @@ export function demoCafe(today: string, t: Dict): DemoCafe {
 
   // ---------------------------------------------------------------- sales: until yesterday (today isn't closed yet)
   const sample = salesEngine.sampleCafeSales(today, WEEKS);
-  const menu: Offering[] = sample.products.map((p, i) => ({ id: p.id, name: names[p.id] ?? p.name, category: p.madeAhead ? "food" : "drink", unitPrice: p.unitPrice ?? null, madeAhead: p.madeAhead, position: i }));
+  const menu: Offering[] = sample.products.map((p, i) => ({ id: p.id, name: names[p.id] ?? p.name, category: p.madeAhead ? "food" : "drink", unitPrice: p.unitPrice ?? null, unitCost: null, madeAhead: p.madeAhead, position: i }));
   const rows: SalesRow[] = sample.entries.map((e) => ({ day: e.day, offeringId: e.productId, sold: e.sold, unsold: e.unsold, origin: "manual", source: "user_provided" }));
   const insights = salesEngine.analyzeSales(
     menu.map((o) => ({ id: o.id, name: o.name, unitPrice: o.unitPrice, madeAhead: o.madeAhead })),
