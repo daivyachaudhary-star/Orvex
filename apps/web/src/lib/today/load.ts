@@ -3,7 +3,7 @@ import { readActivity } from "../activity/log";
 import { addDays, todayIn } from "../sales/day";
 import { computeInsights } from "../sales/insights";
 import { loadSimulationSetup, runScenario } from "../simulate/run";
-import { buildDecisions, buildSales, buildSims, buildTomorrow, type TodayData } from "./build";
+import { buildDecisions, buildSales, buildSims, buildTomorrow, buildTrend, type TodayData } from "./build";
 import { rankIdeas, type Idea } from "./ideas";
 
 export type TodayLoad = { ok: true; data: TodayData } | { ok: false; error: "signed_out" | "no_business" };
@@ -33,6 +33,7 @@ export async function loadToday(store: Store): Promise<TodayLoad> {
       decisions: buildDecisions(decisions, today),
       sims: buildSims(activity.events),
       activity: { events: activity.events.slice(0, 6), available: activity.available },
+      trend: buildTrend(names, rows, today),
     },
   };
 }

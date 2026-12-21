@@ -14,7 +14,7 @@ import type { Decision } from "../decisions/types";
 import { runSampleScenario, sampleFacts, sampleSetup } from "../simulate/run";
 import { presetsFor, type Preset } from "../simulate/scenario";
 import type { Offering, SalesRow } from "../store/types";
-import { buildDecisions, buildSales, buildSims, buildTomorrow, type TodayData } from "../today/build";
+import { buildDecisions, buildSales, buildSims, buildTomorrow, buildTrend, type TodayData } from "../today/build";
 
 const WEEKS = 8;
 
@@ -113,6 +113,7 @@ export function demoCafe(today: string, t: Dict): DemoCafe {
       decisions: buildDecisions(decisions, today),
       sims: buildSims(events),
       activity: { events: events.slice(0, 6), available: true },
+      trend: buildTrend(byId, rows, today),
     },
   };
 }

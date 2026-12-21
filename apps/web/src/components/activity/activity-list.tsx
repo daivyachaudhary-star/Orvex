@@ -7,7 +7,7 @@ import { longDate } from "@/lib/dates";
 import { formatDay } from "@/lib/sales/labels";
 import { SourceBadge } from "@/components/ui/source-badge";
 
-const ICON: Record<ActivityKind, LucideIcon> = {
+export const ACTIVITY_ICON: Record<ActivityKind, LucideIcon> = {
   fact_edited: PencilLine,
   menu_saved: ChefHat,
   price_changed: Tag,
@@ -57,14 +57,14 @@ export function activityText(t: Dict, lang: Lang, currency: string, e: ActivityE
   }
 }
 
-const when = (lang: Lang, iso: string) =>
+export const when = (lang: Lang, iso: string) =>
   new Date(iso).toLocaleString(LOCALE[lang], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Tallinn" });
 
 export function ActivityList({ t, lang, currency, events, compact = false }: { t: Dict; lang: Lang; currency: string; events: ActivityEvent[]; compact?: boolean }) {
   return (
     <ol className="grid gap-1">
       {events.map((e) => {
-        const Icon = ICON[e.kind] ?? PencilLine;
+        const Icon = ACTIVITY_ICON[e.kind] ?? PencilLine;
         return (
           <li key={e.id} className="flex items-start gap-3 rounded-[14px] px-1 py-2">
             <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-muted shadow-[inset_0_0_0_1px_var(--border)]">
