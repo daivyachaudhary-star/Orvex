@@ -838,6 +838,8 @@ export const et: Dict = {
       noteMissing: "Viimasest 6 päevast {n} on sisestamata. Lüngad teevad soovitused nõrgemaks.",
       noteBest: "Keskmiselt parim päev: {day}.",
       notesEmpty: "Sisesta mõni päev ja siia ilmuvad lühikesed märkmed sinu müügi kohta.",
+      chip: "CHRONOSe märkmed sinu müügi kohta: {n}",
+      chipEmpty: "CHRONOSe märkmed ilmuvad, kui oled mõne päeva sisestanud",
       askChronos: "Küsi CHRONOSelt",
       makeTitle: "Kui palju teha",
       itemsTag: "kõik sisestatud päevad",

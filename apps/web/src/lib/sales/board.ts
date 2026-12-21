@@ -102,7 +102,7 @@ export function buildBoard(menu: Offering[], rows: SalesRow[], today: string, in
   if (soldOut) notes.push({ kind: "soldOut", name: soldOut.name, days: soldOut.soldOutDays });
   // Yesterday and before: today is still going, so an empty today is not "missing".
   const missing = recent.slice(1).filter((d) => !d.recorded).length;
-  if (missing > 0) notes.push({ kind: "missing", n: missing });
+  if (missing > 0 && rows.length > 0) notes.push({ kind: "missing", n: missing });
   if (insights.bestWeekday !== null) notes.push({ kind: "bestDay", weekday: insights.bestWeekday });
 
   return { today, recent, recordedRecent: recent.filter((d) => d.recorded).length, todayItems, notes: notes.slice(0, 3) };

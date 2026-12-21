@@ -98,12 +98,12 @@ export function Sidebar({
   };
   return (
     <nav aria-label={label} className={cn("sticky top-5 hidden self-start lg:block", small ? "w-[68px]" : "w-[244px]")}>
-      <ul className="grid gap-2.5">
+      <ul className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
         {items.map(({ key, href, label, hint }) => {
           const Icon = ICON[key];
           const on = isActive(path, href);
           return (
-            <li key={key}>
+            <li key={key} className="min-w-0">
               <Link
                 href={href}
                 aria-current={on ? "page" : undefined}

@@ -52,3 +52,12 @@ describe("sales dashboard", () => {
     expect(partOfDay("Europe/Tallinn", new Date("2026-12-21T18:00:00Z"))).toBe("evening");
   });
 });
+
+describe("sales dashboard with nothing recorded", () => {
+  it("shows 7 empty days and no notes", () => {
+    const b = board([]);
+    expect(b.recent.every((d) => !d.recorded)).toBe(true);
+    expect(b.notes).toEqual([]);
+    expect(b.recordedRecent).toBe(0);
+  });
+});

@@ -847,6 +847,8 @@ export const en = {
       noteMissing: "{n} of the last 6 days are not recorded. Gaps make the suggestions weaker.",
       noteBest: "Your best day on average is {day}.",
       notesEmpty: "Record a few days and short notes about your sales appear here.",
+      chip: "CHRONOS notes on your sales: {n}",
+      chipEmpty: "CHRONOS notes appear once you record a few days",
       askChronos: "Ask CHRONOS",
       makeTitle: "How much to make",
       itemsTag: "all recorded days",

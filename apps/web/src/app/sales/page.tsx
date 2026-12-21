@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
-import { AlertTriangle, BarChart3, CalendarDays, ChefHat, ClipboardList, FileUp, ListPlus, MousePointerClick, Package, Plus, Sparkles, Target } from "lucide-react";
+import { AlertTriangle, BarChart3, CheckCircle2, CalendarDays, ChefHat, ClipboardList, FileUp, ListPlus, MousePointerClick, Package, Plus, Sparkles, Target } from "lucide-react";
 import { getI18n } from "@/i18n/server";
 import { fill, type Dict, type Lang } from "@/i18n";
 import { getStore } from "@/lib/store";
@@ -47,6 +47,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   const primary = mode === "per_sale" ? { href: "/sales/live", label: t.sales.sellNow, Icon: MousePointerClick } : { href: "/sales/entry", label: t.sales.enterToday, Icon: ClipboardList };
   const secondary = mode === "per_sale" ? { href: "/sales/entry", label: t.sales.enterToday, Icon: ClipboardList } : { href: "/sales/live", label: t.sales.sellNow, Icon: MousePointerClick };
   const todayRow = board.recent[0]!;
+  const noMenu = s.menu.length === 0;
 
   const vsText = (diff: number, wd: number) => {
     const day = wdInline(t, lang, wd);
@@ -90,19 +91,15 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
       {isDay(sp.saved) && <p role="status" className="rounded-[12px] bg-[var(--src-verified-bg)] px-4 py-3 text-[14px] font-bold text-[var(--src-verified)]">{fill(t.sales.entry.saved, { day: dayLabel(t, lang, sp.saved, s.today) })}</p>}
       {sp.sample && <p className="rounded-[12px] bg-[var(--src-default-bg)] px-4 py-3 text-[14px] font-bold text-[var(--src-default)]">{ins.sampleNote}</p>}
 
-      {s.menu.length === 0 ? (
-        <Card className="text-center">
-          <p className="mb-4">{t.sales.noMenu}</p>
-          <Link href="/menu" className={buttonClass("primary")}>{t.sales.addMenu}</Link>
-          {isDemoMode() && <SampleOffer label={ins.emptyDemo} cta={ins.loadSample} />}
+      {isDemoMode() && insights.daysRecorded === 0 && (
+        <Card className="py-4 sm:py-4">
+          <form action={loadSampleAction} className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[14px] font-semibold">{ins.emptyDemo}</p>
+            <Button type="submit" variant="ghost">{ins.loadSample}</Button>
+          </form>
         </Card>
-      ) : insights.daysRecorded === 0 ? (
-        <Card className="text-center">
-          <p className="mb-4">{ins.empty}</p>
-          <Link href={primary.href} className={buttonClass("primary")}>{primary.label}</Link>
-          {isDemoMode() && <SampleOffer label={ins.emptyDemo} cta={ins.loadSample} />}
-        </Card>
-      ) : (
+      )}
+      {(
         <>
           <div className="grid gap-4 lg:grid-cols-3">
             {/* ------------------------------------------------ today */}
@@ -128,12 +125,29 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
                   {board.todayItems.length > 4 && <p className="mt-2 text-[12.5px] font-semibold text-muted-foreground">{fill(b.more, { n: board.todayItems.length - 4 })}</p>}
                 </>
               ) : (
-                <p className="mb-3 text-[15px] font-semibold text-muted-foreground">{b.todayEmpty}</p>
+                <>
+                  <p className="mb-3 text-[15px] font-semibold text-muted-foreground">{noMenu ? t.sales.noMenu : b.todayEmpty}</p>
+                  <ul className="grid gap-2" aria-hidden>
+                    {[0.7, 0.55, 0.62].map((w, i) => (
+                      <li key={i} className="flex items-center gap-3 rounded-[14px] bg-muted px-3.5 py-3 shadow-[inset_0_0_0_1px_var(--border)]">
+                        <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[color-mix(in_srgb,var(--accent)_45%,transparent)]" />
+                        <span className="grid flex-1 gap-1.5">
+                          <span className="block h-2 rounded-full bg-[color-mix(in_srgb,var(--foreground)_14%,transparent)]" style={{ width: `${w * 100}%` }} />
+                          <span className="block h-2 rounded-full bg-[color-mix(in_srgb,var(--foreground)_8%,transparent)]" style={{ width: `${w * 70}%` }} />
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
               )}
+              <a href="#chronos-notes" className="mt-4 flex items-center gap-2.5 rounded-[14px] bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] px-3.5 py-2.5 text-[13px] font-semibold shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_35%,transparent)]">
+                <span className="h-5 w-5 shrink-0 rounded-full bg-[image:var(--orb)]" aria-hidden />
+                <span className="min-w-0">{board.notes.length ? fill(b.chip, { n: board.notes.length }) : b.chipEmpty}</span>
+              </a>
               <div className="mt-auto pt-4">
-                <Link href={primary.href} className="flex items-center gap-2.5 rounded-[14px] bg-accent-soft px-4 py-3 text-[14px] font-bold text-accent-ink shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_30%,transparent)] hover:bg-[color-mix(in_srgb,var(--accent)_22%,transparent)]">
+                <Link href={noMenu ? "/menu" : primary.href} className="flex items-center gap-2.5 rounded-[14px] bg-accent-soft px-4 py-3 text-[14px] font-bold text-accent-ink shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_30%,transparent)] hover:bg-[color-mix(in_srgb,var(--accent)_22%,transparent)]">
                   <primary.Icon className="h-4 w-4 shrink-0" aria-hidden />
-                  {todayRow.recorded ? b.editToday : primary.label}
+                  {noMenu ? t.sales.addMenu : todayRow.recorded ? b.editToday : primary.label}
                 </Link>
               </div>
             </Card>
@@ -167,7 +181,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
                   </li>
                 ))}
               </ol>
-              <p className="mt-3 text-[12px] text-muted-foreground">{fill(ins.daysRecorded, { n: insights.daysRecorded })} · {fill(ins.period, { first: formatDay(t, lang, insights.firstDay!), last: formatDay(t, lang, insights.lastDay!) })}</p>
+              <p className="mt-3 text-[12px] text-muted-foreground">{fill(ins.daysRecorded, { n: insights.daysRecorded })}{insights.firstDay && insights.lastDay && <> · {fill(ins.period, { first: formatDay(t, lang, insights.firstDay), last: formatDay(t, lang, insights.lastDay) })}</>}</p>
             </Card>
 
             {/* ------------------------------------------------ how much to make */}
@@ -220,6 +234,12 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
             {/* ------------------------------------------------ products */}
             <Card>
               <CardHead Icon={Package} title={ins.topProducts} tag={b.itemsTag} right={<SourceBadge source={source} t={t} />} />
+              {noMenu && (
+                <div className="grid justify-items-start gap-3 rounded-[14px] bg-muted p-4 shadow-[inset_0_0_0_1px_var(--border)]">
+                  <p className="text-[14px] font-semibold">{t.sales.noMenu}</p>
+                  <Link href="/menu" className={buttonClass("primary")}><ListPlus className="h-4 w-4" aria-hidden />{t.sales.addMenu}</Link>
+                </div>
+              )}
               <ul className="grid gap-2">
                 {insights.products.map((p, i) => {
                   const made = s.menu.find((o) => o.id === p.productId)?.madeAhead;
@@ -250,37 +270,35 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
               {insights.totals.wasteRate !== null && <p className="mt-3 text-[13.5px] font-semibold">{fill(ins.wasteTotal, { pct: pct(insights.totals.wasteRate), n: fmt.num(insights.totals.unsold ?? 0) })}</p>}
             </Card>
 
-            <div className="grid content-start gap-4">
-              {/* ------------------------------------------------ CHRONOS notes (built in, no AI) */}
-              <Card>
-                <CardHead Icon={Target} title={b.notesTitle} right={<span className="h-6 w-6 rounded-full bg-[image:var(--orb)]" aria-hidden />} />
-                {board.notes.length ? (
-                  <ul className="grid gap-2.5">
-                    {board.notes.map((n, i) => (
-                      <li key={i} className="flex gap-2.5 text-[14px] leading-snug">
-                        <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-accent" aria-hidden />
-                        <span>{noteText(n)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-[14px] text-muted-foreground">{b.notesEmpty}</p>
-                )}
-                <Link href="/chronos" className="mt-4 flex items-center gap-2 rounded-[14px] bg-accent-soft px-4 py-2.5 text-[13.5px] font-bold text-accent-ink hover:bg-[color-mix(in_srgb,var(--accent)_22%,transparent)]">
-                  <Sparkles className="h-4 w-4" aria-hidden /> {b.askChronos}
-                </Link>
-                <p className="mt-2 text-[11.5px] text-muted-foreground">{b.notesBuiltin}</p>
-              </Card>
-
-              {/* ------------------------------------------------ recording streak ring */}
-              <Card className="flex items-center gap-4">
-                <div className="min-w-0 flex-1">
-                  <h2 className="text-[16px] font-extrabold">{b.ringTitle}</h2>
-                  <p className="mt-1 text-[13px] text-muted-foreground">{b.ringBody}</p>
+            {/* ------------------------------------------------ CHRONOS notes (built in, no AI) + recording ring */}
+            <Card id="chronos-notes" className="flex scroll-mt-6 flex-col">
+              <CardHead Icon={Target} title={b.notesTitle} />
+              {board.notes.length ? (
+                <ul className="grid gap-3">
+                  {board.notes.map((n, i) => (
+                    <li key={i} className="flex gap-2.5 text-[14px] leading-snug">
+                      <CheckCircle2 className="mt-0.5 h-[18px] w-[18px] shrink-0 text-accent" aria-hidden />
+                      <span>{noteText(n)}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-[14px] text-muted-foreground">{b.notesEmpty}</p>
+              )}
+              <Link href="/chronos" className="mt-3 inline-flex items-center gap-1.5 self-start text-[13px] font-bold text-accent-ink hover:underline">
+                <Sparkles className="h-4 w-4" aria-hidden /> {b.askChronos}
+              </Link>
+              <div className="mt-auto pt-4">
+                <div className="flex items-center gap-4 rounded-[18px] bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] p-4 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_28%,transparent)]">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-[15px] font-extrabold">{b.ringTitle}</h3>
+                    <p className="mt-1 text-[12.5px] text-muted-foreground">{b.ringBody}</p>
+                  </div>
+                  <Ring value={board.recordedRecent / RECENT_DAYS} label={fill(b.ringValue, { n: board.recordedRecent })} />
                 </div>
-                <Ring value={board.recordedRecent / RECENT_DAYS} label={fill(b.ringValue, { n: board.recordedRecent })} />
-              </Card>
-            </div>
+                <p className="mt-2 text-[11.5px] text-muted-foreground">{b.notesBuiltin}</p>
+              </div>
+            </Card>
           </div>
 
           <div className="grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]">
@@ -307,11 +325,6 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
           </div>
           <p className="px-1 text-[12.5px] text-muted-foreground">{fromTill ? `${t.sales.sourceNote} ${t.sales.sourceTill}` : t.sales.sourceNote}</p>
         </>
-      )}
-      {(s.menu.length === 0 || insights.daysRecorded === 0) && (
-        <Card>
-          <ModePicker t={t} mode={mode} />
-        </Card>
       )}
     </div>
   );
@@ -351,14 +364,5 @@ function Ring({ value, label }: { value: number; label: string }) {
       </svg>
       <span className="relative text-[18px] font-extrabold tabular-nums">{label}</span>
     </div>
-  );
-}
-
-function SampleOffer({ label, cta }: { label: string; cta: string }) {
-  return (
-    <form action={loadSampleAction} className="mt-5 grid justify-items-center gap-2 border-t border-border pt-4">
-      <p className="text-[13.5px] text-muted-foreground">{label}</p>
-      <Button type="submit" variant="ghost">{cta}</Button>
-    </form>
   );
 }
