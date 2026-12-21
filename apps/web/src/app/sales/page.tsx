@@ -54,6 +54,8 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   const primary = mode === "per_sale" ? { href: "/sales/live", label: t.sales.sellNow, Icon: MousePointerClick } : { href: "/sales/entry", label: t.sales.enterToday, Icon: ClipboardList };
   const secondary = mode === "per_sale" ? { href: "/sales/entry", label: t.sales.enterToday, Icon: ClipboardList } : { href: "/sales/live", label: t.sales.sellNow, Icon: MousePointerClick };
 
+  const days14 = week.recordedDays + prevWeek.recordedDays;
+  const waitPrev = fill(b.availPrev, { n: days14 });
   const rel = (cur: number | null, prev: number | null) => (cur !== null && prev ? cur / prev - 1 : null);
   const noteText = (n: NoteKind) => {
     switch (n.kind) {
@@ -111,13 +113,13 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
 
       {/* ------------------------------------------------ four KPI cards */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi tone="dark" title={b.kSold} value={week.recordedDays ? fmt.num(week.units) : "–"} chip={<Chip diff={rel(week.unitsPerDay, prevWeek.unitsPerDay)} pct={pct} />} sub={prevWeek.unitsPerDay ? b.vsPrev : b.noCompare}
+        <Kpi tone="dark" title={b.kSold} value={week.recordedDays ? fmt.num(week.units) : "–"} chip={<Chip diff={rel(week.unitsPerDay, prevWeek.unitsPerDay)} pct={pct} />} sub={prevWeek.unitsPerDay ? b.vsPrev : waitPrev}
           chart={<MiniBars values={last7.map((d) => (d.recorded ? d.units : null))} tone="dark" />}
           link={{ href: noMenu ? "/menu" : primary.href, label: noMenu ? t.sales.addMenu : primary.label }} />
-        <Kpi tone="white" title={b.kRevenue} value={week.revenue !== null ? fmt.money(week.revenue) : "–"} chip={<Chip diff={rel(week.revenuePerDay, prevWeek.revenuePerDay)} pct={pct} />} sub={week.revenue === null ? b.noPrices : prevWeek.revenuePerDay ? b.vsPrev : b.noCompare}
+        <Kpi tone="white" title={b.kRevenue} value={week.revenue !== null ? fmt.money(week.revenue) : "–"} chip={<Chip diff={rel(week.revenuePerDay, prevWeek.revenuePerDay)} pct={pct} />} sub={week.revenue === null ? b.noPrices : prevWeek.revenuePerDay ? b.vsPrev : waitPrev}
           chart={<Spark values={last7.map((d) => d.revenue)} />}
           link={{ href: "/menu", label: t.sales.editMenu }} />
-        <Kpi tone="grey" title={b.kWaste} value={pct(week.wasteRate)} chip={<Chip diff={week.wasteRate !== null && prevWeek.wasteRate !== null ? week.wasteRate - prevWeek.wasteRate : null} pct={pct} points lowerIsBetter />} sub={week.wasteRate === null ? ins.noMadeAhead : prevWeek.wasteRate !== null ? b.vsPrev : b.noCompare}
+        <Kpi tone="grey" title={b.kWaste} value={pct(week.wasteRate)} chip={<Chip diff={week.wasteRate !== null && prevWeek.wasteRate !== null ? week.wasteRate - prevWeek.wasteRate : null} pct={pct} points lowerIsBetter />} sub={week.wasteRate === null ? ins.noMadeAhead : prevWeek.wasteRate !== null ? b.vsPrev : waitPrev}
           chart={week.wasteRate !== null ? <Ring value={1 - week.wasteRate} label={pct(1 - week.wasteRate)} caption={b.soldShare} /> : null}
           link={{ href: "#items", label: b.seeItems }} />
         <Kpi tone="greyDark" title={b.kDays} value={`${board.recordedRecent}/${RECENT_DAYS}`} sub={b.ofSeven}
@@ -139,7 +141,16 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
                 <p className="mt-1 text-[14px] text-[var(--hero-muted)]">{fill(b.perfBasis, { n: performance.days })}</p>
               </>
             ) : (
-              <p className="text-[15px] text-[var(--hero-muted)]">{fill(b.perfNeed, { n: MIN_PERF_DAYS })}</p>
+              <div>
+                <p className="text-[20px] font-extrabold">{b.perfWaitTitle}</p>
+                <p className="mt-1 text-[14px] text-[var(--hero-muted)]">{b.perfWaitBody}</p>
+                <div className="mt-3 flex items-center gap-3">
+                  <div className="h-2 w-40 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--hero-ink)_15%,transparent)]" aria-hidden>
+                    <div className="h-full rounded-full bg-[var(--hero-ink)]" style={{ width: `${(board.perfReadyDays / MIN_PERF_DAYS) * 100}%` }} />
+                  </div>
+                  <span className="text-[13px] font-bold tabular-nums">{fill(b.perfProgress, { have: board.perfReadyDays, need: MIN_PERF_DAYS })}</span>
+                </div>
+              </div>
             )}
             {board.notes.length > 0 && (
               <ul className="mt-4 grid gap-2">
@@ -168,55 +179,66 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
           </h2>
           <SourceBadge source={source} t={t} />
         </div>
-        <div className="relative h-60">
-          {[0.25, 0.5, 0.75, 1].map((f) => (
-            <div key={f} className="absolute inset-x-0 border-t border-dashed border-border" style={{ bottom: `${f * 100}%` }} aria-hidden>
-              <span className="absolute -top-2.5 left-0 bg-[var(--card-solid)] pr-1.5 text-[11px] font-semibold text-muted-foreground tabular-nums">{fmt.num(chartMax * f)}</span>
+        {board.chartAvg === null ? (
+          <div className="grid h-60 place-items-center rounded-[18px] border-[1.5px] border-dashed border-border-strong px-6 text-center">
+            <div className="grid justify-items-center gap-3">
+              <p className="max-w-md text-[15px] font-bold">{b.chartEmpty}</p>
+              <Link href={noMenu ? "/menu" : primary.href} className={buttonClass("primary")}>{noMenu ? t.sales.addMenu : primary.label}</Link>
             </div>
-          ))}
-          {board.chartAvg !== null && (
-            <div className="pointer-events-none absolute inset-x-0 z-10 border-t-[1.5px] border-dashed border-[var(--border-strong)]" style={{ bottom: `${(board.chartAvg / chartMax) * 100}%` }} aria-hidden>
-              <span className="absolute -top-3 right-0 rounded-full bg-[var(--card-solid)] px-2 py-0.5 text-[11.5px] font-bold shadow-[inset_0_0_0_1px_var(--border-strong)]">{fill(b.avg, { n: fmt.num(board.chartAvg) })}</span>
-            </div>
-          )}
-          <ol className="absolute inset-y-0 left-9 right-0 grid items-end gap-1 sm:gap-2.5" style={cols}>
-            {board.chart.map((d) => {
-              const tip = d.recorded
-                ? [formatDay(t, lang, d.day), fill(b.tipItems, { n: fmt.num(d.units) }), d.revenue !== null ? fmt.money(d.revenue) : null, d.vsUsual !== null ? `${d.vsUsual >= 0 ? "+" : "−"}${pct(Math.abs(d.vsUsual))} (${wdInline(t, lang, weekdayOf(d.day))})` : null].filter(Boolean).join(" · ")
-                : `${formatDay(t, lang, d.day)} · ${b.notRecorded}`;
-              const focus = d.day === lastRecorded;
-              return (
-                <li key={d.day} className="group relative flex h-full items-end">
-                  {d.recorded ? (
-                    <div
-                      tabIndex={0}
-                      aria-label={tip}
-                      className={cn("w-full rounded-t-full rounded-b-[6px] outline-offset-2", focus ? "bg-[var(--primary)]" : "shadow-[inset_0_0_0_1px_var(--border-strong)] group-hover:brightness-90")}
-                      style={{
-                        height: `${Math.max(3, (d.units / chartMax) * 100)}%`,
-                        ...(focus ? {} : { backgroundImage: "repeating-linear-gradient(135deg, color-mix(in srgb, var(--foreground) 18%, transparent) 0 2px, transparent 2px 7px)" }),
-                      }}
-                    />
-                  ) : (
-                    <Link href={`/sales/entry?day=${d.day}`} aria-label={`${tip}. ${b.add}`} className="grid h-10 w-full place-items-center rounded-[10px] border-[1.5px] border-dashed border-border-strong text-[14px] font-bold text-muted-foreground hover:text-foreground">
-                      <span aria-hidden>+</span>
-                    </Link>
-                  )}
-                  <span role="tooltip" className="pointer-events-none absolute bottom-[calc(100%+6px)] left-1/2 z-20 hidden w-max max-w-[200px] -translate-x-1/2 rounded-[12px] bg-[var(--hero-bg)] px-3 py-2 text-[12px] font-semibold leading-snug text-[var(--hero-ink)] shadow-lg group-focus-within:block group-hover:block">
-                    {tip}
-                  </span>
-                </li>
-              );
-            })}
+          </div>
+        ) : (
+          <>
+          <div className="relative h-60">
+            {[0.25, 0.5, 0.75, 1].map((f) => (
+              <div key={f} className="absolute inset-x-0 border-t border-dashed border-border" style={{ bottom: `${f * 100}%` }} aria-hidden>
+                <span className="absolute -top-2.5 left-0 bg-[var(--card-solid)] pr-1.5 text-[11px] font-semibold text-muted-foreground tabular-nums">{fmt.num(chartMax * f)}</span>
+              </div>
+            ))}
+            {board.chartAvg !== null && (
+              <div className="pointer-events-none absolute inset-x-0 z-10 border-t-[1.5px] border-dashed border-[var(--border-strong)]" style={{ bottom: `${(board.chartAvg / chartMax) * 100}%` }} aria-hidden>
+                <span className="absolute -top-3 right-0 rounded-full bg-[var(--card-solid)] px-2 py-0.5 text-[11.5px] font-bold shadow-[inset_0_0_0_1px_var(--border-strong)]">{fill(b.avg, { n: fmt.num(board.chartAvg) })}</span>
+              </div>
+            )}
+            <ol className="absolute inset-y-0 left-9 right-0 grid items-end gap-1 sm:gap-2.5" style={cols}>
+              {board.chart.map((d) => {
+                const tip = d.recorded
+                  ? [formatDay(t, lang, d.day), fill(b.tipItems, { n: fmt.num(d.units) }), d.revenue !== null ? fmt.money(d.revenue) : null, d.vsUsual !== null ? `${d.vsUsual >= 0 ? "+" : "−"}${pct(Math.abs(d.vsUsual))} (${wdInline(t, lang, weekdayOf(d.day))})` : null].filter(Boolean).join(" · ")
+                  : `${formatDay(t, lang, d.day)} · ${b.notRecorded}`;
+                const focus = d.day === lastRecorded;
+                return (
+                  <li key={d.day} className="group relative flex h-full items-end">
+                    {d.recorded ? (
+                      <div
+                        tabIndex={0}
+                        aria-label={tip}
+                        className={cn("w-full rounded-t-full rounded-b-[6px] outline-offset-2", focus ? "bg-[var(--primary)]" : "shadow-[inset_0_0_0_1px_var(--border-strong)] group-hover:brightness-90")}
+                        style={{
+                          height: `${Math.max(3, (d.units / chartMax) * 100)}%`,
+                          ...(focus ? {} : { backgroundImage: "repeating-linear-gradient(135deg, color-mix(in srgb, var(--foreground) 18%, transparent) 0 2px, transparent 2px 7px)" }),
+                        }}
+                      />
+                    ) : (
+                      <Link href={`/sales/entry?day=${d.day}`} aria-label={`${tip}. ${b.add}`} className="grid h-10 w-full place-items-center rounded-[10px] border-[1.5px] border-dashed border-border-strong text-[14px] font-bold text-muted-foreground hover:text-foreground">
+                        <span aria-hidden>+</span>
+                      </Link>
+                    )}
+                    <span role="tooltip" className="pointer-events-none absolute bottom-[calc(100%+6px)] left-1/2 z-20 hidden w-max max-w-[200px] -translate-x-1/2 rounded-[12px] bg-[var(--hero-bg)] px-3 py-2 text-[12px] font-semibold leading-snug text-[var(--hero-ink)] shadow-lg group-focus-within:block group-hover:block">
+                      {tip}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+          <ol className="ml-9 mt-2 grid gap-1 sm:gap-2.5" style={cols} aria-hidden>
+            {board.chart.map((d) => (
+              <li key={d.day} className={cn("truncate text-center text-[10.5px] font-bold sm:text-[11px]", d.day === s.today ? "text-foreground" : "text-muted-foreground")}>
+                {t.sales.weekdaysShort[weekdayOf(d.day)]}
+              </li>
+            ))}
           </ol>
-        </div>
-        <ol className="ml-9 mt-2 grid gap-1 sm:gap-2.5" style={cols} aria-hidden>
-          {board.chart.map((d) => (
-            <li key={d.day} className={cn("truncate text-center text-[10.5px] font-bold sm:text-[11px]", d.day === s.today ? "text-foreground" : "text-muted-foreground")}>
-              {t.sales.weekdaysShort[weekdayOf(d.day)]}
-            </li>
-          ))}
-        </ol>
+          </>
+        )}
         <p className="mt-3 text-[12.5px] text-muted-foreground">
           {fill(ins.daysRecorded, { n: insights.daysRecorded })}
           {insights.bestWeekday !== null && <> · {fill(ins.bestDay, { day: wdInline(t, lang, insights.bestWeekday) })}</>}

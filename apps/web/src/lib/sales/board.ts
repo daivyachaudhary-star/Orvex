@@ -71,6 +71,8 @@ export interface SalesBoard {
   prevWeek: WeekStats;
   /** Null until at least 3 recorded days this week have a usual (2+ same weekdays before). */
   performance: Performance | null;
+  /** Recorded days this week that already have a usual to compare with (the gauge needs MIN_PERF_DAYS). */
+  perfReadyDays: number;
   /** The last 14 days, oldest first, for the bar chart. */
   chart: ChartDay[];
   /** Average units over the recorded days in `chart`. */
@@ -187,6 +189,7 @@ export function buildBoard(menu: Offering[], rows: SalesRow[], today: string, in
     week: weekStats(today),
     prevWeek: weekStats(addDays(today, -7)),
     performance,
+    perfReadyDays: withUsual.length,
     chart,
     chartAvg: rec.length ? rec.reduce((a, d) => a + d.units, 0) / rec.length : null,
   };
