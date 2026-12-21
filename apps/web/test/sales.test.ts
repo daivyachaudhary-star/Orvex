@@ -158,3 +158,12 @@ describe("insights in the app", () => {
     expect(insights.suggestions.every((s) => s.status === "estimate" && s.source === "estimate")).toBe(true);
   });
 });
+
+describe("menu save before the unit_cost migration", () => {
+  it("recognises a missing unit_cost column and nothing else", async () => {
+    const { missingCostColumn } = await import("../src/lib/store/cost-column");
+    expect(missingCostColumn({ code: "PGRST204", message: "Could not find the 'unit_cost' column of 'offering' in the schema cache" })).toBe(true);
+    expect(missingCostColumn({ code: "42703", message: 'column "unit_cost" of relation "offering" does not exist' })).toBe(true);
+    expect(missingCostColumn({ code: "23505", message: "duplicate key" })).toBe(false);
+  });
+});

@@ -661,6 +661,8 @@ export const en = {
     empty: "Nothing on the menu yet.",
     save: "Save menu",
     saved: "Menu saved.",
+    nameFirst: "Type the item's name first.",
+    addPrice: "Added {name}. Now type its price in the red box below.",
     duplicate: "\"{name}\" is already on the menu.",
     invalid: "Check the names and prices: a name can't be empty and a price must be a number.",
     error: "Couldn't save the menu. Please try again.",

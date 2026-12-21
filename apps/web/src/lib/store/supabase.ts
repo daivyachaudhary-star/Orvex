@@ -1,4 +1,5 @@
 import "server-only";
+import { missingCostColumn } from "./cost-column";
 import { createSupabaseServer } from "../supabase/server";
 import type { FactInput, StoredFact } from "../facts";
 import type { Decision, NewDecision, Outcome } from "../decisions/types";
@@ -183,11 +184,18 @@ export const supabaseStore: Store = {
       // before migration 20261221130000_offering_unit_cost.sql has been applied.
       const cost = it.unitCost != null || (it.id && hadCost.has(it.id)) ? { unit_cost: it.unitCost ?? null } : {};
       const row = { name: it.name.trim(), category: it.category, unit_price: it.unitPrice, made_ahead: it.madeAhead, ...cost };
-      if (it.id) {
-        check(await sb.from("offering").update({ ...row, ...(it.position != null ? { position: it.position } : {}) }).eq("id", it.id).eq("business_id", businessId));
-      } else {
-        check(await sb.from("offering").insert({ ...row, business_id: businessId, position: it.position ?? next++ }));
+      const write = (r: Record<string, unknown>) =>
+        it.id
+          ? sb.from("offering").update({ ...r, ...(it.position != null ? { position: it.position } : {}) }).eq("id", it.id).eq("business_id", businessId)
+          : sb.from("offering").insert({ ...r, business_id: businessId, position: it.position ?? next });
+      let res = await write(row);
+      // Before the migration the column doesn't exist: save everything else and drop the cost.
+      if (res.error && "unit_cost" in row && missingCostColumn(res.error)) {
+        const { unit_cost: _dropped, ...rest } = row;
+        res = await write(rest);
       }
+      check(res);
+      if (!it.id && it.position == null) next++;
     }
     return this.offerings(businessId);
   },
@@ -344,3 +352,4 @@ export const supabaseStore: Store = {
     return (rows ?? []).map((r: Row) => ({ id: r.id, kind: r.kind, actor: r.actor, source: r.source, detail: r.detail, createdAt: r.created_at }));
   },
 };
+

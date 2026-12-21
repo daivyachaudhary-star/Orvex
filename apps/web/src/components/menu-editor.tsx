@@ -51,11 +51,16 @@ export function MenuEditor({ t, items, onChange, currencySymbol }: { t: Dict; it
   const [err, setErr] = useState<string | null>(null);
 
   const has = (n: string) => items.some((i) => same(i.name, n));
-  const add = (item: MenuDraftItem) => {
-    if (!item.name.trim()) return;
-    if (has(item.name)) return setErr(fill(m.duplicate, { name: item.name.trim() }));
-    setErr(null);
+  /** Moves the cursor to a row's price box, so an item added without a price gets one straight away. */
+  const focusPrice = (index: number) => requestAnimationFrame(() => document.getElementById(`menu-row-price-${index}`)?.focus());
+  const add = (item: MenuDraftItem): boolean => {
+    if (!item.name.trim()) return false;
+    if (has(item.name)) return setErr(fill(m.duplicate, { name: item.name.trim() })), false;
+    const p = parsePrice(item.price);
+    setErr(p === null || p === 0 ? fill(m.addPrice, { name: item.name.trim() }) : null);
     onChange([...items, { ...item, name: item.name.trim() }]);
+    if (p === null || p === 0) focusPrice(items.length);
+    return true;
   };
   const update = (i: number, patch: Partial<MenuDraftItem>) => onChange(items.map((x, j) => (j === i ? { ...x, ...patch } : x)));
 
@@ -100,8 +105,9 @@ export function MenuEditor({ t, items, onChange, currencySymbol }: { t: Dict; it
           e.preventDefault();
           const p = parsePrice(price);
           if (p === "bad" || parsePrice(cost) === "bad") return setErr(m.invalid);
-          if (p === null || p === 0) return setErr(fill(m.priceNeeded, { names: name.trim() }));
-          add({ name, price, cost, madeAhead, category: null });
+          if (!name.trim()) return setErr(m.nameFirst), document.getElementById("menu-name")?.focus();
+          // A missing price doesn't block adding: the row shows "Price needed" in red, and saving asks for it.
+          if (!add({ name, price, cost, madeAhead, category: null })) return;
           setName("");
           setPrice("");
           setCost("");
@@ -113,7 +119,7 @@ export function MenuEditor({ t, items, onChange, currencySymbol }: { t: Dict; it
         </div>
         <div>
           <Label htmlFor="menu-price">{m.price}</Label>
-          <Input id="menu-price" inputMode="decimal" required value={price} onChange={(e) => setPrice(e.target.value)} placeholder={`3,50 ${currencySymbol}`} />
+          <Input id="menu-price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder={`3,50 ${currencySymbol}`} />
         </div>
         <div>
           <Label htmlFor="menu-cost">{m.cost}</Label>
@@ -123,7 +129,7 @@ export function MenuEditor({ t, items, onChange, currencySymbol }: { t: Dict; it
           <input type="checkbox" checked={madeAhead} onChange={(e) => setMadeAhead(e.target.checked)} className="h-4 w-4 accent-[var(--accent)]" />
           {m.madeAhead}
         </label>
-        <Button type="submit" variant="ghost" disabled={!name.trim()}>
+        <Button type="submit">
           <Plus className="h-4 w-4" aria-hidden /> {m.add}
         </Button>
       </form>
@@ -142,6 +148,7 @@ export function MenuEditor({ t, items, onChange, currencySymbol }: { t: Dict; it
                 const bad = p === null || p === "bad" || p === 0;
                 return (
                   <Input
+                    id={`menu-row-price-${i}`}
                     aria-label={`${m.price}: ${it.name}`}
                     aria-invalid={bad || undefined}
                     inputMode="decimal"
