@@ -107,7 +107,7 @@ function BalanceCard({ t, lang, f, data, links }: { t: Dict; lang: Lang; f: Fmt;
   return (
     <Card className="flex flex-col">
       <div className="flex items-start justify-between gap-2">
-        <p className="text-[14px] font-semibold capitalize text-muted-foreground">{sl.day ? fill(l.salesOn, { day: dayLabel(t, lang, sl.day, data.today) }) : s.title}</p>
+        <p className="text-[14px] font-semibold text-muted-foreground">{sl.day ? fill(l.salesOn, { day: dayLabel(t, lang, sl.day, data.today) }) : s.title}</p>
         {sl.day ? <SourceBadge source={sl.source} t={t} className="h-6 px-2 text-[11px]" /> : <Wallet className="h-5 w-5 text-muted-foreground" aria-hidden />}
       </div>
       {!sl.hasMenu ? (
@@ -142,20 +142,28 @@ function BalanceCard({ t, lang, f, data, links }: { t: Dict; lang: Lang; f: Fmt;
         </>
       )}
       <div className="mt-auto pt-5">
-        {sl.top && links.sales ? (
-          <Link href={links.sales} className="group flex items-center gap-3 rounded-[14px] p-1 hover:bg-muted/60">
-            <Tile Icon={Trophy} />
-            <span className="min-w-0 flex-1">
-              <span className="block text-[14px] font-bold">{l.bestSeller}</span>
-              <span className="block truncate text-[12.5px] text-muted-foreground">{fill(l.bestLine, { name: sl.top.name, n: f.num(sl.top.sold) })}</span>
-            </span>
-            <span className="grid h-10 w-10 place-items-center rounded-full bg-muted shadow-[inset_0_0_0_1px_var(--border)] group-hover:bg-card" aria-label={s.tracker}>
-              <ArrowUpRight className="h-4.5 w-4.5" aria-hidden />
-            </span>
-          </Link>
-        ) : (
-          links.sales && sl.day && <Link href={links.sales} className={buttonClass("link")}>{s.tracker}</Link>
-        )}
+        {sl.top &&
+          (() => {
+            const row = (
+              <>
+                <Tile Icon={Trophy} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[14px] font-bold">{l.bestSeller}</span>
+                  <span className="block truncate text-[12.5px] text-muted-foreground">{fill(l.bestLine, { name: sl.top.name, n: f.num(sl.top.sold) })}</span>
+                </span>
+              </>
+            );
+            return links.sales ? (
+              <Link href={links.sales} className="group flex items-center gap-3 rounded-[14px] p-1 hover:bg-muted/60">
+                {row}
+                <span className="grid h-10 w-10 place-items-center rounded-full bg-muted shadow-[inset_0_0_0_1px_var(--border)] group-hover:bg-card" aria-label={s.tracker}>
+                  <ArrowUpRight className="h-4.5 w-4.5" aria-hidden />
+                </span>
+              </Link>
+            ) : (
+              <div className="flex items-center gap-3 p-1">{row}</div>
+            );
+          })()}
       </div>
     </Card>
   );
@@ -308,7 +316,7 @@ async function ChronosNote({ t, lang, data, links, ideas }: { t: Dict; lang: Lan
     lines.push({ text: c.noIdea, source: "simulated" });
   }
 
-  if (lines.length === 0) return <p className="mt-3 text-[14.5px] text-[var(--hero-muted)]">{c.empty}</p>;
+  if (lines.length === 0) return <p className="mt-3 text-[14.5px] text-muted-foreground">{c.empty}</p>;
   return (
     <ul className="mt-3 grid gap-2.5">
       {lines.map((l, i) => (
@@ -320,7 +328,7 @@ async function ChronosNote({ t, lang, data, links, ideas }: { t: Dict; lang: Lan
           )}
           <span className="min-w-0">{l.text}</span>
           {l.href && l.cta && (
-            <Link href={l.href} className="inline-flex items-center gap-1 text-[13px] font-bold text-[var(--hero-ink)] underline underline-offset-[3px] hover:opacity-80">
+            <Link href={l.href} className="inline-flex items-center gap-1 text-[13px] font-bold text-foreground underline underline-offset-[3px] hover:opacity-80">
               {l.cta} <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
             </Link>
           )}

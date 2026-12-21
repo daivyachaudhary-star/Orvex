@@ -98,7 +98,7 @@ export function SalesTrend({ t, lang, currency, trend }: { t: Dict; lang: Lang; 
               ),
             )}
             {ticks.map((i) => (
-              <text key={i} x={x(i)} y={H - 8} textAnchor="middle" fontSize="11" fill="var(--muted-foreground)">{formatDay(t, lang, days[i]!.day)}</text>
+              <text key={i} x={x(i)} y={H - 8} textAnchor={i === days.length - 1 ? "end" : i === 0 ? "start" : "middle"} fontSize="11" fill="var(--muted-foreground)">{formatDay(t, lang, days[i]!.day)}</text>
             ))}
           </svg>
           {!money && <figcaption className="mt-1 text-[12px] text-muted-foreground">{s.trendUnits}</figcaption>}
