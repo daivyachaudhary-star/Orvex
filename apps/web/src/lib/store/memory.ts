@@ -186,6 +186,16 @@ export const memoryStore: Store = {
     }
     return rows.length;
   },
+  async deleteAllSales(businessId) {
+    const keep = <T extends { businessId: string }>(list: T[]) => {
+      const before = list.length;
+      const kept = list.filter((x) => x.businessId !== businessId);
+      list.length = 0;
+      list.push(...kept);
+      return before - kept.length;
+    };
+    return { rows: keep(salesRows), taps: keep(saleEvents) };
+  },
   async recordSale(businessId, offeringId, qty) {
     const o = offerings.find((x) => x.businessId === businessId && x.id === offeringId && !x.archived);
     if (!o) throw new Error("unknown product");

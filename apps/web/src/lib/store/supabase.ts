@@ -221,6 +221,16 @@ export const supabaseStore: Store = {
     );
     return rows.length;
   },
+  async deleteAllSales(businessId) {
+    const sb = await createSupabaseServer();
+    // Taps first: if they can't go (no delete grant before migration 20261221140000_sales_delete_all.sql), the totals still do,
+    // and the caller says the tap log was kept.
+    const taps = await sb.from("sale_event").delete({ count: "exact" }).eq("business_id", businessId);
+    if (taps.error && !["42501", "PGRST301"].includes(taps.error.code ?? "")) check(taps);
+    const rows = await sb.from("daily_sales").delete({ count: "exact" }).eq("business_id", businessId);
+    check(rows);
+    return { rows: rows.count ?? 0, taps: taps.error ? null : (taps.count ?? 0) };
+  },
   async recordSale(_businessId, offeringId, qty) {
     const sb = await createSupabaseServer();
     return check(await sb.rpc("record_sale", { p_offering: offeringId, p_qty: qty })) as number;

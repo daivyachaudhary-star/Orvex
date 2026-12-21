@@ -24,10 +24,12 @@ export type ActivityDetail =
   | { kind: "simulation_run"; name: string; scenarioKind: ScenarioDraft["kind"]; draft: ScenarioDraft; verdict: string; profit: ProfitBand | null }
   | { kind: "decision_recorded"; decisionId: string; title: string; checkInOn: string; profit: ProfitBand | null }
   | { kind: "check_in_recorded"; decisionId: string; title: string; inside: number; total: number }
-  | { kind: "sales_saved"; days: string[]; rows: number; via: "entry" | "csv" };
+  | { kind: "sales_saved"; days: string[]; rows: number; via: "entry" | "csv" }
+  /** Every recorded sale removed. first/last: the range that was removed; taps null = per-sale log kept. */
+  | { kind: "sales_deleted"; rows: number; taps: number | null; first: string | null; last: string | null };
 
 export type ActivityKind = ActivityDetail["kind"];
-export const ACTIVITY_KINDS: ActivityKind[] = ["fact_edited", "menu_saved", "price_changed", "simulation_run", "decision_recorded", "check_in_recorded", "sales_saved"];
+export const ACTIVITY_KINDS: ActivityKind[] = ["fact_edited", "menu_saved", "price_changed", "simulation_run", "decision_recorded", "check_in_recorded", "sales_saved", "sales_deleted"];
 
 export interface NewActivity {
   actor?: ActivityActor;

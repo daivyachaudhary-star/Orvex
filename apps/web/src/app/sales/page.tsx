@@ -17,6 +17,7 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { SourceBadge } from "@/components/ui/source-badge";
 import { cn } from "@/lib/cn";
 import { ModePicker } from "./mode-picker";
+import { DeleteAllSales } from "./delete-all";
 import { loadSampleAction } from "./actions";
 
 /** Weekday names start with a capital in English only. */
@@ -30,7 +31,7 @@ const wdInline = (t: Dict, lang: Lang, wd: number) => {
  * charts and "vs before" chips, one dark performance card with a gauge, then a bar chart with an average
  * line. Our own code; every number comes from the owner's records, and a missing day is never a zero.
  */
-export default async function SalesPage({ searchParams }: { searchParams: Promise<{ for?: string; saved?: string; sample?: string }> }) {
+export default async function SalesPage({ searchParams }: { searchParams: Promise<{ for?: string; saved?: string; sample?: string; deleted?: string; taps?: string }> }) {
   const store = getStore();
   const s = await loadSalesSetup(store);
   if (!s.ok) redirect(s.error === "signed_out" ? "/login" : "/onboarding");
@@ -43,6 +44,9 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
     computeInsights(store, s.business, s.menu, s.today, forDay),
     store.currentFacts(s.business.id),
   ]);
+  // Every recorded day, for the "Delete all recorded sales" panel (what it would remove).
+  const allSales = await store.sales(s.business.id, "2000-01-01", s.today);
+  const allDays = [...new Set(allSales.map((r) => r.day))].sort();
   const basis = costBasis(facts);
   const unpriced = s.menu.filter((o) => o.unitPrice == null || o.unitPrice <= 0);
   const estimated = s.menu.some((o) => itemMargin(o, basis)?.costFrom === "estimate");
@@ -107,6 +111,11 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
       </header>
 
       {isDay(sp.saved) && <p role="status" className="rounded-[12px] bg-[var(--src-verified-bg)] px-4 py-3 text-[14px] font-bold text-[var(--src-verified)]">{fill(t.sales.entry.saved, { day: dayLabel(t, lang, sp.saved, s.today) })}</p>}
+      {sp.deleted !== undefined && /^\d+$/.test(sp.deleted) && (
+        <p role="status" className="rounded-[12px] bg-[var(--src-verified-bg)] px-4 py-3 text-[14px] font-bold text-[var(--src-verified)]">
+          {fill(t.sales.wipe.done, { rows: sp.deleted })}{sp.taps === "kept" ? ` ${t.sales.wipe.tapsKept}` : ""}
+        </p>
+      )}
       {sp.sample && <p className="rounded-[12px] bg-[var(--src-default-bg)] px-4 py-3 text-[14px] font-bold text-[var(--src-default)]">{ins.sampleNote}</p>}
       {noMenu && <p className="rounded-[12px] bg-[var(--src-default-bg)] px-4 py-3 text-[14px] font-bold text-[var(--src-default)]">{t.sales.noMenu}</p>}
       {unpriced.length > 0 && (
@@ -356,6 +365,11 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
 
       <Card>
         <ModePicker t={t} mode={mode} />
+        {allSales.length > 0 && (
+          <div className="mt-5 border-t border-border pt-4">
+            <DeleteAllSales t={t} rows={allSales.length} first={formatDay(t, lang, allDays[0]!)} last={formatDay(t, lang, allDays.at(-1)!)} />
+          </div>
+        )}
       </Card>
       <p className="px-1 text-[12.5px] text-muted-foreground">{fromTill ? `${t.sales.sourceNote} ${t.sales.sourceTill}` : t.sales.sourceNote}</p>
     </div>

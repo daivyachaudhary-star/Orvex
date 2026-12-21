@@ -1,4 +1,4 @@
-import { CalendarCheck, ChefHat, ClipboardList, FlaskConical, NotebookPen, PencilLine, Tag, type LucideIcon } from "lucide-react";
+import { CalendarCheck, ChefHat, Trash2, ClipboardList, FlaskConical, NotebookPen, PencilLine, Tag, type LucideIcon } from "lucide-react";
 import { fill, LOCALE, type Dict, type Lang } from "@/i18n";
 import type { ActivityEvent, ActivityKind } from "@/lib/activity/types";
 import { makeFormatter } from "@/lib/format";
@@ -15,6 +15,7 @@ const ICON: Record<ActivityKind, LucideIcon> = {
   decision_recorded: NotebookPen,
   check_in_recorded: CalendarCheck,
   sales_saved: ClipboardList,
+  sales_deleted: Trash2,
 };
 
 /** One event as a sentence in the owner's language. Values come from the event; nothing is recalculated. */
@@ -51,6 +52,8 @@ export function activityText(t: Dict, lang: Lang, currency: string, e: ActivityE
       return d.via === "csv"
         ? fill(a.salesCsv, { rows: d.rows, first: formatDay(t, lang, d.days[0] ?? ""), last: formatDay(t, lang, d.days.at(-1) ?? "") })
         : fill(a.salesDay, { day: formatDay(t, lang, d.days[0] ?? "") });
+    case "sales_deleted":
+      return d.first && d.last ? fill(a.salesDeleted, { rows: d.rows, first: formatDay(t, lang, d.first), last: formatDay(t, lang, d.last) }) : a.salesDeletedEmpty;
   }
 }
 
