@@ -6,7 +6,6 @@
  *   brown-dark   .dark                          dark brown glass
  *   black        .dark[data-theme="black"]      near-black with the original petrol accent
  *   silver       [data-theme="silver"]          silver and grey glass with a yellow accent
- *   mint         [data-theme="mint"]            mint green glass with a teal-blue accent (preview, 2026-12-13)
  *   desert       [data-theme="desert"]          sand and desert-sun orange with dark navy (preview, 2026-12-13)
  *   mono         [data-theme="mono"]            off-white page, white, grey and black cards (2026-12-21)
  * Our own values; no code or photo copied.
@@ -274,74 +273,6 @@
   --src-default: #5a3000;
   --src-default-bg: rgb(220 120 20 / 0.14);
   --src-simulated: #3b2b7a;
-  --src-simulated-bg: rgb(83 64 168 / 0.12);
-}
-
-/* ------------------------------------------------------------------ mint: mint green glass, teal-blue accent */
-[data-theme="mint"] {
-  --accent: #0f6e7a;
-  --accent-ink: #0b5f69;
-  --accent-deep: #0b3a40;
-  --accent-strong: #0b5a63;
-  --accent-bright: #5fd4c4;
-  --accent-soft: rgb(15 110 122 / 0.13);
-  --on-accent: #f1fbfb;
-
-  --primary: #0d4f5a;
-  --primary-hover: #116370;
-  --primary-ink: #f2fbf8;
-
-  --background: #9fd3bd;
-  --foreground: #0f231e;
-  --card: rgb(240 251 246 / 0.6);
-  --card-solid: #e2f4ec;
-  --muted: rgb(255 255 255 / 0.42);
-  --muted-foreground: #142b25;
-  --border: rgb(16 60 52 / 0.13);
-  --border-strong: rgb(16 60 52 / 0.22);
-  --ring: #0d4f5a;
-
-  --glass-rim: rgb(255 255 255 / 0.58);
-  --glass-edge-light: rgb(250 255 253 / 0.9);
-  --glass-edge-shade: rgb(12 60 52 / 0.16);
-  --glass-gloss: rgb(255 255 255 / 0.42);
-  --glass-frame: rgb(225 245 236 / 0.26);
-  --glass-rail: rgb(222 244 234 / 0.58);
-  --glass-shadow: 0 8px 26px rgb(8 48 44 / 0.15);
-  --pick: #f6fffb;
-  --pick-ink: #0f231e;
-
-  --scene-base: #8fc9b0;
-  --scene-light: rgb(240 255 248 / 0.75);
-  --scene-warm: rgb(150 236 200 / 0.38);
-  --scene-cool: rgb(20 120 140 / 0.3);
-  --scene-shade: rgb(8 50 50 / 0.32);
-  --scene-tint-a: rgb(10 70 70 / 0.22);
-  --scene-tint-b: rgb(120 220 190 / 0.2);
-
-  --hero-bg: rgb(9 50 58 / 0.86);
-  --hero-ink: #effbf8;
-  --hero-muted: #cdeae3;
-  --hero-faint: #9cc7be;
-  --hero-eyebrow: #a5f0d6;
-  --hero-good: #8ff0cf;
-  --hero-rim: rgb(200 255 235 / 0.18);
-  --hero-glow-a: rgb(143 240 207 / 0.26);
-  --hero-glow-b: rgb(40 150 170 / 0.24);
-  --glowcard-top: #06262b;
-  --glowcard-mid: #093238;
-  --tone-better: #5fe0b4;
-  --tone-worse: #ffa08a;
-  --tone-unsure: #f0c75e;
-  --orb: radial-gradient(circle at 32% 30%, #f4fffb, #a5f0d6 35%, #2aa5a8 70%, #0b3a40);
-
-  --src-verified: #0f5a33;
-  --src-verified-bg: rgb(29 119 69 / 0.13);
-  --src-user: #084a52;
-  --src-user-bg: var(--accent-soft);
-  --src-default: #5a3300;
-  --src-default-bg: rgb(190 120 20 / 0.15);
-  --src-simulated: #4a3796;
   --src-simulated-bg: rgb(83 64 168 / 0.12);
 }
 

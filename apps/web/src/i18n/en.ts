@@ -29,7 +29,7 @@ export const en = {
     sidebarExpand: "Show the full sidebar",
     side: { home: "Start here", today: "Your day at a glance", activity: "What changed, when", profile: "Your numbers and assumptions", sales: "What sold, what was left", menu: "What you sell", simulate: "Staff, hours or prices", decisions: "What you changed, how it went", chronos: "Ask in plain words" },
     theme: "Colour theme",
-    themes: { "brown-dark": "Dark brown", "brown-light": "Light brown", black: "Black", silver: "Silver", mint: "Mint & teal", desert: "Desert sun", mono: "Black & white" },
+    themes: { "brown-dark": "Dark brown", "brown-light": "Light brown", black: "Black", silver: "Silver", desert: "Desert sun", mono: "Black & white" },
     loading: "Loading…",
     dockShort: { today: "Today", profile: "Profile", sales: "Sales", simulate: "Try", decisions: "Decisions", chronos: "CHRONOS" },
   },
