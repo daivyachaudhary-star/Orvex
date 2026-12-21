@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { ArrowUpRight, CalendarClock, CheckCircle2, ChefHat, ClipboardList, FlaskConical, History, Sparkles, Target } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CalendarClock, CheckCircle2, ChefHat, FlaskConical, History, Sparkles, Target, Trophy, Wallet, type LucideIcon } from "lucide-react";
 import { fill, type Dict, type Lang } from "@/i18n";
 import type { TodayData } from "@/lib/today/build";
 import type { Idea } from "@/lib/today/ideas";
@@ -10,10 +10,12 @@ import { dayLabel } from "@/lib/sales/labels";
 import { weekdayOf } from "@/lib/sales/day";
 import { longDate } from "@/lib/dates";
 import { cn } from "@/lib/cn";
-import { Card, HeroCard } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { buttonClass } from "@/components/ui/button";
 import { SourceBadge } from "@/components/ui/source-badge";
-import { ActivityList } from "@/components/activity/activity-list";
+import { ACTIVITY_ICON, activityText, when } from "@/components/activity/activity-list";
+import type { ActivityEvent } from "@/lib/activity/types";
+import { SalesTrend } from "./sales-trend";
 
 /** Where the screen's links go: the owner's own pages, or the demo café's. null hides the link. */
 export interface TodayLinks {
@@ -46,62 +48,233 @@ export function TodayView({ t, lang, data, links, ideas }: { t: Dict; lang: Lang
   const f = makeFmt(lang, data.business.currency);
   return (
     <div className="grid gap-4">
-      <HeroCard>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0 max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--hero-eyebrow)]">{fill(s.eyebrow, { date: longDate(lang, data.today) })}</p>
-            <h1 className="mt-2 text-[30px] font-extrabold leading-[1.1] tracking-[-0.03em] sm:text-[38px]">{fill(s.title, { name: data.business.name })}</h1>
-            <p className="mt-2 text-[15px] leading-relaxed text-[var(--hero-muted)]">{s.subtitle}</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {links.chronos && (
-              <Link href={links.chronos} className="inline-flex h-11 items-center gap-2 rounded-full bg-[var(--hero-ink)] px-4 text-[14px] font-bold text-accent-deep hover:bg-white">
-                <Sparkles className="h-4 w-4" aria-hidden /> {s.chronos.ask}
-              </Link>
-            )}
-            {links.profile && (
-              <Link href={links.profile} className="inline-flex h-11 items-center gap-2 rounded-full px-4 text-[14px] font-bold text-[var(--hero-ink)] shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--hero-ink)_45%,transparent)] hover:bg-white/10">
-                {s.profileLink}
-              </Link>
-            )}
-          </div>
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 px-1 pt-1">
+        <div className="min-w-0">
+          <p className="text-[14.5px] text-muted-foreground">{fill(s.look.welcome, { name: data.business.name })}</p>
+          <h1 className="text-[32px] font-extrabold leading-tight tracking-[-0.03em] sm:text-[38px]">{s.look.heading}</h1>
         </div>
-        <section aria-labelledby="chronos-note" className="mt-6 rounded-[18px] bg-white/[0.07] p-4 shadow-[inset_0_0_0_1px_rgb(255_255_255/.08)] sm:p-5">
-          <h2 id="chronos-note" className="flex items-center gap-2 text-[15px] font-extrabold">
-            <span className="h-6 w-6 shrink-0 rounded-full bg-[image:var(--orb)]" aria-hidden /> {s.chronos.title}
-          </h2>
-          <Suspense fallback={<p className="mt-3 animate-pulse text-[14px] text-[var(--hero-muted)]">{s.chronos.thinking}</p>}>
-            <ChronosNote t={t} lang={lang} data={data} links={links} ideas={ideas} />
-          </Suspense>
-          <p className="mt-3 text-[12px] text-[var(--hero-faint)]">{s.chronos.builtin}</p>
-        </section>
-      </HeroCard>
+        <div className="flex flex-wrap items-center gap-2">
+          <time dateTime={data.today} className="mr-1 text-[14px] font-semibold capitalize text-muted-foreground">{longDate(lang, data.today)}</time>
+          {links.chronos && (
+            <Link href={links.chronos} className={buttonClass("primary", "h-10 px-4 text-[13.5px]")}>
+              <Sparkles className="h-4 w-4" aria-hidden /> {s.chronos.ask}
+            </Link>
+          )}
+          {links.profile && <Link href={links.profile} className={buttonClass("ghost", "h-10 px-4 text-[13.5px]")}>{s.profileLink}</Link>}
+        </div>
+      </header>
 
-      <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
-        <PredictedVsActual t={t} lang={lang} f={f} data={data} links={links} />
-        <DueCard t={t} lang={lang} data={data} links={links} />
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.85fr)]">
+        <BalanceCard t={t} lang={lang} f={f} data={data} links={links} />
+        <Card>
+          <SalesTrend t={t} lang={lang} currency={data.business.currency} trend={data.trend} />
+        </Card>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <SalesCard t={t} lang={lang} f={f} data={data} links={links} />
-        <TomorrowCard t={t} data={data} />
-        <SimsCard t={t} f={f} data={data} links={links} />
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <ActivityCard t={t} lang={lang} f={f} data={data} links={links} />
+        <CheckinsCard t={t} lang={lang} data={data} links={links} />
       </div>
 
       <Card>
-        <div className="mb-2 flex items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 text-[17px] font-extrabold"><History className="h-4.5 w-4.5" aria-hidden /> {s.activity.title}</h2>
-          {data.activity.events.length > 0 && <Link href={links.activity} className={buttonClass("link")}>{s.activity.all}</Link>}
-        </div>
-        {!data.activity.available ? (
-          <p className="text-[14px] text-muted-foreground">{t.activity.off}</p>
-        ) : data.activity.events.length === 0 ? (
-          <p className="text-[14px] text-muted-foreground">{t.activity.empty}</p>
-        ) : (
-          <ActivityList t={t} lang={lang} currency={data.business.currency} events={data.activity.events} />
-        )}
+        <section aria-labelledby="chronos-note">
+          <h2 id="chronos-note" className="flex items-center gap-2 text-[17px] font-extrabold">
+            <span className="h-6 w-6 shrink-0 rounded-full bg-[image:var(--orb)]" aria-hidden /> {s.chronos.title}
+          </h2>
+          <Suspense fallback={<p className="mt-3 animate-pulse text-[14px] text-muted-foreground">{s.chronos.thinking}</p>}>
+            <ChronosNote t={t} lang={lang} data={data} links={links} ideas={ideas} />
+          </Suspense>
+          <p className="mt-3 text-[12px] text-muted-foreground">{s.chronos.builtin}</p>
+        </section>
       </Card>
+
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <PredictedVsActual t={t} lang={lang} f={f} data={data} links={links} />
+        <TomorrowCard t={t} data={data} />
+        <SimsCard t={t} f={f} data={data} links={links} />
+      </div>
     </div>
+  );
+}
+
+// ------------------------------------------------------------------ latest sales, as the big "balance" card
+
+function BalanceCard({ t, lang, f, data, links }: { t: Dict; lang: Lang; f: Fmt; data: TodayData; links: TodayLinks }) {
+  const s = t.today.sales;
+  const l = t.today.look;
+  const sl = data.sales;
+  const change = sl.day && sl.usualUnits ? sl.units / sl.usualUnits - 1 : null;
+  return (
+    <Card className="flex flex-col">
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-[14px] font-semibold capitalize text-muted-foreground">{sl.day ? fill(l.salesOn, { day: dayLabel(t, lang, sl.day, data.today) }) : s.title}</p>
+        {sl.day ? <SourceBadge source={sl.source} t={t} className="h-6 px-2 text-[11px]" /> : <Wallet className="h-5 w-5 text-muted-foreground" aria-hidden />}
+      </div>
+      {!sl.hasMenu ? (
+        <div className="mt-4 grid justify-items-start gap-3">
+          <p className="text-[14px] text-muted-foreground">{s.noMenu}</p>
+          {links.menu && <Link href={links.menu} className={buttonClass("primary")}><ChefHat className="h-4 w-4" aria-hidden />{s.noMenuCta}</Link>}
+        </div>
+      ) : !sl.day ? (
+        <div className="mt-4 grid justify-items-start gap-3">
+          <p className="text-[14px] text-muted-foreground">{s.none}</p>
+          {links.sales && <Link href={`${links.sales}/entry`} className={buttonClass("primary")}>{s.noneCta}</Link>}
+        </div>
+      ) : (
+        <>
+          <p className="mt-3 text-[40px] font-extrabold leading-none tracking-[-0.035em] tabular-nums sm:text-[44px]">
+            {sl.revenue !== null ? f.money(sl.revenue) : f.num(sl.units)}
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-[13px]">
+            {change !== null ? (
+              <>
+                <span className={cn("rounded-md px-1.5 py-0.5 text-[12.5px] font-bold tabular-nums", Math.abs(change) < 0.05 ? "bg-muted" : change > 0 ? "bg-[#d9f2e2] text-[#14532d]" : "bg-[#fbe0de] text-[#8f1d1d]")}>{f.pct(change, true)}</span>
+                <span className="text-muted-foreground">{fill(s.vsUsual, { p: "", weekday: wdName(t, lang, sl.day) }).trim()}</span>
+              </>
+            ) : (
+              <span className="text-muted-foreground">{fill(l.noUsual, { weekday: wdName(t, lang, sl.day) })}</span>
+            )}
+          </div>
+          <ul className="mt-3 grid gap-0.5 text-[13px] text-muted-foreground">
+            {sl.revenue !== null && <li>{fill(l.itemsSold, { n: f.num(sl.units) })}{!sl.revenueComplete && ` · ${fill(s.revenuePartial, { v: f.money(sl.revenue) })}`}</li>}
+            {sl.unsold !== null && sl.wasteRate !== null && <li>{fill(s.leftovers, { n: f.num(sl.unsold), p: f.pct(sl.wasteRate) })}</li>}
+          </ul>
+        </>
+      )}
+      <div className="mt-auto pt-5">
+        {sl.top && links.sales ? (
+          <Link href={links.sales} className="group flex items-center gap-3 rounded-[14px] p-1 hover:bg-muted/60">
+            <Tile Icon={Trophy} />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[14px] font-bold">{l.bestSeller}</span>
+              <span className="block truncate text-[12.5px] text-muted-foreground">{fill(l.bestLine, { name: sl.top.name, n: f.num(sl.top.sold) })}</span>
+            </span>
+            <span className="grid h-10 w-10 place-items-center rounded-full bg-muted shadow-[inset_0_0_0_1px_var(--border)] group-hover:bg-card" aria-label={s.tracker}>
+              <ArrowUpRight className="h-4.5 w-4.5" aria-hidden />
+            </span>
+          </Link>
+        ) : (
+          links.sales && sl.day && <Link href={links.sales} className={buttonClass("link")}>{s.tracker}</Link>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function Tile({ Icon }: { Icon: LucideIcon }) {
+  return (
+    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[11px] bg-muted shadow-[inset_0_0_0_1px_var(--border)]">
+      <Icon className="h-4.5 w-4.5" aria-hidden />
+    </span>
+  );
+}
+
+// ------------------------------------------------------------------ recent activity, with icon tiles and amounts
+
+function ActivityCard({ t, lang, f, data, links }: { t: Dict; lang: Lang; f: Fmt; data: TodayData; links: TodayLinks }) {
+  const s = t.today;
+  const events = data.activity.events.slice(0, 5);
+  const amount = (e: ActivityEvent): string | null => {
+    const d = e.detail;
+    if (d.kind === "simulation_run" || d.kind === "decision_recorded") return d.profit ? `${f.money(d.profit.p50, true)}` : null;
+    if (d.kind === "price_changed") return d.to != null ? f.money(d.to) : null;
+    if (d.kind === "check_in_recorded") return `${d.inside}/${d.total}`;
+    return null;
+  };
+  return (
+    <Card>
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <h2 className="text-[17px] font-extrabold">{s.activity.title}</h2>
+        {events.length > 0 && (
+          <Link href={links.activity} className="inline-flex items-center gap-1 text-[13.5px] font-semibold text-muted-foreground hover:text-foreground">
+            {s.activity.all} <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
+        )}
+      </div>
+      {!data.activity.available ? (
+        <p className="text-[14px] text-muted-foreground">{t.activity.off}</p>
+      ) : events.length === 0 ? (
+        <p className="text-[14px] text-muted-foreground">{t.activity.empty}</p>
+      ) : (
+        <ul className="divide-y divide-border">
+          {events.map((e) => {
+            const a = amount(e);
+            return (
+              <li key={e.id} className="flex items-center gap-3 py-3">
+                <Tile Icon={ACTIVITY_ICON[e.kind] ?? History} />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[14px] font-semibold leading-snug">{activityText(t, lang, data.business.currency, e)}</p>
+                  <p className="mt-0.5 text-[12px] text-muted-foreground">
+                    <time dateTime={e.createdAt}>{when(lang, e.createdAt)}</time>
+                    {e.actor === "chronos" && <span className="ml-2 font-bold text-accent-ink">{t.activity.byChronos}</span>}
+                  </p>
+                </div>
+                {a && (
+                  <span className="shrink-0 text-right">
+                    <span className="block text-[14.5px] font-bold tabular-nums">{a}</span>
+                    {(e.detail.kind === "simulation_run" || e.detail.kind === "decision_recorded") && <span className="block text-[11px] text-muted-foreground">{t.sources.simulated}</span>}
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+// ------------------------------------------------------------------ check-ins as progress bars
+
+function CheckinsCard({ t, lang, data, links }: { t: Dict; lang: Lang; data: TodayData; links: TodayLinks }) {
+  const s = t.today.due;
+  const l = t.today.look;
+  const dd = data.decisions;
+  const span = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+  return (
+    <Card>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-[17px] font-extrabold">{l.checkinsTitle}</h2>
+        {dd.open.length > 0 && <span className="text-[13px] font-semibold text-muted-foreground">{fill(l.openCount, { n: dd.open.length })}</span>}
+      </div>
+      {dd.total === 0 ? (
+        <div className="mt-3 grid justify-items-start gap-3">
+          <p className="text-[14px] text-muted-foreground">{s.empty}</p>
+          <Link href={links.tryBase} className={buttonClass("primary")}>{s.emptyCta}</Link>
+        </div>
+      ) : dd.open.length === 0 ? (
+        <p className="mt-3 text-[14px] text-muted-foreground">{s.none}</p>
+      ) : (
+        <ul className="mt-4 grid gap-5">
+          {dd.open.map((d) => {
+            const total = Math.max(1, span(d.startsOn, d.checkInOn));
+            const done = Math.min(total, Math.max(0, span(d.startsOn, data.today)));
+            const due = d.checkInOn <= data.today;
+            return (
+              <li key={d.id}>
+                <div className="flex items-center gap-3">
+                  <Tile Icon={due ? CalendarClock : Target} />
+                  <Link href={links.decision(d.id)} className="min-w-0 flex-1 truncate text-[14.5px] font-bold hover:underline underline-offset-[3px]">{d.title}</Link>
+                  <span className={cn("shrink-0 text-[12.5px] font-semibold", due ? "text-[var(--src-default)]" : "text-muted-foreground")}>{due ? l.dueNow : `${Math.round((done / total) * 100)}%`}</span>
+                </div>
+                <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--foreground)_10%,transparent)]" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label={d.title}>
+                  <div className={cn("h-full rounded-full", due ? "bg-[var(--src-default)]" : "bg-foreground")} style={{ width: `${(done / total) * 100}%` }} />
+                </div>
+                <div className="mt-1.5 flex items-center justify-between gap-2 text-[12px] text-muted-foreground">
+                  <span>{fill(l.dayOf, { n: done, total })}</span>
+                  {due ? (
+                    <Link href={links.decision(d.id)} className="font-bold text-foreground underline underline-offset-[3px]">{s.cta}</Link>
+                  ) : (
+                    <span>{fill(l.checkInOn, { date: longDate(lang, d.checkInOn) })}</span>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {dd.total > 0 && <Link href={links.decisions} className={cn(buttonClass("link"), "mt-4 inline-block")}>{s.all}</Link>}
+    </Card>
   );
 }
 
@@ -217,85 +390,10 @@ function RangeLine({ t, r, label }: { t: Dict; f: Fmt; r: { actual: number; pred
   );
 }
 
-// ------------------------------------------------------------------ check-ins
 
-function DueCard({ t, lang, data, links }: { t: Dict; lang: Lang; data: TodayData; links: TodayLinks }) {
-  const s = t.today.due;
-  const dd = data.decisions;
-  return (
-    <Card>
-      <h2 className="flex items-center gap-2 text-[17px] font-extrabold"><CalendarClock className="h-4.5 w-4.5" aria-hidden /> {s.title}</h2>
-      {dd.total === 0 ? (
-        <>
-          <p className="mt-3 text-[14px] text-muted-foreground">{s.empty}</p>
-          <Link href={links.tryBase} className={cn(buttonClass("primary"), "mt-4")}>{s.emptyCta}</Link>
-        </>
-      ) : (
-        <>
-          {dd.due.length === 0 ? (
-            <p className="mt-3 text-[14px] text-muted-foreground">{s.none}</p>
-          ) : (
-            <ul className="mt-3 grid gap-2">
-              {dd.due.map((d) => (
-                <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] bg-[var(--src-default-bg)] px-3.5 py-3">
-                  <div className="min-w-0">
-                    <p className="text-[14.5px] font-extrabold">{d.title}</p>
-                    <p className="text-[12.5px] font-semibold text-[var(--src-default)]">{fill(s.item, { date: longDate(lang, d.checkInOn) })}</p>
-                  </div>
-                  <Link href={links.decision(d.id)} className={buttonClass("primary", "h-9 px-4 text-[13px]")}>{s.cta}</Link>
-                </li>
-              ))}
-            </ul>
-          )}
-          {dd.next && <p className="mt-3 text-[13.5px] text-muted-foreground">{fill(s.next, { title: dd.next.title, date: longDate(lang, dd.next.checkInOn) })}</p>}
-          <Link href={links.decisions} className={cn(buttonClass("link"), "mt-3 inline-block")}>{s.all}</Link>
-        </>
-      )}
-    </Card>
-  );
-}
 
 // ------------------------------------------------------------------ sales, tomorrow, simulations
 
-function SalesCard({ t, lang, f, data, links }: { t: Dict; lang: Lang; f: Fmt; data: TodayData; links: TodayLinks }) {
-  const s = t.today.sales;
-  const sl = data.sales;
-  return (
-    <Card>
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-[17px] font-extrabold"><ClipboardList className="h-4.5 w-4.5" aria-hidden /> {s.title}</h2>
-        {sl.day && <SourceBadge source={sl.source} t={t} />}
-      </div>
-      {!sl.hasMenu ? (
-        <>
-          <p className="mt-3 text-[14px] text-muted-foreground">{s.noMenu}</p>
-          {links.menu && <Link href={links.menu} className={cn(buttonClass("primary"), "mt-4")}><ChefHat className="h-4 w-4" aria-hidden />{s.noMenuCta}</Link>}
-        </>
-      ) : !sl.day ? (
-        <>
-          <p className="mt-3 text-[14px] text-muted-foreground">{s.none}</p>
-          {links.sales && <Link href={`${links.sales}/entry`} className={cn(buttonClass("primary"), "mt-4")}>{s.noneCta}</Link>}
-        </>
-      ) : (
-        <>
-          <p className="mt-2 text-[13px] font-bold capitalize text-muted-foreground">{dayLabel(t, lang, sl.day, data.today)}</p>
-          <p className="text-[30px] font-extrabold leading-tight tracking-[-0.03em] tabular-nums">{fill(s.units, { n: f.num(sl.units) })}</p>
-          <ul className="mt-2 grid gap-1 text-[13.5px]">
-            {sl.revenue !== null && <li className="font-semibold">{fill(sl.revenueComplete ? s.revenue : s.revenuePartial, { v: f.money(sl.revenue) })}</li>}
-            {sl.usualUnits !== null && (
-              <li className="text-muted-foreground">
-                {fill(s.vsUsual, { p: f.pct(sl.units / sl.usualUnits - 1, true), weekday: wdName(t, lang, sl.day) })}
-              </li>
-            )}
-            {sl.unsold !== null && sl.wasteRate !== null && <li className="text-muted-foreground">{fill(s.leftovers, { n: f.num(sl.unsold), p: f.pct(sl.wasteRate) })}</li>}
-            {sl.top && <li className="text-muted-foreground">{fill(s.top, { name: sl.top.name, n: f.num(sl.top.sold) })}</li>}
-          </ul>
-          {links.sales && <Link href={links.sales} className={cn(buttonClass("link"), "mt-3 inline-block")}>{s.tracker}</Link>}
-        </>
-      )}
-    </Card>
-  );
-}
 
 function TomorrowCard({ t, data }: { t: Dict; data: TodayData }) {
   const s = t.today.tomorrow;

@@ -62,6 +62,8 @@ export interface CheckedDecision extends DecisionRow {
 
 export interface TodayDecisions {
   total: number;
+  /** Decisions still waiting for their check-in (due or ahead), soonest check-in first. */
+  open: DecisionRow[];
   /** Check-in date reached, no real numbers yet. Oldest first. */
   due: DecisionRow[];
   /** The next check-in still ahead. */
@@ -88,6 +90,32 @@ export interface TodayData {
   decisions: TodayDecisions;
   sims: SimRow[];
   activity: { events: ActivityEvent[]; available: boolean };
+  /** The last TREND_DAYS days, oldest first, for the sales chart. A day with no rows is "not recorded", never 0. */
+  trend: TrendDay[];
+}
+
+export const TREND_DAYS = 28;
+
+export interface TrendDay {
+  day: string;
+  recorded: boolean;
+  units: number;
+  /** From priced items only; null when nothing sold that day had a price. */
+  revenue: number | null;
+}
+
+export function buildTrend(allNames: Map<string, Offering>, rows: SalesRow[], today: string): TrendDay[] {
+  return Array.from({ length: TREND_DAYS }, (_, i) => {
+    const day = addDays(today, i - TREND_DAYS + 1);
+    const dayRows = rows.filter((r) => r.day === day);
+    const priced = dayRows.filter((r) => allNames.get(r.offeringId)?.unitPrice != null);
+    return {
+      day,
+      recorded: dayRows.length > 0,
+      units: dayRows.reduce((s, r) => s + r.sold, 0),
+      revenue: priced.length ? Math.round(priced.reduce((s, r) => s + r.sold * allNames.get(r.offeringId)!.unitPrice!, 0) * 100) / 100 : null,
+    };
+  });
 }
 
 const band = (d: Decision): ProfitBand | null => {
@@ -115,7 +143,8 @@ export function buildDecisions(all: Decision[], today: string): TodayDecisions {
         recordedAt: d.outcomeRecordedAt,
       };
     });
-  return { total: all.length, due, next: ahead[0] ? row(ahead[0]) : null, checked };
+  const waiting = [...due, ...ahead.map(row)].slice(0, 4);
+  return { total: all.length, open: waiting, due, next: ahead[0] ? row(ahead[0]) : null, checked };
 }
 
 export function buildSales(menu: Offering[], allNames: Map<string, Offering>, rows: SalesRow[], today: string): TodaySales {
