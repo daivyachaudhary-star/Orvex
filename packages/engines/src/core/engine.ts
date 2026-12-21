@@ -43,6 +43,20 @@ export interface Driver {
   atHigh: number;
   swing: number;
   unit: string;
+  /** The named range this assumption was drawn from (low / most likely / high). */
+  range?: { low: number; mode: number; high: number };
+  /**
+   * Approximate share (0–1) of the headline's simulated spread that comes from this assumption alone:
+   * (swing ÷ width of its range)² × variance of its range ÷ variance of the headline. A linear approximation.
+   */
+  uncertaintyShare?: number;
+}
+
+/** What the drivers' uncertainty shares leave over. */
+export interface UncertaintySplit {
+  /** Share of the headline's spread not explained by any single named assumption: week-to-week swings per hour and combinations. */
+  otherShare: number;
+  method: "linear_variance_approximation";
 }
 
 /**
@@ -67,6 +81,8 @@ export interface EngineResult<Detail = unknown> {
   delta: Record<string, SimulatedDelta>;
   verdict: Verdict;
   drivers: Driver[];
+  /** How the headline's p10–p90 spread splits between the named assumptions and everything else. */
+  uncertainty?: UncertaintySplit;
   assumptionsUsed: AssumptionRecord[];
   warnings: Warning[];
   detail: Detail;

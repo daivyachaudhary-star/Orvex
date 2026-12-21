@@ -2,11 +2,11 @@
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Building2, ChefHat, FlaskConical, History, Home, LogOut, Sun, MonitorSmartphone, NotebookPen, PanelLeftClose, PanelLeftOpen, Receipt, Sparkles, type LucideIcon } from "lucide-react";
+import { Building2, ChefHat, FlaskConical, History, Home, LogOut, Sun, MonitorSmartphone, NotebookPen, PanelLeftClose, PanelLeftOpen, Receipt, ShieldAlert, Sparkles, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { signOut } from "@/app/auth/actions";
 
-export type NavKey = "home" | "today" | "activity" | "profile" | "menu" | "sales" | "simulate" | "decisions" | "chronos";
+export type NavKey = "home" | "today" | "activity" | "profile" | "menu" | "sales" | "simulate" | "decisions" | "chronos" | "risks";
 type Item = { key: NavKey; href: string; label: string; short?: string };
 
 const ICON: Record<NavKey, LucideIcon> = {
@@ -19,6 +19,7 @@ const ICON: Record<NavKey, LucideIcon> = {
   simulate: FlaskConical,
   decisions: NotebookPen,
   chronos: Sparkles,
+  risks: ShieldAlert,
 };
 
 /** A small pulsing dot on the item that was just clicked, until its page arrives. */

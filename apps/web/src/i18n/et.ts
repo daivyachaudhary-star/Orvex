@@ -1,3 +1,4 @@
+import { risksEt } from "./risks/et";
 import type { Dict } from "./en";
 
 /** Eesti keel. Claude's draft translation: needs a native speaker's review before real users see it. */
@@ -498,6 +499,7 @@ export const et: Dict = {
       dayShape: "Tüüpiline kohvikupäev hommikuse ja lõunase tipuga. Kassa tunniandmed asendaksid selle.",
       demandOwn: "Sinu päevased kliendid, jaotatud üle päeva tüüpilise kohvikumustri järgi (eeldatud).",
       fixedWeekly: "Sinu kuunumber × 12 ÷ 52.",
+      rentPlusOther: "Sinu üür pluss muud püsikulud, × 12 ÷ 52.",
       spendNetAssumedVat: "Sinu keskmine ost miinus käibemaks {vat}% (käibemaksumäär eeldatud).",
       spendNetOwnVat: "Sinu keskmine ost miinus käibemaks {vat}%.",
       foodCostShare: "Tüüpiline kohviku osakaal. Oletus, kuni sinu või raamatupidamise number selle asendab.",
@@ -563,6 +565,15 @@ export const et: Dict = {
         title: "Kui palju on tund sinu enda aega sulle väärt?",
         help: "Sinu valuutas, tunni kohta. Mitte raha, mida maksad, vaid see, millest loobuksid vaba tunni nimel (puhkus, pere, muu töö või töö äri kallal, mitte äris). Selle abil kaalume tunde, mida muudatus tagasi annab, nende kulu vastu.",
       },
+      rent_monthly: { title: "Kui suur on sinu üür kuus?", help: "Osa püsikuludest. Koos muude püsikuludega saame proovida üüri tõusu. Me ei arva seda kunagi." },
+      other_fixed_costs_monthly: {
+        title: "Kui suured on sinu püsikulud peale üüri kuus?",
+        help: "Kommunaalid, kindlustus, laenumaksed, tellimused. Kui nii see kui üür on sisestatud, asendavad need kaks ühte püsikulude numbrit.",
+      },
+      cash_reserves: {
+        title: "Kui palju raha saaks äri täna kasutada?",
+        help: "Pangakonto jääk pluss arvelduslimiit, mida päriselt kasutaksid. Ainult ellujäämiskontrolli jaoks: mitu kuud halba perioodi saaks katta. Me ei arva seda kunagi.",
+      },
       price_test: {
         title: "Mis juhtus, kui hinda testisid?",
         help: "Sisesta hinnamuutus, mida proovisid, ja kuidas nende toodete müük muutus võrreldes eelnevate nädalatega. Teeme sellest arvu, kui tugevalt sinu kliendid reageerivad.",
@@ -595,6 +606,9 @@ export const et: Dict = {
       slow_service_loss: "Pika ootamise tõttu kaotatud kliendid",
       price_test: "Sinu hinnatest",
       owner_hour_value: "Kui palju on tund sinu aega väärt",
+      rent_monthly: "Üür kuus",
+      other_fixed_costs_monthly: "Muud püsikulud kuus",
+      cash_reserves: "Kasutatav raha",
     },
     format: {
       weekdays: "E–R",
@@ -1290,6 +1304,7 @@ export const et: Dict = {
       plus5Run: "Kogu menüü 5% kallimaks",
     },
   },
+  risks: risksEt,
   legal: {
     terms: "Kasutustingimused",
     privacy: "Privaatsuspoliitika",

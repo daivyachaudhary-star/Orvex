@@ -33,12 +33,12 @@ import { foundSourceOf } from "@/lib/lookup/basis";
 import type { Found, LookupResponse } from "@/lib/lookup/types";
 
 /** Steps after the industry choice. Order = order asked. */
-const STEPS = ["name", "found", "hours", "customers", "spend", "revenue", "staff", "wage", "fixed", "food", "menu", "goals", "review"] as const;
+const STEPS = ["name", "found", "hours", "customers", "spend", "revenue", "staff", "wage", "fixed", "cushion", "food", "menu", "goals", "review"] as const;
 type Step = (typeof STEPS)[number];
 /** Steps the owner may answer with "I don't know". */
 const SKIPPABLE = new Set<Step>(["hours", "customers", "spend", "revenue", "staff", "wage", "fixed", "food"]);
 
-type NumKey = "customersWeekday" | "customersWeekend" | "spend" | "revenue" | "staffWeekday" | "staffWeekend" | "wage" | "fixed" | "food";
+type NumKey = "customersWeekday" | "customersWeekend" | "spend" | "revenue" | "staffWeekday" | "staffWeekend" | "wage" | "fixed" | "food" | "rent" | "cash";
 const STEP_FIELDS: Partial<Record<Step, NumKey[]>> = {
   customers: ["customersWeekday", "customersWeekend"],
   spend: ["spend"],
@@ -57,6 +57,8 @@ const FACT_STEP: Record<string, Step> = {
   staff_on_shift: "staff",
   staff_hourly_cost: "wage",
   fixed_costs_monthly: "fixed",
+  rent_monthly: "cushion",
+  cash_reserves: "cushion",
   food_cost_share: "food",
 };
 
@@ -86,7 +88,7 @@ export function OnboardingWizard({ t, lang }: { t: Dict; lang: Lang }) {
   const [city, setCity] = useState("");
   const [hours, setHours] = useState<HoursDraft>(() => hoursFromDefaults("EE"));
   const [nums, setNums] = useState<Record<NumKey, string>>({
-    customersWeekday: "", customersWeekend: "", spend: "", revenue: "", staffWeekday: "", staffWeekend: "", wage: "", fixed: "", food: "",
+    customersWeekday: "", customersWeekend: "", spend: "", revenue: "", staffWeekday: "", staffWeekend: "", wage: "", fixed: "", food: "", rent: "", cash: "",
   });
   const [skipped, setSkipped] = useState<Set<Step>>(new Set());
   const [goals, setGoals] = useState<GoalKind[]>([]);
@@ -155,6 +157,9 @@ export function OnboardingWizard({ t, lang }: { t: Dict; lang: Lang }) {
       staffHourlyCost: one("wage", "wage"),
       fixedCostsMonthly: one("fixed", "fixed"),
       foodCostPercent: one("food", "food"),
+      // Optional and never defaulted: a blank box stays missing.
+      rentMonthly: parseNum(nums.rent),
+      cashReserves: parseNum(nums.cash),
       goals,
       menu: menu.map((m) => {
         const p = parsePrice(m.price);
@@ -176,6 +181,12 @@ export function OnboardingWizard({ t, lang }: { t: Dict; lang: Lang }) {
     const fields = STEP_FIELDS[s];
     if (fields && !skipped.has(s) && fields.some((k) => parseNum(nums[k]) === null || (k !== "food" && parseNum(nums[k]) === 0)))
       return o.numberInvalid;
+    if (s === "cushion") {
+      for (const k of ["rent", "cash"] as const) if (nums[k].trim() && parseNum(nums[k]) === null) return o.numberInvalid;
+      const rent = parseNum(nums.rent);
+      const fixed = skipped.has("fixed") ? null : parseNum(nums.fixed);
+      if (rent !== null && fixed !== null && rent > fixed) return t.risks.cushion.rentOverFixed;
+    }
     if (s === "food" && !skipped.has(s)) {
       const v = parseNum(nums.food);
       if (v === null || v < 1 || v > 90) return o.numberInvalid;
@@ -424,6 +435,18 @@ export function OnboardingWizard({ t, lang }: { t: Dict; lang: Lang }) {
       break;
     case "fixed":
       body = <>{header(o.fixed.title, o.fixed.help)}<div className="mt-5 max-w-xs">{numberField("fixed", o.fixed.label, `${cur} ${t.common.perMonth}`, String(defaults.fixedCostsMonthly))}</div></>;
+      break;
+    case "cushion":
+      body = (
+        <>
+          {header(t.risks.cushion.title, t.risks.cushion.help)}
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            {numberField("rent", t.risks.cushion.rent, `${cur} ${t.common.perMonth}`, "")}
+            {numberField("cash", t.risks.cushion.cash, cur, "")}
+          </div>
+          <p className="mt-3 text-[13px] text-muted-foreground">{t.risks.cushion.blank}</p>
+        </>
+      );
       break;
     case "food":
       body = <>{header(o.food.title, o.food.help)}<div className="mt-5 max-w-xs">{numberField("food", o.food.label, "%", String(Math.round(defaults.foodCostShare.mode * 100)))}</div></>;

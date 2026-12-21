@@ -2,7 +2,7 @@ import type { FactInput, StoredFact } from "../facts";
 import { todayIn } from "../sales/day";
 import type { Decision, NewDecision, Outcome } from "../decisions/types";
 import type { ActivityEvent } from "../activity/types";
-import type { AppUser, Business, BusinessStatus, ChatSummary, Location, LocationInput, NewBusiness, Offering, SalesRow, StoredChatMessage, Store } from "./types";
+import type { AppUser, Business, BusinessStatus, ChatSummary, DayActual, Location, LocationInput, NewBusiness, Offering, SalesRow, StoredChatMessage, Store } from "./types";
 
 /** Demo mode: one pretend user, data held in server memory. Mirrors the database's versioning rules. */
 interface MemoryDb {
@@ -16,6 +16,7 @@ interface MemoryDb {
   decisions: Array<Decision & { businessId: string }>;
   chats?: Array<ChatSummary & { businessId: string; messages: StoredChatMessage[] }>;
   activity?: Array<ActivityEvent & { businessId: string }>;
+  dayActuals?: Array<DayActual & { businessId: string }>;
 }
 
 const g = globalThis as unknown as { __orvexDemoDb?: MemoryDb };
@@ -27,6 +28,7 @@ const salesRows = (db.sales ??= []);
 const saleEvents = (db.saleEvents ??= []);
 const chats = (db.chats ??= []);
 const activity = (db.activity ??= []);
+const dayActualRows = (db.dayActuals ??= []);
 const copy = <T,>(v: T): T => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
 const nameKey = (n: string) => n.trim().toLowerCase();
 
@@ -45,6 +47,7 @@ export function resetMemoryStore() {
   db.decisions.length = 0;
   chats.length = 0;
   activity.length = 0;
+  dayActualRows.length = 0;
 }
 
 export const memoryStore: Store = {
@@ -94,6 +97,19 @@ export const memoryStore: Store = {
     return db.facts
       .filter((x) => x.businessId === businessId && x.supersededAt === null)
       .map(({ businessId: _b, supersededAt: _s, ...f }) => f);
+  },
+  async dayActuals(businessId, from, to) {
+    return copy(dayActualRows.filter((r) => r.businessId === businessId && r.day >= from && r.day <= to).sort((a, b) => (a.day < b.day ? -1 : 1)).map(({ businessId: _b, ...r }) => r));
+  },
+  async upsertDayActual(businessId, row) {
+    const i = dayActualRows.findIndex((r) => r.businessId === businessId && r.day === row.day);
+    const next = { ...row, businessId, source: "user_provided" as const };
+    if (i >= 0) dayActualRows[i] = next;
+    else dayActualRows.push(next);
+  },
+  async deleteDayActual(businessId, day) {
+    const i = dayActualRows.findIndex((r) => r.businessId === businessId && r.day === day);
+    if (i >= 0) dayActualRows.splice(i, 1);
   },
   async createDecision(businessId: string, d: NewDecision) {
     if (d.checkInOn <= d.startsOn) throw new Error("check-in must be after the start");

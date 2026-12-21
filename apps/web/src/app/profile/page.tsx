@@ -4,7 +4,7 @@ import { getI18n } from "@/i18n/server";
 import { fill } from "@/i18n";
 import { getStore } from "@/lib/store";
 import { makeFormatter } from "@/lib/format";
-import { basisCode } from "@/lib/onboarding/cafe";
+import { basisCode, survivalFacts, NEVER_DEFAULTED } from "@/lib/onboarding/cafe";
 import { Card, HeroCard } from "@/components/ui/card";
 import { SourceBadge } from "@/components/ui/source-badge";
 import { buttonClass } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import { isSettingKey } from "@/lib/sales/mode";
 import { foundSourceOf } from "@/lib/lookup/basis";
 
 /** Order facts are shown in. Unknown keys go last, so a new industry's facts still appear. */
-const ORDER = ["opening_hours", "customers_per_day", "avg_spend_gross", "revenue_monthly_gross", "staff_on_shift", "staff_hourly_cost", "fixed_costs_monthly", "food_cost_share", "vat_rate", "covers_per_staff_hour", "wait_patience_minutes", "slow_service_loss", "running_cost_per_open_hour", "price_test", "demand_day_shape"];
+const ORDER = ["opening_hours", "customers_per_day", "avg_spend_gross", "revenue_monthly_gross", "staff_on_shift", "staff_hourly_cost", "fixed_costs_monthly", "rent_monthly", "other_fixed_costs_monthly", "cash_reserves", "food_cost_share", "vat_rate", "covers_per_staff_hour", "wait_patience_minutes", "slow_service_loss", "running_cost_per_open_hour", "price_test", "demand_day_shape"];
 
 export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ updated?: string }> }) {
   const { updated } = await searchParams;
@@ -44,6 +44,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const fmt = makeFormatter(t, lang, biz.currency);
   const assumed = facts.filter((f) => f.source === "default").length;
   const missing = OPTIONAL_KEYS.filter((k) => !facts.some((f) => f.key === k));
+  const survival = survivalFacts(facts);
 
   return (
     <div className="grid gap-4">
@@ -68,6 +69,9 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
                   {f.source !== "default" && (() => { const fs = foundSourceOf(f.basis); return fs ? (
                     <div className="mt-1 text-[12.5px] text-muted-foreground">{fill(L.hoursBasis, { source: L.sourceName[fs.provider], date: fs.on })}</div>
                   ) : null; })()}
+                  {f.key === "fixed_costs_monthly" && survival.fixedFrom === "rent_plus_other" && (
+                    <div className="mt-1 text-[12.5px] font-semibold text-muted-foreground">{t.risks.profileFixedReplaced}</div>
+                  )}
                   {f.source === "default" && f.basis && (
                     <div className="mt-1 text-[12.5px] text-muted-foreground">{t.sources.basis}: {(() => { const c = basisCode(f.basis); return c ? t.sources.bases[c] : f.basis; })()}</div>
                   )}
@@ -130,7 +134,12 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
               <ul className="grid gap-2">
                 {missing.map((k) => (
                   <li key={k} className="flex items-center justify-between gap-3">
-                    <span className="text-[14px] font-semibold">{t.profile.facts[k] ?? k}</span>
+                    <span className="text-[14px] font-semibold">
+                      {t.profile.facts[k] ?? k}
+                      {(NEVER_DEFAULTED as readonly string[]).includes(k) && (
+                        <span className="ml-2 rounded-full bg-[var(--src-default-bg)] px-2 py-0.5 text-[11.5px] font-bold text-[var(--src-default)]">{t.risks.missing}</span>
+                      )}
+                    </span>
                     <Link href={`/profile/edit/${k}`} className={buttonClass("link")}>
                       {t.edit.add}
                     </Link>
@@ -162,6 +171,14 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             <div className="mt-4 flex flex-wrap gap-2">
               <Link href="/simulate" className={buttonClass("primary")}>{t.profile.nextCta}</Link>
               <Link href="/chronos" className={buttonClass("ghost")}>{t.chronos.navLink}</Link>
+            </div>
+          </Card>
+          <Card>
+            <h2 className="text-[15px] font-extrabold">{t.risks.navLink}</h2>
+            <p className="mt-1 text-[14px] text-muted-foreground">{t.risks.subtitle}</p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Link href="/risks" className={buttonClass("ghost")}>{t.risks.navLink}</Link>
+              <Link href="/risks/backtest" className={buttonClass("link")}>{t.risks.backtest.navLink}</Link>
             </div>
           </Card>
         </div>

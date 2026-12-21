@@ -211,6 +211,27 @@ export const supabaseStore: Store = {
     const sb = await createSupabaseServer();
     return check(await sb.rpc("record_sale", { p_offering: offeringId, p_qty: qty })) as number;
   },
+  async dayActuals(businessId, from, to) {
+    const sb = await createSupabaseServer();
+    const rows = check(
+      await sb.from("day_actual").select("day, revenue_gross, customers, staff, source").eq("business_id", businessId).gte("day", from).lte("day", to).order("day"),
+    );
+    const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+    return (rows ?? []).map((r: Row) => ({ day: r.day, revenueGross: num(r.revenue_gross), customers: num(r.customers), staff: num(r.staff), source: r.source }));
+  },
+  async upsertDayActual(businessId, row) {
+    const sb = await createSupabaseServer();
+    check(
+      await sb.from("day_actual").upsert(
+        { business_id: businessId, day: row.day, revenue_gross: row.revenueGross, customers: row.customers, staff: row.staff, source: "user_provided", recorded_at: new Date().toISOString() },
+        { onConflict: "business_id,day" },
+      ),
+    );
+  },
+  async deleteDayActual(businessId, day) {
+    const sb = await createSupabaseServer();
+    check(await sb.from("day_actual").delete().eq("business_id", businessId).eq("day", day));
+  },
   async createDecision(businessId: string, d: NewDecision) {
     const sb = await createSupabaseServer();
     const row = check(

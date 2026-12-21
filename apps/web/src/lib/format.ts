@@ -32,6 +32,9 @@ export function makeFormatter(t: Dict, lang: Lang, currency: string) {
       case "fixed_costs_monthly":
       case "revenue_monthly_gross":
       case "running_cost_per_open_hour":
+      case "rent_monthly":
+      case "other_fixed_costs_monthly":
+      case "cash_reserves":
         return ranged(v, money);
       case "price_test":
         return fill(f.priceTest, { p: signedPct(v.priceChange), q: signedPct(v.itemsSoldChange) });

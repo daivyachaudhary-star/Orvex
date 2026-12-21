@@ -73,6 +73,23 @@ export interface SalesRow {
 
 export type SalesInput = Pick<SalesRow, "day" | "offeringId" | "sold" | "unsold">;
 
+/**
+ * What really happened on one past day, for the backtest: the owner's own numbers.
+ * Each field is optional; a blank one stays null and is never filled in.
+ */
+export interface DayActual {
+  day: string;
+  /** Takings incl. VAT. Null = not entered (the sales tracker may still give it). */
+  revenueGross: number | null;
+  /** Receipts that day. */
+  customers: number | null;
+  /** People on shift through the open hours. */
+  staff: number | null;
+  source: "verified" | "user_provided";
+}
+
+export type DayActualInput = Omit<DayActual, "source">;
+
 /** A saved CHRONOS conversation, as the history list shows it. */
 export interface ChatSummary {
   id: string;
@@ -130,6 +147,12 @@ export interface Store {
   upsertSales(businessId: string, rows: SalesInput[], origin: Exclude<SalesOrigin, "till">): Promise<number>;
   /** "Enter with each sale": log one tap (qty 1, or -1 to undo) with its time; returns today's new total. */
   recordSale(businessId: string, offeringId: string, qty: number): Promise<number>;
+
+  /** Past days the owner recorded for the backtest, `from`..`to` inclusive, oldest first. */
+  dayActuals(businessId: string, from: string, to: string): Promise<DayActual[]>;
+  /** Add or replace one day's numbers (tagged user_provided). */
+  upsertDayActual(businessId: string, row: DayActualInput): Promise<void>;
+  deleteDayActual(businessId: string, day: string): Promise<void>;
 
   /** Decision log. A decision's prediction is pinned when it is created and never changes. */
   createDecision(businessId: string, d: NewDecision): Promise<Decision>;

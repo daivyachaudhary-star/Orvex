@@ -27,6 +27,8 @@ export type RunResult =
       inputs: InputProvenance[];
       /** Translation codes for every basis text, keyed by the text itself. */
       bases: Record<string, ExplainedBasis>;
+      /** How each key figure is worked out, today and with the change (most-likely values). */
+      explain: cafeHourly.WeekExplanation;
     }
   | { ok: false; error: "signed_out" | "no_business" | "not_cafe" | "bad_profile" | "invalid" | "failed" };
 
@@ -123,9 +125,11 @@ function runOnInput(input: cafeHourly.CafeInput, draft: ScenarioDraft, name: str
       { key: "staffing", source: r.input.staffing.source, ...(r.input.staffing.basis ? { basis: r.input.staffing.basis } : {}) },
       { key: "demand", source: demand.source, ...(demand.basis ? { basis: demand.basis } : {}) },
     ];
+    const explain = cafeHourly.explainWeek(r.input, scenario.data);
     const bases: Record<string, ExplainedBasis> = {};
-    for (const b of [...result.assumptionsUsed.map((a) => a.basis), ...inputs.map((i) => i.basis)]) if (b) bases[b] = explainBasis(b);
-    return { ok: true, result, inputs, bases };
+    const terms = [explain.baseline, explain.scenario].flatMap((side) => Object.values(side ?? {}).flatMap((fig) => fig.terms.map((x) => x.basis)));
+    for (const b of [...result.assumptionsUsed.map((a) => a.basis), ...inputs.map((i) => i.basis), ...terms]) if (b) bases[b] = explainBasis(b);
+    return { ok: true, result, inputs, bases, explain };
   } catch {
     return { ok: false, error: "failed" };
   }
