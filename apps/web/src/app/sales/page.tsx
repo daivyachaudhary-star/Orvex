@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
-import { AlertTriangle, BarChart3, CalendarDays, ChefHat, ClipboardList, FileUp, ListPlus, MousePointerClick, Package, Plus, Sparkles, Target } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, CalendarDays, ChefHat, ClipboardList, Clock, FileUp, Gauge, Info, ListPlus, MousePointerClick, Package, Sparkles } from "lucide-react";
 import { getI18n } from "@/i18n/server";
 import { fill, type Dict, type Lang } from "@/i18n";
 import { getStore } from "@/lib/store";
 import { isDemoMode } from "@/lib/supabase/config";
 import { makeFormatter } from "@/lib/format";
 import { computeInsights, loadSalesSetup } from "@/lib/sales/insights";
-import { buildBoard, partOfDay, RECENT_DAYS, type NoteKind } from "@/lib/sales/board";
+import { buildBoard, MIN_PERF_DAYS, RECENT_DAYS, type NoteKind } from "@/lib/sales/board";
 import { addDays, isDay, weekdayOf } from "@/lib/sales/day";
 import { dayLabel, formatDay } from "@/lib/sales/labels";
 import { getEntryMode } from "@/lib/sales/mode";
@@ -25,6 +25,11 @@ const wdInline = (t: Dict, lang: Lang, wd: number) => {
   return lang === "en" ? w : w.toLowerCase();
 };
 
+/*
+ * Layout after Love's reference (2026-12-21): a row of four KPI cards (dark, white, two greys) with small
+ * charts and "vs before" chips, one dark performance card with a gauge, then a bar chart with an average
+ * line. Our own code; every number comes from the owner's records, and a missing day is never a zero.
+ */
 export default async function SalesPage({ searchParams }: { searchParams: Promise<{ for?: string; saved?: string; sample?: string }> }) {
   const store = getStore();
   const s = await loadSalesSetup(store);
@@ -40,18 +45,16 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   const board = buildBoard(s.menu, rows, s.today, insights);
   const wdLong = t.sales.weekdaysLong[insights.forWeekday]!;
   const pct = (x: number | null) => (x === null ? "–" : `${fmt.num(x * 100)}%`);
-  const maxUnits = Math.max(1, ...insights.weekdays.map((w) => w.avgUnits));
-  const maxRecent = Math.max(1, ...board.recent.map((d) => d.units));
   const source = fromTill ? "verified" : "user_provided";
+  const noMenu = s.menu.length === 0;
+  const { week, prevWeek, performance } = board;
+  const last7 = [...board.recent].reverse();
+  const firstMissing = board.recent.find((d) => !d.recorded)?.day;
 
   const primary = mode === "per_sale" ? { href: "/sales/live", label: t.sales.sellNow, Icon: MousePointerClick } : { href: "/sales/entry", label: t.sales.enterToday, Icon: ClipboardList };
   const secondary = mode === "per_sale" ? { href: "/sales/entry", label: t.sales.enterToday, Icon: ClipboardList } : { href: "/sales/live", label: t.sales.sellNow, Icon: MousePointerClick };
-  const todayRow = board.recent[0]!;
 
-  const vsText = (diff: number, wd: number) => {
-    const day = wdInline(t, lang, wd);
-    return Math.abs(diff) < 0.03 ? fill(b.vsSame, { day }) : fill(diff > 0 ? b.vsUp : b.vsDown, { pct: pct(Math.abs(diff)), day });
-  };
+  const rel = (cur: number | null, prev: number | null) => (cur !== null && prev ? cur / prev - 1 : null);
   const noteText = (n: NoteKind) => {
     switch (n.kind) {
       case "vsUsual":
@@ -67,263 +70,409 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
     }
   };
 
+  const chartMax = Math.max(1, ...board.chart.map((d) => d.units), board.chartAvg ?? 0) * 1.1;
+  const lastRecorded = [...board.chart].reverse().find((d) => d.recorded)?.day;
+  const perfLabel = performance ? (Math.abs(performance.ratio - 1) < 0.03 ? b.perfSame : performance.ratio > 1 ? b.perfAhead : b.perfBehind) : null;
+  const cols = { gridTemplateColumns: `repeat(${board.chart.length}, minmax(0, 1fr))` };
+
   return (
     <div className="grid gap-4">
-      {/* ------------------------------------------------ greeting */}
-      <header className="relative flex flex-wrap items-end justify-between gap-4 overflow-hidden px-1 pt-2">
-        <div className="max-w-xl">
-          <h1 className="flex items-center gap-2 text-[30px] font-extrabold tracking-[-0.03em] sm:text-[36px]">
-            {b.greeting[partOfDay(s.business.timezone)]}
-            <Sparkles className="h-6 w-6 text-accent" aria-hidden />
-          </h1>
-          <p className="mt-1 text-muted-foreground">{b.subtitle}</p>
-        </div>
-        <span className="pointer-events-none absolute right-6 top-0 hidden h-20 w-20 rounded-full bg-[image:var(--orb)] opacity-90 shadow-[0_0_60px_10px_color-mix(in_srgb,var(--accent)_35%,transparent)] lg:block" aria-hidden />
-        <div className="flex flex-wrap gap-2 lg:mr-32">
-          <Link href={primary.href} className={buttonClass("primary")}><primary.Icon className="h-4 w-4" aria-hidden />{primary.label}</Link>
-          <Link href={secondary.href} className={buttonClass("ghost")}><secondary.Icon className="h-4 w-4" aria-hidden />{secondary.label}</Link>
-          <Link href="/sales/import" className={buttonClass("ghost")}><FileUp className="h-4 w-4" aria-hidden />{t.sales.uploadCta}</Link>
-          <Link href="/menu" className={buttonClass("ghost")}><ListPlus className="h-4 w-4" aria-hidden />{t.sales.editMenu}</Link>
+      {/* ------------------------------------------------ header */}
+      <header className="grid gap-3 px-1">
+        <h1 className="text-[32px] font-extrabold tracking-[-0.03em] sm:text-[38px]">{b.dashTitle}</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="inline-flex items-center gap-2 text-[14px] font-semibold text-muted-foreground">
+            <Clock className="h-4 w-4" aria-hidden />
+            {fill(b.period, { from: formatDay(t, lang, addDays(s.today, -6)), to: formatDay(t, lang, s.today) })}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Link href={secondary.href} className={buttonClass("ghost")}><secondary.Icon className="h-4 w-4" aria-hidden />{secondary.label}</Link>
+            <Link href="/sales/import" className={buttonClass("ghost")}><FileUp className="h-4 w-4" aria-hidden />{t.sales.uploadCta}</Link>
+            <Link href="/menu" className={buttonClass("ghost")}><ListPlus className="h-4 w-4" aria-hidden />{t.sales.editMenu}</Link>
+            <Link href={noMenu ? "/menu" : primary.href} className={buttonClass("primary")}>
+              {noMenu ? <ListPlus className="h-4 w-4" aria-hidden /> : <primary.Icon className="h-4 w-4" aria-hidden />}
+              {noMenu ? t.sales.addMenu : primary.label}
+            </Link>
+          </div>
         </div>
       </header>
 
       {isDay(sp.saved) && <p role="status" className="rounded-[12px] bg-[var(--src-verified-bg)] px-4 py-3 text-[14px] font-bold text-[var(--src-verified)]">{fill(t.sales.entry.saved, { day: dayLabel(t, lang, sp.saved, s.today) })}</p>}
       {sp.sample && <p className="rounded-[12px] bg-[var(--src-default-bg)] px-4 py-3 text-[14px] font-bold text-[var(--src-default)]">{ins.sampleNote}</p>}
-
-      {s.menu.length === 0 ? (
-        <Card className="text-center">
-          <p className="mb-4">{t.sales.noMenu}</p>
-          <Link href="/menu" className={buttonClass("primary")}>{t.sales.addMenu}</Link>
-          {isDemoMode() && <SampleOffer label={ins.emptyDemo} cta={ins.loadSample} />}
+      {noMenu && <p className="rounded-[12px] bg-[var(--src-default-bg)] px-4 py-3 text-[14px] font-bold text-[var(--src-default)]">{t.sales.noMenu}</p>}
+      {isDemoMode() && insights.daysRecorded === 0 && (
+        <Card className="py-4 sm:py-4">
+          <form action={loadSampleAction} className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-[14px] font-semibold">{ins.emptyDemo}</p>
+            <Button type="submit" variant="ghost">{ins.loadSample}</Button>
+          </form>
         </Card>
-      ) : insights.daysRecorded === 0 ? (
-        <Card className="text-center">
-          <p className="mb-4">{ins.empty}</p>
-          <Link href={primary.href} className={buttonClass("primary")}>{primary.label}</Link>
-          {isDemoMode() && <SampleOffer label={ins.emptyDemo} cta={ins.loadSample} />}
-        </Card>
-      ) : (
-        <>
-          <div className="grid gap-4 lg:grid-cols-3">
-            {/* ------------------------------------------------ today */}
-            <Card className="flex flex-col">
-              <CardHead Icon={ClipboardList} title={b.todayTitle} tag={b.todayTag} right={todayRow.recorded ? <SourceBadge source={source} t={t} /> : undefined} />
-              {todayRow.recorded ? (
-                <>
-                  <p className="text-[24px] font-extrabold leading-tight tracking-[-0.02em] tabular-nums">{fill(b.todayUnits, { n: fmt.num(todayRow.units) })}</p>
-                  <p className="mb-3 text-[13.5px] font-semibold text-muted-foreground">
-                    {todayRow.revenue !== null && <>{fill(ins.revenue, { v: fmt.money(todayRow.revenue) })} · </>}
-                    {todayRow.vsUsual !== null ? vsText(todayRow.vsUsual, weekdayOf(s.today)) : ins.noDayYet}
-                  </p>
-                  <ul className="grid gap-2">
-                    {board.todayItems.slice(0, 4).map((it) => (
-                      <li key={it.name} className="flex items-center gap-3 rounded-[14px] bg-muted px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--border)]">
-                        <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-accent" aria-hidden />
-                        <span className="min-w-0 flex-1 truncate text-[14px] font-bold">{it.name}</span>
-                        <span className="text-[14px] font-extrabold tabular-nums">{fmt.num(it.sold)}</span>
-                        {it.unsold !== null && it.unsold > 0 && <span className="text-[12px] font-semibold text-muted-foreground">{fill(b.leftShort, { n: it.unsold })}</span>}
-                      </li>
-                    ))}
-                  </ul>
-                  {board.todayItems.length > 4 && <p className="mt-2 text-[12.5px] font-semibold text-muted-foreground">{fill(b.more, { n: board.todayItems.length - 4 })}</p>}
-                </>
-              ) : (
-                <p className="mb-3 text-[15px] font-semibold text-muted-foreground">{b.todayEmpty}</p>
-              )}
-              <div className="mt-auto pt-4">
-                <Link href={primary.href} className="flex items-center gap-2.5 rounded-[14px] bg-accent-soft px-4 py-3 text-[14px] font-bold text-accent-ink shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_30%,transparent)] hover:bg-[color-mix(in_srgb,var(--accent)_22%,transparent)]">
-                  <primary.Icon className="h-4 w-4 shrink-0" aria-hidden />
-                  {todayRow.recorded ? b.editToday : primary.label}
-                </Link>
-              </div>
-            </Card>
+      )}
 
-            {/* ------------------------------------------------ recent days */}
-            <Card>
-              <CardHead Icon={CalendarDays} title={b.recentTitle} tag={b.recentTag} />
-              <ol className="grid gap-1.5">
-                {board.recent.map((d) => (
-                  <li key={d.day} className="grid grid-cols-[4.6rem_1fr] items-center gap-2.5">
-                    <span className="text-[12.5px] font-bold capitalize text-muted-foreground">{dayLabel(t, lang, d.day, s.today)}</span>
-                    {d.recorded ? (
-                      <Link href={`/sales/entry?day=${d.day}`} className="relative flex h-10 items-center justify-between gap-2 overflow-hidden rounded-[10px] bg-accent-soft px-3 hover:shadow-[inset_0_0_0_1.5px_var(--accent)]">
-                        <span className="absolute inset-y-0 left-0 rounded-[10px] bg-[color-mix(in_srgb,var(--accent)_22%,transparent)]" style={{ width: `${(d.units / maxRecent) * 100}%` }} aria-hidden />
-                        <span className="relative text-[13px] font-extrabold tabular-nums">
-                          {fill(ins.units, { n: fmt.num(d.units) })}
-                          {d.revenue !== null && <span className="ml-1.5 font-semibold text-muted-foreground">{fmt.money(d.revenue)}</span>}
-                        </span>
-                        {d.vsUsual !== null && Math.abs(d.vsUsual) >= 0.03 && (
-                          <span className={cn("relative rounded-full px-2 py-0.5 text-[11.5px] font-bold tabular-nums", d.vsUsual > 0 ? "bg-[var(--src-verified-bg)] text-[var(--src-verified)]" : "bg-[var(--src-default-bg)] text-[var(--src-default)]")}>
-                            {d.vsUsual > 0 ? "+" : "−"}{pct(Math.abs(d.vsUsual))}
-                          </span>
-                        )}
-                      </Link>
-                    ) : (
-                      <Link href={`/sales/entry?day=${d.day}`} className="flex h-10 items-center justify-between rounded-[10px] border-[1.5px] border-dashed border-border-strong px-3 text-[12.5px] font-semibold text-muted-foreground hover:text-foreground">
-                        {b.notRecorded}
-                        <span className="inline-flex items-center gap-1 font-bold text-accent-ink"><Plus className="h-3.5 w-3.5" aria-hidden />{b.add}</span>
-                      </Link>
-                    )}
+      {/* ------------------------------------------------ four KPI cards */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Kpi tone="dark" title={b.kSold} value={week.recordedDays ? fmt.num(week.units) : "–"} chip={<Chip diff={rel(week.unitsPerDay, prevWeek.unitsPerDay)} pct={pct} />} sub={prevWeek.unitsPerDay ? b.vsPrev : b.noCompare}
+          chart={<MiniBars values={last7.map((d) => (d.recorded ? d.units : null))} tone="dark" />}
+          link={{ href: noMenu ? "/menu" : primary.href, label: noMenu ? t.sales.addMenu : primary.label }} />
+        <Kpi tone="white" title={b.kRevenue} value={week.revenue !== null ? fmt.money(week.revenue) : "–"} chip={<Chip diff={rel(week.revenuePerDay, prevWeek.revenuePerDay)} pct={pct} />} sub={week.revenue === null ? b.noPrices : prevWeek.revenuePerDay ? b.vsPrev : b.noCompare}
+          chart={<Spark values={last7.map((d) => d.revenue)} />}
+          link={{ href: "/menu", label: t.sales.editMenu }} />
+        <Kpi tone="grey" title={b.kWaste} value={pct(week.wasteRate)} chip={<Chip diff={week.wasteRate !== null && prevWeek.wasteRate !== null ? week.wasteRate - prevWeek.wasteRate : null} pct={pct} points lowerIsBetter />} sub={week.wasteRate === null ? ins.noMadeAhead : prevWeek.wasteRate !== null ? b.vsPrev : b.noCompare}
+          chart={week.wasteRate !== null ? <Ring value={1 - week.wasteRate} label={pct(1 - week.wasteRate)} caption={b.soldShare} /> : null}
+          link={{ href: "#items", label: b.seeItems }} />
+        <Kpi tone="greyDark" title={b.kDays} value={`${board.recordedRecent}/${RECENT_DAYS}`} sub={b.ofSeven}
+          chart={<MiniBars values={last7.map((d) => (d.recorded ? 1 : null))} tone="light" presence />}
+          link={firstMissing ? { href: `/sales/entry?day=${firstMissing}`, label: b.addMissing } : { href: primary.href, label: primary.label }} />
+      </div>
+
+      {/* ------------------------------------------------ performance gauge */}
+      <section className="relative overflow-hidden rounded-card bg-[var(--hero-bg)] p-6 text-[var(--hero-ink)] shadow-[inset_0_0_0_1px_var(--hero-rim)] sm:p-8">
+        <h2 className="flex items-center gap-2 text-[17px] font-extrabold">
+          <Gauge className="h-[18px] w-[18px]" aria-hidden /> {b.perfTitle}
+        </h2>
+        <div className="mt-4 grid items-center gap-6 md:grid-cols-[minmax(0,360px)_1fr] md:gap-10">
+          <GaugeArc ratio={performance?.ratio ?? null} label={performance ? fmt.num(performance.ratio * 100) : "–"} caption={b.perfOf} />
+          <div className="max-w-xl">
+            {performance ? (
+              <>
+                <p className="text-[20px] font-extrabold">{perfLabel}</p>
+                <p className="mt-1 text-[14px] text-[var(--hero-muted)]">{fill(b.perfBasis, { n: performance.days })}</p>
+              </>
+            ) : (
+              <p className="text-[15px] text-[var(--hero-muted)]">{fill(b.perfNeed, { n: MIN_PERF_DAYS })}</p>
+            )}
+            {board.notes.length > 0 && (
+              <ul className="mt-4 grid gap-2">
+                {board.notes.map((n, i) => (
+                  <li key={i} className="flex gap-2.5 text-[14px] leading-snug">
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--hero-ink)]" aria-hidden />
+                    <span>{noteText(n)}</span>
                   </li>
                 ))}
-              </ol>
-              <p className="mt-3 text-[12px] text-muted-foreground">{fill(ins.daysRecorded, { n: insights.daysRecorded })} · {fill(ins.period, { first: formatDay(t, lang, insights.firstDay!), last: formatDay(t, lang, insights.lastDay!) })}</p>
-            </Card>
-
-            {/* ------------------------------------------------ how much to make */}
-            <Card className="flex flex-col">
-              <CardHead Icon={ChefHat} title={b.makeTitle} right={<span className="rounded-full bg-[var(--src-default-bg)] px-2.5 py-0.5 text-[12px] font-bold text-[var(--src-default)]">{ins.estimate}</span>} />
-              <nav aria-label={ins.suggestFor} className="mb-3 flex flex-wrap gap-1">
-                {Array.from({ length: 7 }, (_, i) => addDays(s.today, i + 1)).map((d) => (
-                  <Link key={d} href={`/sales?for=${d}`} aria-current={d === forDay ? "date" : undefined} className={cn("rounded-full px-2.5 py-0.5 text-[12px] font-bold", d === forDay ? "bg-primary text-primary-ink" : "bg-muted text-muted-foreground hover:text-foreground")}>
-                    {t.sales.weekdaysShort[weekdayOf(d)]}
-                  </Link>
-                ))}
-              </nav>
-              {insights.daysUntilSuggestions > 0 ? (
-                <div>
-                  <p className="text-[16px] font-extrabold">{fill(ins.notEnoughTitle, { n: insights.daysUntilSuggestions })}</p>
-                  <p className="mt-1 text-[13.5px] text-muted-foreground">{ins.notEnoughBody}</p>
-                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
-                    <div className="h-full rounded-full bg-accent" style={{ width: `${(insights.daysRecorded / (insights.daysRecorded + insights.daysUntilSuggestions)) * 100}%` }} />
-                  </div>
-                  <p className="mt-1.5 text-[12.5px] text-muted-foreground">{fill(ins.progress, { have: insights.daysRecorded, need: insights.daysRecorded + insights.daysUntilSuggestions })}</p>
-                </div>
-              ) : insights.suggestions.length === 0 ? (
-                <p className="text-muted-foreground">{ins.noMadeAhead}</p>
-              ) : (
-                <ul className="grid gap-1.5">
-                  {insights.suggestions.map((sg) => (
-                    <li key={sg.productId} className="flex items-center gap-2.5 rounded-[12px] px-1 py-1.5">
-                      <span className="h-2 w-2 shrink-0 rounded-full bg-accent" aria-hidden />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[14px] font-bold leading-snug">{sg.name}</span>
-                        {sg.status === "estimate" && sg.usuallyMade !== null && sg.usuallyLeft !== null && <span className="block text-[12px] text-muted-foreground">{fill(ins.usually, { made: sg.usuallyMade, left: sg.usuallyLeft })}</span>}
-                      </span>
-                      {sg.status === "estimate" ? (
-                        <span className="flex items-center gap-1.5 text-right text-[14.5px] font-extrabold tabular-nums">
-                          {sg.oftenSoldOut && <AlertTriangle className="h-4 w-4 text-[var(--src-default)]" aria-label={ins.soldOutWarn} />}
-                          {sg.low === sg.high ? fill(ins.makeOne, { n: sg.low }) : fill(ins.make, { low: sg.low, high: sg.high })}
-                        </span>
-                      ) : (
-                        <span className="text-right text-[12.5px] font-semibold text-[var(--src-default)]">{fill(ins.needMore, { n: sg.need - sg.have, day: wdLong })}</span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <p className="mt-auto pt-3 text-[12px] text-muted-foreground">{fill(ins.estimateNote, { day: wdLong })}</p>
-            </Card>
-          </div>
-
-          <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
-            {/* ------------------------------------------------ products */}
-            <Card>
-              <CardHead Icon={Package} title={ins.topProducts} tag={b.itemsTag} right={<SourceBadge source={source} t={t} />} />
-              <ul className="grid gap-2">
-                {insights.products.map((p, i) => {
-                  const made = s.menu.find((o) => o.id === p.productId)?.madeAhead;
-                  const high = (p.wasteRate ?? 0) >= 0.2;
-                  return (
-                    <li key={p.productId} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[14px] bg-muted px-3.5 py-2.5 shadow-[inset_0_0_0_1px_var(--border)]">
-                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-accent-soft text-[13px] font-extrabold text-accent-ink">{i + 1}</span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[14px] font-bold leading-snug">{p.name}</span>
-                        <span className="block text-[12px] text-muted-foreground">
-                          {fill(ins.perDay, { n: fmt.num(p.avgSoldPerDay, 1) })}
-                          {made && p.sellThrough !== null && <> · {ins.colSoldOut}: {fill(ins.soldOutDays, { n: p.soldOutDays })}</>}
-                        </span>
-                      </span>
-                      {made ? (
-                        p.wasteRate === null ? (
-                          <Pill tone="muted">{ins.notCounted}</Pill>
-                        ) : (
-                          <Pill tone={high ? "warn" : "good"}>{ins.colWaste}: {pct(p.wasteRate)}</Pill>
-                        )
-                      ) : (
-                        <Pill tone="muted">{ins.madeToOrder}</Pill>
-                      )}
-                    </li>
-                  );
-                })}
               </ul>
-              {insights.totals.wasteRate !== null && <p className="mt-3 text-[13.5px] font-semibold">{fill(ins.wasteTotal, { pct: pct(insights.totals.wasteRate), n: fmt.num(insights.totals.unsold ?? 0) })}</p>}
-            </Card>
+            )}
+            <Link href="/chronos" className="mt-4 inline-flex items-center gap-1.5 text-[14px] font-bold underline-offset-4 hover:underline">
+              <Sparkles className="h-4 w-4" aria-hidden /> {b.askChronos} <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+            <p className="mt-2 text-[11.5px] text-[var(--hero-faint)]">{b.notesBuiltin}</p>
+          </div>
+        </div>
+      </section>
 
-            <div className="grid content-start gap-4">
-              {/* ------------------------------------------------ CHRONOS notes (built in, no AI) */}
-              <Card>
-                <CardHead Icon={Target} title={b.notesTitle} right={<span className="h-6 w-6 rounded-full bg-[image:var(--orb)]" aria-hidden />} />
-                {board.notes.length ? (
-                  <ul className="grid gap-2.5">
-                    {board.notes.map((n, i) => (
-                      <li key={i} className="flex gap-2.5 text-[14px] leading-snug">
-                        <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-accent" aria-hidden />
-                        <span>{noteText(n)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-[14px] text-muted-foreground">{b.notesEmpty}</p>
-                )}
-                <Link href="/chronos" className="mt-4 flex items-center gap-2 rounded-[14px] bg-accent-soft px-4 py-2.5 text-[13.5px] font-bold text-accent-ink hover:bg-[color-mix(in_srgb,var(--accent)_22%,transparent)]">
-                  <Sparkles className="h-4 w-4" aria-hidden /> {b.askChronos}
-                </Link>
-                <p className="mt-2 text-[11.5px] text-muted-foreground">{b.notesBuiltin}</p>
-              </Card>
-
-              {/* ------------------------------------------------ recording streak ring */}
-              <Card className="flex items-center gap-4">
-                <div className="min-w-0 flex-1">
-                  <h2 className="text-[16px] font-extrabold">{b.ringTitle}</h2>
-                  <p className="mt-1 text-[13px] text-muted-foreground">{b.ringBody}</p>
-                </div>
-                <Ring value={board.recordedRecent / RECENT_DAYS} label={fill(b.ringValue, { n: board.recordedRecent })} />
-              </Card>
+      {/* ------------------------------------------------ bar chart */}
+      <section className="relative min-w-0 rounded-card bg-[var(--card-solid)] p-5 shadow-[inset_0_0_0_1px_var(--border)] sm:p-6">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-[17px] font-extrabold">
+            <CalendarDays className="h-[18px] w-[18px]" aria-hidden /> {b.chartTitle}
+            <span className="hidden text-[13px] font-semibold text-muted-foreground sm:inline">· {b.chartTag}</span>
+          </h2>
+          <SourceBadge source={source} t={t} />
+        </div>
+        <div className="relative h-60">
+          {[0.25, 0.5, 0.75, 1].map((f) => (
+            <div key={f} className="absolute inset-x-0 border-t border-dashed border-border" style={{ bottom: `${f * 100}%` }} aria-hidden>
+              <span className="absolute -top-2.5 left-0 bg-[var(--card-solid)] pr-1.5 text-[11px] font-semibold text-muted-foreground tabular-nums">{fmt.num(chartMax * f)}</span>
             </div>
-          </div>
+          ))}
+          {board.chartAvg !== null && (
+            <div className="pointer-events-none absolute inset-x-0 z-10 border-t-[1.5px] border-dashed border-[var(--border-strong)]" style={{ bottom: `${(board.chartAvg / chartMax) * 100}%` }} aria-hidden>
+              <span className="absolute -top-3 right-0 rounded-full bg-[var(--card-solid)] px-2 py-0.5 text-[11.5px] font-bold shadow-[inset_0_0_0_1px_var(--border-strong)]">{fill(b.avg, { n: fmt.num(board.chartAvg) })}</span>
+            </div>
+          )}
+          <ol className="absolute inset-y-0 left-9 right-0 grid items-end gap-1 sm:gap-2.5" style={cols}>
+            {board.chart.map((d) => {
+              const tip = d.recorded
+                ? [formatDay(t, lang, d.day), fill(b.tipItems, { n: fmt.num(d.units) }), d.revenue !== null ? fmt.money(d.revenue) : null, d.vsUsual !== null ? `${d.vsUsual >= 0 ? "+" : "−"}${pct(Math.abs(d.vsUsual))} (${wdInline(t, lang, weekdayOf(d.day))})` : null].filter(Boolean).join(" · ")
+                : `${formatDay(t, lang, d.day)} · ${b.notRecorded}`;
+              const focus = d.day === lastRecorded;
+              return (
+                <li key={d.day} className="group relative flex h-full items-end">
+                  {d.recorded ? (
+                    <div
+                      tabIndex={0}
+                      aria-label={tip}
+                      className={cn("w-full rounded-t-full rounded-b-[6px] outline-offset-2", focus ? "bg-[var(--primary)]" : "shadow-[inset_0_0_0_1px_var(--border-strong)] group-hover:brightness-90")}
+                      style={{
+                        height: `${Math.max(3, (d.units / chartMax) * 100)}%`,
+                        ...(focus ? {} : { backgroundImage: "repeating-linear-gradient(135deg, color-mix(in srgb, var(--foreground) 18%, transparent) 0 2px, transparent 2px 7px)" }),
+                      }}
+                    />
+                  ) : (
+                    <Link href={`/sales/entry?day=${d.day}`} aria-label={`${tip}. ${b.add}`} className="grid h-10 w-full place-items-center rounded-[10px] border-[1.5px] border-dashed border-border-strong text-[14px] font-bold text-muted-foreground hover:text-foreground">
+                      <span aria-hidden>+</span>
+                    </Link>
+                  )}
+                  <span role="tooltip" className="pointer-events-none absolute bottom-[calc(100%+6px)] left-1/2 z-20 hidden w-max max-w-[200px] -translate-x-1/2 rounded-[12px] bg-[var(--hero-bg)] px-3 py-2 text-[12px] font-semibold leading-snug text-[var(--hero-ink)] shadow-lg group-focus-within:block group-hover:block">
+                    {tip}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+        <ol className="ml-9 mt-2 grid gap-1 sm:gap-2.5" style={cols} aria-hidden>
+          {board.chart.map((d) => (
+            <li key={d.day} className={cn("truncate text-center text-[10.5px] font-bold sm:text-[11px]", d.day === s.today ? "text-foreground" : "text-muted-foreground")}>
+              {t.sales.weekdaysShort[weekdayOf(d.day)]}
+            </li>
+          ))}
+        </ol>
+        <p className="mt-3 text-[12.5px] text-muted-foreground">
+          {fill(ins.daysRecorded, { n: insights.daysRecorded })}
+          {insights.bestWeekday !== null && <> · {fill(ins.bestDay, { day: wdInline(t, lang, insights.bestWeekday) })}</>}
+        </p>
+      </section>
 
-          <div className="grid items-start gap-4 lg:grid-cols-[1.6fr_1fr]">
-            {/* ------------------------------------------------ weekdays */}
-            <Card>
-              <CardHead Icon={BarChart3} title={ins.byWeekday} right={<SourceBadge source={source} t={t} />} />
-              <p className="-mt-1 mb-4 text-[13.5px] text-muted-foreground">{insights.bestWeekday !== null ? fill(ins.bestDay, { day: t.sales.weekdaysLong[insights.bestWeekday]! }) : ins.noDayYet}</p>
-              <div className="grid h-44 grid-cols-7 items-end gap-2 sm:gap-3">
-                {insights.weekdays.map((w) => (
-                  <div key={w.weekday} className="grid h-full grid-rows-[auto_1fr_auto] justify-items-center gap-1">
-                    <span className="text-[11.5px] font-bold tabular-nums">{w.daysRecorded ? fmt.num(w.avgUnits) : "–"}</span>
-                    <div className="flex w-full items-end">
-                      <div className={cn("w-full rounded-t-[8px]", w.weekday === insights.bestWeekday ? "bg-accent" : "bg-[color-mix(in_srgb,var(--accent)_40%,transparent)]")} style={{ height: `${Math.max(4, (w.avgUnits / maxUnits) * 100)}%` }} title={w.avgRevenue !== null ? fill(ins.revenue, { v: fmt.money(w.avgRevenue) }) : undefined} />
-                    </div>
-                    <span className="text-[12px] font-bold text-muted-foreground">{t.sales.weekdaysShort[w.weekday]}</span>
-                  </div>
-                ))}
-              </div>
-              {!insights.totals.revenueComplete && insights.weekdays.some((w) => w.avgRevenue !== null) && <p className="mt-3 text-[12px] text-muted-foreground">{ins.revenuePartial}</p>}
-            </Card>
-            <Card>
-              <ModePicker t={t} mode={mode} />
-            </Card>
-          </div>
-          <p className="px-1 text-[12.5px] text-muted-foreground">{fromTill ? `${t.sales.sourceNote} ${t.sales.sourceTill}` : t.sales.sourceNote}</p>
-        </>
-      )}
-      {(s.menu.length === 0 || insights.daysRecorded === 0) && (
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        {/* ------------------------------------------------ how much to make */}
         <Card>
-          <ModePicker t={t} mode={mode} />
+          <CardHead Icon={ChefHat} title={b.makeTitle} right={<span className="rounded-full bg-[var(--src-default-bg)] px-2.5 py-0.5 text-[12px] font-bold text-[var(--src-default)]">{ins.estimate}</span>} />
+          <nav aria-label={ins.suggestFor} className="mb-3 flex flex-wrap gap-1">
+            {Array.from({ length: 7 }, (_, i) => addDays(s.today, i + 1)).map((d) => (
+              <Link key={d} href={`/sales?for=${d}`} aria-current={d === forDay ? "date" : undefined} className={cn("rounded-full px-2.5 py-0.5 text-[12px] font-bold", d === forDay ? "bg-primary text-primary-ink" : "bg-muted text-muted-foreground hover:text-foreground")}>
+                {t.sales.weekdaysShort[weekdayOf(d)]}
+              </Link>
+            ))}
+          </nav>
+          {insights.daysUntilSuggestions > 0 ? (
+            <div>
+              <p className="text-[16px] font-extrabold">{fill(ins.notEnoughTitle, { n: insights.daysUntilSuggestions })}</p>
+              <p className="mt-1 text-[13.5px] text-muted-foreground">{ins.notEnoughBody}</p>
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted shadow-[inset_0_0_0_1px_var(--border)]" aria-hidden>
+                <div className="h-full rounded-full bg-[var(--primary)]" style={{ width: `${(insights.daysRecorded / (insights.daysRecorded + insights.daysUntilSuggestions)) * 100}%` }} />
+              </div>
+              <p className="mt-1.5 text-[12.5px] text-muted-foreground">{fill(ins.progress, { have: insights.daysRecorded, need: insights.daysRecorded + insights.daysUntilSuggestions })}</p>
+            </div>
+          ) : insights.suggestions.length === 0 ? (
+            <p className="text-muted-foreground">{ins.noMadeAhead}</p>
+          ) : (
+            <ul className="grid divide-y divide-border">
+              {insights.suggestions.map((sg) => (
+                <li key={sg.productId} className="flex items-center gap-3 py-2.5">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[14px] font-bold leading-snug">{sg.name}</span>
+                    {sg.status === "estimate" && sg.usuallyMade !== null && sg.usuallyLeft !== null && <span className="block text-[12px] text-muted-foreground">{fill(ins.usually, { made: sg.usuallyMade, left: sg.usuallyLeft })}</span>}
+                  </span>
+                  {sg.status === "estimate" ? (
+                    <span className="flex items-center gap-1.5 text-right text-[15px] font-extrabold tabular-nums">
+                      {sg.oftenSoldOut && <AlertTriangle className="h-4 w-4 text-[var(--src-default)]" aria-label={ins.soldOutWarn} />}
+                      {sg.low === sg.high ? fill(ins.makeOne, { n: sg.low }) : fill(ins.make, { low: sg.low, high: sg.high })}
+                    </span>
+                  ) : (
+                    <span className="text-right text-[12.5px] font-semibold text-[var(--src-default)]">{fill(ins.needMore, { n: sg.need - sg.have, day: wdLong })}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-3 text-[12px] text-muted-foreground">{fill(ins.estimateNote, { day: wdLong })}</p>
         </Card>
-      )}
+
+        {/* ------------------------------------------------ items */}
+        <Card id="items" className="scroll-mt-6">
+          <CardHead Icon={Package} title={ins.topProducts} tag={b.itemsTag} right={<SourceBadge source={source} t={t} />} />
+          {noMenu ? (
+            <div className="grid justify-items-start gap-3">
+              <p className="text-[14px] font-semibold">{t.sales.noMenu}</p>
+              <Link href="/menu" className={buttonClass("primary")}><ListPlus className="h-4 w-4" aria-hidden />{t.sales.addMenu}</Link>
+            </div>
+          ) : (
+            <ul className="grid divide-y divide-border">
+              {insights.products.map((p) => {
+                const made = s.menu.find((o) => o.id === p.productId)?.madeAhead;
+                return (
+                  <li key={p.productId} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[14px] font-bold leading-snug">{p.name}</span>
+                      <span className="block text-[12px] text-muted-foreground">
+                        {fill(ins.perDay, { n: fmt.num(p.avgSoldPerDay, 1) })}
+                        {made && p.sellThrough !== null && <> · {ins.colSoldOut}: {fill(ins.soldOutDays, { n: p.soldOutDays })}</>}
+                      </span>
+                    </span>
+                    {made ? (
+                      p.wasteRate === null ? <Pill tone="muted">{ins.notCounted}</Pill> : <Pill tone={p.wasteRate >= 0.2 ? "warn" : "good"}>{ins.colWaste}: {pct(p.wasteRate)}</Pill>
+                    ) : (
+                      <Pill tone="muted">{ins.madeToOrder}</Pill>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {insights.totals.wasteRate !== null && <p className="mt-3 text-[13.5px] font-semibold">{fill(ins.wasteTotal, { pct: pct(insights.totals.wasteRate), n: fmt.num(insights.totals.unsold ?? 0) })}</p>}
+        </Card>
+      </div>
+
+      <Card>
+        <ModePicker t={t} mode={mode} />
+      </Card>
+      <p className="px-1 text-[12.5px] text-muted-foreground">{fromTill ? `${t.sales.sourceNote} ${t.sales.sourceTill}` : t.sales.sourceNote}</p>
     </div>
   );
 }
 
-function CardHead({ Icon, title, tag, right }: { Icon: typeof Plus; title: string; tag?: string; right?: ReactNode }) {
+const KPI_TONE = {
+  dark: "bg-[var(--hero-bg)] text-[var(--hero-ink)] shadow-[inset_0_0_0_1px_var(--hero-rim)]",
+  white: "bg-[var(--card-solid)] shadow-[inset_0_0_0_1px_var(--border)]",
+  grey: "glass",
+  greyDark: "glass [background:color-mix(in_srgb,var(--foreground)_9%,var(--card))]",
+} as const;
+
+function Kpi({ tone, title, value, chip, sub, chart, link }: { tone: keyof typeof KPI_TONE; title: string; value: string; chip?: ReactNode; sub: string; chart?: ReactNode; link: { href: string; label: string } }) {
+  const dark = tone === "dark";
+  return (
+    <section className={cn("relative flex min-w-0 flex-col rounded-card p-5", KPI_TONE[tone])}>
+      <h2 className={cn("flex items-center gap-1.5 text-[14px] font-bold", dark ? "text-[var(--hero-muted)]" : "text-muted-foreground")}>
+        {title} <Info className="h-3.5 w-3.5 opacity-60" aria-hidden />
+      </h2>
+      <div className="mt-2 flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[30px] font-extrabold leading-none tracking-[-0.02em] tabular-nums">{value}</p>
+          {chip && <div className="mt-3">{chip}</div>}
+          <p className={cn("mt-1.5 text-[12.5px] leading-snug", dark ? "text-[var(--hero-muted)]" : "text-muted-foreground")}>{sub}</p>
+        </div>
+        {chart && <div className="shrink-0">{chart}</div>}
+      </div>
+      <div className={cn("mt-auto border-t border-dashed pt-3", dark ? "border-[var(--hero-rim)]" : "border-border-strong")}>
+        <Link href={link.href} className="mt-1 inline-block text-[13px] font-bold underline decoration-1 underline-offset-4 hover:decoration-2">{link.label}</Link>
+      </div>
+    </section>
+  );
+}
+
+/** A green chip for better, red for worse. Nothing when there is nothing to compare. */
+function Chip({ diff, pct, points, lowerIsBetter }: { diff: number | null; pct: (x: number | null) => string; points?: boolean; lowerIsBetter?: boolean }) {
+  if (diff === null) return null;
+  const flat = Math.abs(diff) < 0.005;
+  const good = flat ? null : diff > 0 !== !!lowerIsBetter;
+  const Icon = diff >= 0 ? ArrowUp : ArrowDown;
+  const text = points ? `${(Math.abs(diff) * 100).toFixed(1)} pt` : pct(Math.abs(diff));
+  return (
+    <span
+      className={cn(
+        "inline-flex h-6 items-center gap-1 rounded-full px-2 text-[12px] font-extrabold tabular-nums",
+        good === null ? "bg-[color-mix(in_srgb,currentColor_12%,transparent)]" : good ? "bg-[#d9f2e2] text-[#14532d]" : "bg-[#fbe0de] text-[#8f1d1d]",
+      )}
+    >
+      {!flat && <Icon className="h-3 w-3" aria-hidden />}
+      {text}
+    </span>
+  );
+}
+
+/** Seven small bars, oldest first. A null is a day with no record: a short faint stub. */
+function MiniBars({ values, tone, presence }: { values: Array<number | null>; tone: "dark" | "light"; presence?: boolean }) {
+  const max = Math.max(1, ...values.map((v) => v ?? 0));
+  return (
+    <div className="flex h-12 items-end gap-1" aria-hidden>
+      {values.map((v, i) => (
+        <span
+          key={i}
+          className={cn(
+            "w-2 rounded-full",
+            v === null ? "h-1.5 bg-[color-mix(in_srgb,currentColor_22%,transparent)]" : tone === "dark" ? (i === values.length - 1 ? "bg-[var(--hero-ink)]" : "bg-[color-mix(in_srgb,var(--hero-ink)_55%,transparent)]") : "bg-[var(--primary)]",
+          )}
+          style={v === null ? undefined : { height: presence ? "100%" : `${Math.max(12, (v / max) * 100)}%` }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** A small line of the last 7 days; a gap where a day has no number. */
+function Spark({ values }: { values: Array<number | null> }) {
+  const known = values.filter((v): v is number => v !== null);
+  if (known.length < 2) return null;
+  const max = Math.max(...known);
+  const min = Math.min(...known);
+  const w = 86;
+  const h = 44;
+  const x = (i: number) => (i / (values.length - 1)) * (w - 8) + 4;
+  const y = (v: number) => h - 5 - ((v - min) / (max - min || 1)) * (h - 12);
+  const segs: string[][] = [[]];
+  values.forEach((v, i) => (v === null ? segs.push([]) : segs.at(-1)!.push(`${x(i)},${y(v)}`)));
+  let lastI = values.length - 1;
+  while (values[lastI] === null) lastI--;
+  return (
+    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden>
+      {segs.filter((sg) => sg.length > 1).map((sg, i) => (
+        <polyline key={i} points={sg.join(" ")} fill="none" stroke="var(--foreground)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+      ))}
+      <circle cx={x(lastI)} cy={y(values[lastI]!)} r="4" fill="var(--card-solid)" stroke="var(--foreground)" strokeWidth="2" />
+    </svg>
+  );
+}
+
+function Ring({ value, label, caption }: { value: number; label: string; caption: string }) {
+  const r = 22;
+  const c = 2 * Math.PI * r;
+  return (
+    <div className="grid justify-items-center gap-0.5">
+      <div className="relative grid h-14 w-14 place-items-center">
+        <svg viewBox="0 0 56 56" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden>
+          <circle cx="28" cy="28" r={r} fill="none" stroke="var(--border-strong)" strokeWidth="5" />
+          <circle cx="28" cy="28" r={r} fill="none" stroke="var(--foreground)" strokeWidth="5" strokeLinecap="round" strokeDasharray={`${c * Math.min(1, Math.max(0, value))} ${c}`} />
+        </svg>
+        <span className="relative text-[12px] font-extrabold tabular-nums">{label}</span>
+      </div>
+      <span className="text-[10.5px] font-semibold text-muted-foreground">{caption}</span>
+    </div>
+  );
+}
+
+/** Half-circle gauge from 50% to 150% of a usual week, with tick marks; 100 sits at the top. */
+function GaugeArc({ ratio, label, caption }: { ratio: number | null; label: string; caption: string }) {
+  const cx = 160;
+  const cy = 165;
+  const r = 118;
+  const f = ratio === null ? 0 : Math.min(1, Math.max(0, ratio - 0.5));
+  const at = (tt: number, rad: number) => {
+    const a = Math.PI * (1 - tt);
+    return [cx + rad * Math.cos(a), cy - rad * Math.sin(a)] as const;
+  };
+  const [sx, sy] = at(0, r);
+  const [ex, ey] = at(f, r);
+  const [tx, ty] = at(1, r);
+  return (
+    <div className="relative mx-auto w-full max-w-[360px]">
+      <svg viewBox="0 0 320 195" className="w-full" aria-hidden>
+        <defs>
+          <linearGradient id="gauge-fill" x1="0" x2="1">
+            <stop offset="0" stopColor="var(--hero-faint)" stopOpacity="0.45" />
+            <stop offset="1" stopColor="var(--hero-ink)" />
+          </linearGradient>
+        </defs>
+        {Array.from({ length: 41 }, (_, i) => {
+          const tt = i / 40;
+          const long = i % 10 === 0;
+          const [x1, y1] = at(tt, r + 18);
+          const [x2, y2] = at(tt, r + (long ? 32 : 25));
+          return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="var(--hero-ink)" strokeOpacity={ratio !== null && tt <= f ? 0.9 : 0.28} strokeWidth={long ? 2.5 : 1.5} strokeLinecap="round" />;
+        })}
+        <path d={`M ${sx} ${sy} A ${r} ${r} 0 0 1 ${tx} ${ty}`} fill="none" stroke="var(--hero-ink)" strokeOpacity="0.13" strokeWidth="22" strokeLinecap="round" />
+        {ratio !== null && f > 0 && <path d={`M ${sx} ${sy} A ${r} ${r} 0 0 1 ${ex} ${ey}`} fill="none" stroke="url(#gauge-fill)" strokeWidth="22" strokeLinecap="round" />}
+        {ratio !== null && (
+          <>
+            <circle cx={ex} cy={ey} r="13" fill="var(--hero-bg)" stroke="var(--hero-ink)" strokeWidth="4" />
+            <circle cx={ex} cy={ey} r="4" fill="var(--hero-ink)" />
+          </>
+        )}
+      </svg>
+      <div className="absolute inset-x-0 bottom-0 text-center">
+        <p className="text-[44px] font-extrabold leading-none tabular-nums">{label}</p>
+        <p className="mt-1 text-[13px] text-[var(--hero-muted)]">{caption}</p>
+      </div>
+    </div>
+  );
+}
+
+function CardHead({ Icon, title, tag, right }: { Icon: typeof Package; title: string; tag?: string; right?: ReactNode }) {
   return (
     <div className="mb-4 flex items-center justify-between gap-2">
       <h2 className="flex min-w-0 items-center gap-2 text-[16px] font-extrabold">
-        <Icon className="h-[18px] w-[18px] shrink-0 text-accent" aria-hidden />
+        <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden />
         <span>{title}</span>
-        {tag && <span className="hidden whitespace-nowrap text-[13px] sm:inline font-semibold text-muted-foreground">· {tag}</span>}
+        {tag && <span className="hidden whitespace-nowrap text-[13px] font-semibold text-muted-foreground sm:inline">· {tag}</span>}
       </h2>
       {right}
     </div>
@@ -337,28 +486,4 @@ function Pill({ tone, children }: { tone: "good" | "warn" | "muted"; children: R
     muted: "bg-transparent text-muted-foreground shadow-[inset_0_0_0_1px_var(--border-strong)]",
   }[tone];
   return <span className={cn("inline-flex h-6 items-center whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold tabular-nums", style)}>{children}</span>;
-}
-
-/** A ring that fills to `value` (0–1). The number inside is the label, so screen readers read it. */
-function Ring({ value, label }: { value: number; label: string }) {
-  const r = 34;
-  const c = 2 * Math.PI * r;
-  return (
-    <div className="relative grid h-[88px] w-[88px] shrink-0 place-items-center">
-      <svg viewBox="0 0 80 80" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden>
-        <circle cx="40" cy="40" r={r} fill="none" stroke="var(--border-strong)" strokeWidth="7" />
-        <circle cx="40" cy="40" r={r} fill="none" stroke="var(--accent)" strokeWidth="7" strokeLinecap="round" strokeDasharray={`${c * Math.min(1, Math.max(0, value))} ${c}`} />
-      </svg>
-      <span className="relative text-[18px] font-extrabold tabular-nums">{label}</span>
-    </div>
-  );
-}
-
-function SampleOffer({ label, cta }: { label: string; cta: string }) {
-  return (
-    <form action={loadSampleAction} className="mt-5 grid justify-items-center gap-2 border-t border-border pt-4">
-      <p className="text-[13.5px] text-muted-foreground">{label}</p>
-      <Button type="submit" variant="ghost">{cta}</Button>
-    </form>
-  );
 }

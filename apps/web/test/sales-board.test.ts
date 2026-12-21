@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { sales } from "@platform/engines";
-import { buildBoard, partOfDay } from "../src/lib/sales/board";
+import { buildBoard } from "../src/lib/sales/board";
 import { toEngine } from "../src/lib/sales/insights";
 import { addDays } from "../src/lib/sales/day";
 import type { Offering, SalesRow } from "../src/lib/store/types";
@@ -46,9 +46,37 @@ describe("sales dashboard", () => {
     expect(b.notes.length).toBeLessThanOrEqual(3);
   });
 
-  it("greets by the business's local hour", () => {
-    expect(partOfDay("Europe/Tallinn", new Date("2026-12-21T06:00:00Z"))).toBe("morning"); // 08:00
-    expect(partOfDay("Europe/Tallinn", new Date("2026-12-21T12:00:00Z"))).toBe("afternoon");
-    expect(partOfDay("Europe/Tallinn", new Date("2026-12-21T18:00:00Z"))).toBe("evening");
+});
+
+describe("sales dashboard with nothing recorded", () => {
+  it("shows 7 empty days and no notes", () => {
+    const b = board([]);
+    expect(b.recent.every((d) => !d.recorded)).toBe(true);
+    expect(b.notes).toEqual([]);
+    expect(b.recordedRecent).toBe(0);
+  });
+});
+
+describe("sales dashboard weeks", () => {
+  it("compares this week with the one before per recorded day, and needs 3 days with a usual for the gauge", () => {
+    const rows: SalesRow[] = [];
+    for (let i = 0; i < 28; i++) {
+      const day = addDays(today, -i);
+      if (i === 1) continue; // yesterday not recorded
+      rows.push(row(day, "bun", i < 7 ? 12 : 10, 2));
+    }
+    const b = board(rows);
+    expect(b.week.recordedDays).toBe(6);
+    expect(b.week.units).toBe(72);
+    expect(b.week.unitsPerDay).toBe(12);
+    expect(b.prevWeek.unitsPerDay).toBe(10);
+    expect(b.week.revenue).toBe(216);
+    expect(b.week.wasteRate).toBeCloseTo(2 / 14);
+    expect(b.performance!.ratio).toBeCloseTo(1.2);
+    expect(b.chart).toHaveLength(14);
+    expect(b.chart.at(-1)!.day).toBe(today);
+    expect(b.chart.at(-2)!.recorded).toBe(false);
+    const few = board(rows.filter((r) => r.day > addDays(today, -14)));
+    expect(few.performance).toBeNull();
   });
 });
