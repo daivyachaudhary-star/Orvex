@@ -59,7 +59,13 @@ export function weekToday(input: cafeHourly.CafeInput): DayToday[] {
  */
 export const SAMPLE_NAME = "Sample café";
 export function sampleInput(today: string): cafeHourly.CafeInput {
-  const facts = buildCafeFacts(
+  const d = REGION_DEFAULTS.EE;
+  return cafeFactsToEngineInput({ name: SAMPLE_NAME, currency: d.currency, timezone: d.timezone }, sampleFacts(today));
+}
+
+/** The sample café's profile: every value is a labelled default. */
+export function sampleFacts(today: string) {
+  return buildCafeFacts(
     {
       businessName: SAMPLE_NAME,
       region: "EE",
@@ -76,8 +82,6 @@ export function sampleInput(today: string): cafeHourly.CafeInput {
     },
     today,
   );
-  const d = REGION_DEFAULTS.EE;
-  return cafeFactsToEngineInput({ name: SAMPLE_NAME, currency: d.currency, timezone: d.timezone }, facts);
 }
 
 export function sampleSetup(today: string): Extract<LoadResult, { ok: true }> {

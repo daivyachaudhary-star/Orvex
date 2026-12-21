@@ -305,4 +305,15 @@ export const supabaseStore: Store = {
     const sb = await createSupabaseServer();
     check(await sb.from("chronos_chat").delete().eq("business_id", businessId).eq("id", id));
   },
+  async addActivity(businessId, e) {
+    const sb = await createSupabaseServer();
+    check(await sb.from("activity_event").insert({ business_id: businessId, kind: e.detail.kind, actor: e.actor ?? "owner", source: e.source, detail: e.detail }));
+  },
+  async listActivity(businessId, limit) {
+    const sb = await createSupabaseServer();
+    const rows = check(
+      await sb.from("activity_event").select("id, kind, actor, source, detail, created_at").eq("business_id", businessId).order("created_at", { ascending: false }).limit(Math.min(500, Math.max(1, limit))),
+    );
+    return (rows ?? []).map((r: Row) => ({ id: r.id, kind: r.kind, actor: r.actor, source: r.source, detail: r.detail, createdAt: r.created_at }));
+  },
 };

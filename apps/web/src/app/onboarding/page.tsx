@@ -7,7 +7,7 @@ export default async function OnboardingPage() {
   const store = getStore();
   if (!(await store.getUser())) redirect("/login");
   const biz = await store.getMyBusiness();
-  if (biz?.status === "active") redirect("/profile");
+  if (biz?.status === "active") redirect("/today");
   const { lang, t } = await getI18n();
   return <OnboardingWizard t={t} lang={lang} />;
 }

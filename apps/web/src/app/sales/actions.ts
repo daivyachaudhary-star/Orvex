@@ -6,12 +6,13 @@ import { getDict } from "@/i18n";
 import { getLang } from "@/i18n/server";
 import { isDemoMode } from "@/lib/supabase/config";
 import { loadSalesSetup } from "@/lib/sales/insights";
-import { saveDay } from "@/lib/sales/entry";
+import { DayEntrySchema, saveDay } from "@/lib/sales/entry";
 import { ENTRY_MODES, setEntryMode, type EntryMode } from "@/lib/sales/mode";
 import { parseSalesCsv } from "@/lib/sales/csv";
 import { importSales, planImport, type ImportPlan } from "@/lib/sales/ingest";
 import { loadSampleSales } from "@/lib/sales/demo";
 import type { CsvProblem } from "@/lib/sales/csv";
+import { logActivity } from "@/lib/activity/log";
 
 async function setup() {
   const s = await loadSalesSetup(getStore());
@@ -22,7 +23,11 @@ async function setup() {
 export async function saveDayAction(input: unknown) {
   const s = await setup();
   const res = await saveDay(getStore(), s.business.id, s.today, input);
-  if (res.ok) revalidatePath("/sales");
+  if (res.ok) {
+    const { day, rows } = DayEntrySchema.parse(input);
+    await logActivity(getStore(), s.business.id, { source: "user_provided", detail: { kind: "sales_saved", days: [day], rows: rows.length, via: "entry" } });
+    revalidatePath("/sales");
+  }
   return res;
 }
 
@@ -69,6 +74,8 @@ export async function importCsvAction(text: string): Promise<{ ok: true; importe
   if (rows.length === 0 || rows.length > MAX_ROWS) return { ok: false };
   try {
     const r = await importSales(getStore(), s.business.id, rows);
+    const days = [...new Set(rows.map((x) => x.day))].sort();
+    await logActivity(getStore(), s.business.id, { source: "user_provided", detail: { kind: "sales_saved", days: [days[0]!, days.at(-1)!].filter((d, i, a) => a.indexOf(d) === i), rows: r.imported, via: "csv" } });
     revalidatePath("/sales");
     return { ok: true, ...r };
   } catch (e) {

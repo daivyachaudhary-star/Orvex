@@ -96,7 +96,7 @@ export async function deleteChat(chatId: string): Promise<{ ok: boolean }> {
 
 /** The owner pressed "Yes, save it" on a profile change CHRONOS proposed. Same rules as editing the profile by hand. */
 export async function confirmFactUpdate(key: string, value: unknown): Promise<UpdateResult> {
-  return updateProfileFact(getStore(), key, value, today());
+  return updateProfileFact(getStore(), key, value, today(), "chronos");
 }
 
 /**
@@ -113,6 +113,6 @@ export async function confirmDecision(
   if (!sim?.draft) return { ok: false };
   const biz = await store.getMyBusiness();
   const day = todayIn(biz?.timezone);
-  const res = await recordDecision(store, sim.draft, String(sim.name ?? "").slice(0, 120), { title: d.title.slice(0, 120), note: String(d.note ?? "").slice(0, 1000), startsOn: day, checkInDays: DEFAULT_CHECK_IN_DAYS }, day);
+  const res = await recordDecision(store, sim.draft, String(sim.name ?? "").slice(0, 120), { title: d.title.slice(0, 120), note: String(d.note ?? "").slice(0, 1000), startsOn: day, checkInDays: DEFAULT_CHECK_IN_DAYS }, day, "chronos");
   return res.ok ? { ok: true, id: res.id } : { ok: false };
 }

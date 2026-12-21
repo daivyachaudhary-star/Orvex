@@ -1,5 +1,6 @@
 import type { FactInput, StoredFact } from "../facts";
 import type { Decision, NewDecision, Outcome } from "../decisions/types";
+import type { ActivityEvent, NewActivity } from "../activity/types";
 
 export type BusinessStatus = "onboarding" | "active" | "waitlist";
 
@@ -152,4 +153,9 @@ export interface Store {
   updateChatMessage(chatId: string, messageId: string, body: unknown): Promise<void>;
   /** Deletes the conversation and all its messages. */
   deleteChat(businessId: string, id: string): Promise<void>;
+
+  /** Activity log: append-only. Events can be added and read, never changed or deleted. */
+  addActivity(businessId: string, e: NewActivity): Promise<void>;
+  /** Newest first. */
+  listActivity(businessId: string, limit: number): Promise<ActivityEvent[]>;
 }
