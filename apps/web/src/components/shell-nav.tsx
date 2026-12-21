@@ -2,15 +2,17 @@
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Building2, ChefHat, FlaskConical, Home, LogOut, MonitorSmartphone, NotebookPen, PanelLeftClose, PanelLeftOpen, Receipt, Sparkles, type LucideIcon } from "lucide-react";
+import { Building2, ChefHat, FlaskConical, History, Home, LogOut, Sun, MonitorSmartphone, NotebookPen, PanelLeftClose, PanelLeftOpen, Receipt, Sparkles, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { signOut } from "@/app/auth/actions";
 
-export type NavKey = "home" | "profile" | "menu" | "sales" | "simulate" | "decisions" | "chronos";
+export type NavKey = "home" | "today" | "activity" | "profile" | "menu" | "sales" | "simulate" | "decisions" | "chronos";
 type Item = { key: NavKey; href: string; label: string; short?: string };
 
 const ICON: Record<NavKey, LucideIcon> = {
   home: Home,
+  today: Sun,
+  activity: History,
   profile: Building2,
   menu: ChefHat,
   sales: Receipt,

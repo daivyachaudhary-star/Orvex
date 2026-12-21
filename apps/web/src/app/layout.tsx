@@ -66,13 +66,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               signOutLabel={signedIn ? t.common.signOut : undefined}
               signOutAllLabel={signedIn ? t.common.signOutAll : undefined}
               items={[
-                { key: "home", href: "/", label: t.common.home, hint: t.common.side.home },
+                { key: "today", href: "/today", label: t.today.navLink, hint: t.common.side.today },
                 { key: "profile", href: "/profile", label: t.profile.title, hint: t.common.side.profile },
                 { key: "sales", href: "/sales", label: t.sales.navLink, hint: t.common.side.sales },
                 { key: "menu", href: "/menu", label: t.common.navMenu, hint: t.common.side.menu },
                 { key: "simulate", href: "/simulate", label: t.simulate.navLink, hint: t.common.side.simulate },
                 { key: "decisions", href: "/decisions", label: t.decisions.navLink, hint: t.common.side.decisions },
                 { key: "chronos", href: "/chronos", label: t.chronos.navLink, hint: t.common.side.chronos },
+                { key: "activity", href: "/activity", label: t.activity.navLink, hint: t.common.side.activity },
               ]}
             />
             <div className="glass-frame min-w-0 rounded-[28px] p-3 sm:rounded-[36px] sm:p-6 lg:p-8">
@@ -100,7 +101,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <Dock
           label={t.common.navMain}
           items={[
-            { key: "profile", href: "/profile", label: t.profile.title, short: t.common.dockShort.profile },
+            { key: "today", href: "/today", label: t.today.navLink, short: t.common.dockShort.today },
             { key: "sales", href: "/sales", label: t.sales.navLink, short: t.common.dockShort.sales },
             { key: "simulate", href: "/simulate", label: t.simulate.navLink, short: t.common.dockShort.simulate },
             { key: "decisions", href: "/decisions", label: t.decisions.navLink, short: t.common.dockShort.decisions },

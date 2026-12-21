@@ -5,11 +5,14 @@
  */
 import { z } from "zod";
 import type { Store } from "../store/types";
-import { runScenario } from "../simulate/run";
+import { runScenario, type CafeResult } from "../simulate/run";
 import type { ScenarioDraft } from "../simulate/scenario";
 import { ACTUAL_FACT_KEY, ACTUAL_METRICS, PINNED_METRICS, type ActualMetric, type Decision, type NewDecision, type PinnedPrediction } from "./types";
 import { addDays, perWeek, weeksBetween } from "./compare";
-import type { FactInput } from "../facts";
+import type { FactInput, StoredFact } from "../facts";
+import { logActivity, profitBand } from "../activity/log";
+import type { ActivityActor } from "../activity/types";
+import { compareOutcome } from "./compare";
 
 export const CHECK_IN_DAYS = [14, 30, 60, 90] as const;
 export const DEFAULT_CHECK_IN_DAYS = 30;
@@ -36,7 +39,7 @@ export type RecordDecisionForm = z.input<typeof RecordDecisionSchema>;
 
 export type RecordResult = { ok: true; id: string } | { ok: false; error: "signed_out" | "no_business" | "invalid" | "run_failed" };
 
-export async function recordDecision(store: Store, draft: ScenarioDraft, scenarioName: string, form: RecordDecisionForm, today: string): Promise<RecordResult> {
+export async function recordDecision(store: Store, draft: ScenarioDraft, scenarioName: string, form: RecordDecisionForm, today: string, actor: ActivityActor = "owner"): Promise<RecordResult> {
   const parsed = RecordDecisionSchema.safeParse(form);
   if (!parsed.success) return { ok: false, error: "invalid" };
   const f = parsed.data;
@@ -48,8 +51,23 @@ export async function recordDecision(store: Store, draft: ScenarioDraft, scenari
   const biz = await store.getMyBusiness();
   if (!biz) return { ok: false, error: "no_business" };
   const facts = await store.currentFacts(biz.id);
-  const r = run.result;
+  const d = pinDecision(run.result, draft, f, today, facts);
+  const created = await store.createDecision(biz.id, d);
+  await logActivity(store, biz.id, { actor, source: "simulated", detail: { kind: "decision_recorded", decisionId: created.id, title: d.title, checkInOn: d.checkInOn, profit: profitBand(run.result) } });
+  return { ok: true, id: created.id };
+}
 
+/**
+ * The decision as the log stores it: the run's result pinned, with the engine version, seed and the
+ * fact versions it used. Also builds the demo café's sample history from real engine runs.
+ */
+export function pinDecision(
+  r: CafeResult,
+  draft: ScenarioDraft,
+  f: { title: string; note: string; startsOn: string; checkInDays: number },
+  today: string,
+  facts: Array<Pick<StoredFact, "key" | "version" | "id">>,
+): NewDecision {
   const metrics: PinnedPrediction["metrics"] = {};
   for (const k of PINNED_METRICS) {
     const b = r.baseline[k];
@@ -77,8 +95,7 @@ export async function recordDecision(store: Store, draft: ScenarioDraft, scenari
     engine: { id: r.engine.id, version: r.engine.version, economicModel: r.engine.economicModel, seed: r.seed, runs: r.runs, inputDigest: r.inputDigest },
     factsUsed: facts.filter((x) => !x.key.startsWith("actual.")).map((x) => ({ key: x.key, version: x.version, id: x.id })),
   };
-  const created = await store.createDecision(biz.id, d);
-  return { ok: true, id: created.id };
+  return d;
 }
 
 const Amount = z.number().min(0).max(100_000_000);
@@ -126,5 +143,7 @@ export async function saveCheckIn(store: Store, decisionId: string, form: CheckI
     asOf: f.periodEnd,
   }));
   await store.recordOutcome(biz.id, d.id, { periodStart: d.startsOn, periodEnd: f.periodEnd, weeks, actual }, facts);
+  const cmp = compareOutcome(d, { actual });
+  await logActivity(store, biz.id, { source: "user_provided", detail: { kind: "check_in_recorded", decisionId: d.id, title: d.title, inside: cmp.inside, total: cmp.checks.length } });
   return { ok: true };
 }

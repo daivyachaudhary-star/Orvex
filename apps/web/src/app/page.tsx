@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowUpRight, FlaskConical, Hourglass, LifeBuoy, Sprout } from "lucide-react";
 import { getI18n } from "@/i18n/server";
 import { getStore } from "@/lib/store";
@@ -11,8 +12,10 @@ export default async function Home() {
   const store = getStore();
   const user = await store.getUser();
   const biz = user ? await store.getMyBusiness() : null;
-  const href = !user ? "/login" : biz?.status === "active" ? "/profile" : "/onboarding";
-  const cta = biz?.status === "active" ? t.landing.ctaContinue : t.landing.cta;
+  // An owner with a set-up business starts their day on Today.
+  if (biz?.status === "active") redirect("/today");
+  const href = !user ? "/login" : "/onboarding";
+  const cta = t.landing.cta;
 
   return (
     <div className="grid gap-4">

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Offering, Store } from "../store/types";
+import { logActivity } from "../activity/log";
 
 export const MenuItemSchema = z.object({
   id: z.string().min(1).optional(),
@@ -30,9 +31,23 @@ export async function saveMenu(store: Store, businessId: string, raw: unknown): 
       businessId,
       items.map((i, position) => ({ ...(i.id && known.has(i.id) ? { id: i.id } : {}), name: i.name, unitPrice: i.unitPrice, madeAhead: i.madeAhead, category: i.category, position })),
     );
+    await logMenuChanges(store, businessId, current, menu);
     return { ok: true, menu };
   } catch (e) {
     const msg = e instanceof Error ? e.message : "";
     return { ok: false, error: /duplicate|unique/i.test(msg) ? "duplicate" : "failed" };
+  }
+}
+
+/** Writes what the save changed into the activity log: items added or removed, and each price change. */
+async function logMenuChanges(store: Store, businessId: string, before: Offering[], after: Offering[]) {
+  const byId = new Map(before.map((o) => [o.id, o]));
+  const kept = new Set(after.map((o) => o.id));
+  const added = after.filter((o) => !byId.has(o.id)).map((o) => o.name);
+  const removed = before.filter((o) => !kept.has(o.id)).map((o) => o.name);
+  if (added.length || removed.length) await logActivity(store, businessId, { source: "user_provided", detail: { kind: "menu_saved", added: added.slice(0, 50), removed: removed.slice(0, 50) } });
+  for (const o of after) {
+    const was = byId.get(o.id);
+    if (was && was.unitPrice !== o.unitPrice) await logActivity(store, businessId, { source: "user_provided", detail: { kind: "price_changed", item: o.name, from: was.unitPrice, to: o.unitPrice } });
   }
 }

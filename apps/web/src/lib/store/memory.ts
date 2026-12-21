@@ -1,6 +1,7 @@
 import type { FactInput, StoredFact } from "../facts";
 import { todayIn } from "../sales/day";
 import type { Decision, NewDecision, Outcome } from "../decisions/types";
+import type { ActivityEvent } from "../activity/types";
 import type { AppUser, Business, BusinessStatus, ChatSummary, Location, LocationInput, NewBusiness, Offering, SalesRow, StoredChatMessage, Store } from "./types";
 
 /** Demo mode: one pretend user, data held in server memory. Mirrors the database's versioning rules. */
@@ -14,6 +15,7 @@ interface MemoryDb {
   saleEvents?: Array<{ businessId: string; offeringId: string; at: string; day: string; qty: number }>;
   decisions: Array<Decision & { businessId: string }>;
   chats?: Array<ChatSummary & { businessId: string; messages: StoredChatMessage[] }>;
+  activity?: Array<ActivityEvent & { businessId: string }>;
 }
 
 const g = globalThis as unknown as { __orvexDemoDb?: MemoryDb };
@@ -24,6 +26,7 @@ const offerings = (db.offerings ??= []);
 const salesRows = (db.sales ??= []);
 const saleEvents = (db.saleEvents ??= []);
 const chats = (db.chats ??= []);
+const activity = (db.activity ??= []);
 const copy = <T,>(v: T): T => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
 const nameKey = (n: string) => n.trim().toLowerCase();
 
@@ -41,6 +44,7 @@ export function resetMemoryStore() {
   saleEvents.length = 0;
   db.decisions.length = 0;
   chats.length = 0;
+  activity.length = 0;
 }
 
 export const memoryStore: Store = {
@@ -219,5 +223,16 @@ export const memoryStore: Store = {
   async deleteChat(businessId, chatId) {
     const i = chats.findIndex((x) => x.businessId === businessId && x.id === chatId);
     if (i >= 0) chats.splice(i, 1);
+  },
+  async addActivity(businessId, e) {
+    if (JSON.stringify(e.detail).length > 8000) throw new Error("activity detail too large");
+    activity.push({ id: id(), businessId, kind: e.detail.kind, actor: e.actor ?? "owner", source: e.source, detail: copy(e.detail), createdAt: new Date().toISOString() });
+  },
+  async listActivity(businessId, limit) {
+    return activity
+      .filter((a) => a.businessId === businessId)
+      .slice(-Math.max(0, limit))
+      .reverse()
+      .map(({ businessId: _b, ...a }) => copy(a));
   },
 };
