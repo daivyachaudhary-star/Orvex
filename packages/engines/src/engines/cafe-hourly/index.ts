@@ -1,4 +1,4 @@
-import type { Driver, Engine, EngineResult, RunOptions, Verdict, Warning } from "../../core/engine";
+import type { Driver, Engine, EngineResult, RunOptions, UncertaintySplit, Verdict, Warning } from "../../core/engine";
 import { digest } from "../../core/digest";
 import { isUncertain, type Range } from "../../core/provenance";
 import { createRng, sampleNormal, sampleTriangular } from "../../core/random";
@@ -19,6 +19,7 @@ import {
   type UncertainKey,
   type WeekPlan,
   type WeekTotals,
+  mostLikelyDraw,
 } from "./model";
 import { CafeInputSchema, CafeScenarioSchema, WEEKDAYS, type CafeInput, type CafeScenario } from "./schema";
 
@@ -96,14 +97,6 @@ const METRICS: Array<{ key: keyof WeekTotals; unit: (cur: string) => string; dp?
 
 const HEADLINE: keyof WeekTotals = "operatingProfit";
 
-function mostLikelyDraw(p: ResolvedParams, plan: WeekPlan): Draw {
-  const d = Object.fromEntries(UNCERTAIN_KEYS.map((k) => [k, p.ranges[k].mode])) as Record<UncertainKey, number>;
-  const newHourOwn = new Map<string, number>();
-  for (const [k, nh] of plan.newHours) if (nh.ownEstimate) newHourOwn.set(k, nh.ownEstimate.mode);
-  const price = p.pricing ? { elasticity: p.pricing.elasticity.mode, salesShare: p.pricing.salesShare.mode } : undefined;
-  return { ...d, noise: null, newHourOwn, ...(price ? { price } : {}), ...(p.owner ? { ownerHourValue: p.owner.hourValue.mode } : {}) };
-}
-
 function randomDraw(rng: () => number, serviceRng: () => number, ownerRng: () => number, p: ResolvedParams, plan: WeekPlan): Draw {
   const service = SERVICE_KEYS as readonly string[];
   const d = Object.fromEntries(
@@ -139,7 +132,7 @@ function drivers(plan: WeekPlan, p: ResolvedParams, compare: boolean, cur: strin
     const atHigh = headline({ ...base, [k]: r.high });
     const swing = Math.abs(atHigh - atLow);
     if (swing < 0.005) continue;
-    out.push({ key: k, label: meta.get(k) ?? k, atLow: r2(atLow), atHigh: r2(atHigh), swing: r2(swing), unit: `${cur}/week` });
+    out.push({ key: k, label: meta.get(k) ?? k, atLow: r2(atLow), atHigh: r2(atHigh), swing: r2(swing), unit: `${cur}/week`, range: r });
   }
   if (p.pricing && base.price) {
     const pr = p.pricing;
@@ -153,10 +146,33 @@ function drivers(plan: WeekPlan, p: ResolvedParams, compare: boolean, cur: strin
       const atHigh = headline(at(r.high));
       const swing = Math.abs(atHigh - atLow);
       if (swing < 0.005) continue;
-      out.push({ key, label: meta.get(key) ?? key, atLow: r2(atLow), atHigh: r2(atHigh), swing: r2(swing), unit: `${cur}/week` });
+      out.push({ key, label: meta.get(key) ?? key, atLow: r2(atLow), atHigh: r2(atHigh), swing: r2(swing), unit: `${cur}/week`, range: r });
     }
   }
   return out.sort((a, b) => b.swing - a.swing);
+}
+
+/** Variance of a triangular distribution. */
+const triVar = (r: Range) => (r.low ** 2 + r.mode ** 2 + r.high ** 2 - r.low * r.mode - r.low * r.high - r.mode * r.high) / 18;
+
+/**
+ * Adds each driver's approximate share of the headline's simulated variance, linearised around the
+ * most-likely values. Shares are scaled down together if their sum passes 1 (strong interactions).
+ */
+export function splitUncertainty(list: Driver[], headlineSeries: number[]): { drivers: Driver[]; split: UncertaintySplit } {
+  const n = headlineSeries.length;
+  const mean = headlineSeries.reduce((a, b) => a + b, 0) / n;
+  const total = headlineSeries.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, n - 1);
+  if (!(total > 1e-9)) return { drivers: list.map((d) => ({ ...d, uncertaintyShare: 0 })), split: { otherShare: 0, method: "linear_variance_approximation" } };
+  const raw = list.map((d) => {
+    if (!d.range || d.range.high <= d.range.low) return 0;
+    const slope = (d.atHigh - d.atLow) / (d.range.high - d.range.low);
+    return (slope * slope * triVar(d.range)) / total;
+  });
+  const sum = raw.reduce((a, b) => a + b, 0);
+  const k = sum > 1 ? 1 / sum : 1;
+  const drivers = list.map((d, i) => ({ ...d, uncertaintyShare: Math.round(raw[i]! * k * 1000) / 1000 }));
+  return { drivers, split: { otherShare: Math.round(Math.max(0, 1 - sum * k) * 1000) / 1000, method: "linear_variance_approximation" } };
 }
 
 function verdictFor(d: SimulatedDelta, hasChanges: boolean, threshold: number): Verdict {
@@ -253,6 +269,8 @@ export function simulateCafe(rawInput: unknown, rawScenario: unknown, options: R
     });
   }
 
+  const split = splitUncertainty(drivers(plan, p, hasChanges, cur), hasChanges ? series.delta[HEADLINE] : series.baseline[HEADLINE]);
+
   return {
     source: "simulated",
     engine: { id: ENGINE_ID, version: ENGINE_VERSION, economicModel: "capacity_service" },
@@ -265,7 +283,8 @@ export function simulateCafe(rawInput: unknown, rawScenario: unknown, options: R
     scenario: pack("scenario"),
     delta,
     verdict,
-    drivers: drivers(plan, p, hasChanges, cur),
+    drivers: split.drivers,
+    uncertainty: split.split,
     assumptionsUsed: p.assumptions,
     warnings,
     detail: {
@@ -421,3 +440,4 @@ export * from "./schema";
 export { DEFAULTS } from "./model";
 export type { HourRow, WeekTotals } from "./model";
 export { priceFactors, longWaitShare } from "./model";
+export * from "./analysis";

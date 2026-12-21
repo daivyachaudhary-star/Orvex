@@ -90,7 +90,7 @@ export function FactEditor({
     });
 
   const unit =
-    kind === "money" ? `${currency}${factKey === "staff_hourly_cost" || factKey === "running_cost_per_open_hour" ? ` ${t.common.perHour}` : factKey.endsWith("monthly") || factKey.startsWith("revenue") ? ` ${t.common.perMonth}` : ""}` : kind === "percent" ? "%" : "";
+    kind === "money" || kind === "money0" ? `${currency}${factKey === "staff_hourly_cost" || factKey === "running_cost_per_open_hour" ? ` ${t.common.perHour}` : factKey.endsWith("monthly") || factKey.startsWith("revenue") ? ` ${t.common.perMonth}` : ""}` : kind === "percent" ? "%" : "";
 
   return (
     <Card className="mx-auto mt-4 max-w-2xl">

@@ -12,6 +12,8 @@ import { ResultHero } from "./result-hero";
 import { SourceBadge } from "@/components/ui/source-badge";
 import { cn } from "@/lib/cn";
 import { ASSUMPTION_FACT } from "@/lib/profile/editable";
+import { ExplainBody } from "@/components/explain-figure";
+import { Fragment, useState } from "react";
 
 type Ok = Extract<RunResult, { ok: true }>;
 
@@ -40,6 +42,8 @@ export function Results({ t, lang, currency, name, res, sample = false }: { t: D
   const s = t.simulate.result;
   const f = makeFmt(lang, currency);
   const d = r.delta.operatingProfit!;
+  const [explainOpen, setExplainOpen] = useState<string | null>(null);
+  const X = t.risks.explain;
 
   return (
     <div className="grid gap-4 fade-up">
@@ -64,7 +68,7 @@ export function Results({ t, lang, currency, name, res, sample = false }: { t: D
       <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
         <Card>
           <h3 className="text-[15px] font-extrabold">{s.compareTitle}</h3>
-          <p className="mb-3 text-[12.5px] text-muted-foreground">{s.compareHelp}</p>
+          <p className="mb-3 text-[12.5px] text-muted-foreground">{s.compareHelp} {X.help}</p>
           <div className="-mx-1 overflow-x-auto">
             <table className="w-full min-w-[520px] text-left text-[13.5px]">
               <thead>
@@ -83,13 +87,50 @@ export function Results({ t, lang, currency, name, res, sample = false }: { t: D
                   if (!b || !sc || !dl) return null;
                   if (OWNER_METRICS.has(m.key) && !r.detail.owner) return null;
                   const tone = toneFor(dl.p50, m.good, m.kind === "money" ? 0.5 : m.kind === "share" ? 0.0005 : 0.5);
+                  const today = res.explain?.baseline[m.key as keyof typeof res.explain.baseline];
+                  const changed = res.explain?.scenario?.[m.key as keyof typeof res.explain.baseline];
+                  const isOpen = explainOpen === m.key;
                   return (
-                    <tr key={m.key} className={m.key === "operatingProfit" ? "font-bold" : ""}>
-                      <td className="px-1 py-2.5 font-semibold">{s.metrics[m.key]}</td>
-                      <RangeCell r={b} fmt={(n) => f.byKind(m.kind, n)} />
-                      <RangeCell r={sc} fmt={(n) => f.byKind(m.kind, n)} />
-                      <RangeCell r={dl} fmt={(n) => f.byKind(m.kind, n, true)} className={tone} />
-                    </tr>
+                    <Fragment key={m.key}>
+                      <tr className={m.key === "operatingProfit" ? "font-bold" : ""}>
+                        <td className="px-1 py-2.5 font-semibold">
+                          {today ? (
+                            <button
+                              type="button"
+                              aria-expanded={isOpen}
+                              onClick={() => setExplainOpen(isOpen ? null : m.key)}
+                              title={X.open}
+                              className="text-left underline decoration-dotted underline-offset-[3px] hover:text-accent-ink"
+                            >
+                              {s.metrics[m.key]}
+                            </button>
+                          ) : (
+                            s.metrics[m.key]
+                          )}
+                        </td>
+                        <RangeCell r={b} fmt={(n) => f.byKind(m.kind, n)} />
+                        <RangeCell r={sc} fmt={(n) => f.byKind(m.kind, n)} />
+                        <RangeCell r={dl} fmt={(n) => f.byKind(m.kind, n, true)} className={tone} />
+                      </tr>
+                      {isOpen && today && (
+                        <tr>
+                          <td colSpan={4} className="px-1 pb-3">
+                            <div className={cn("grid gap-3 rounded-[14px] bg-muted/70 p-3", changed && "md:grid-cols-2")}>
+                              <div>
+                                <div className="mb-1 text-[12px] font-extrabold">{s.colToday}</div>
+                                <ExplainBody t={t} f={f} figure={today} bases={res.bases} p50={b.p50} />
+                              </div>
+                              {changed && (
+                                <div>
+                                  <div className="mb-1 text-[12px] font-extrabold">{s.colScenario}</div>
+                                  <ExplainBody t={t} f={f} figure={changed} bases={res.bases} p50={sc.p50} />
+                                </div>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   );
                 })}
               </tbody>
@@ -242,10 +283,16 @@ function DriversCard({ t, r, f }: { t: Dict; r: Ok; f: Fmt }) {
               </div>
               <div className="text-[12px] tabular-nums text-muted-foreground">
                 {fill(s.driverLowHigh, { low: f.money(d.atLow, true), high: f.money(d.atHigh, true) })}
+                {d.uncertaintyShare !== undefined && d.uncertaintyShare >= 0.005 && (
+                  <span className="font-bold text-foreground"> · {fill(t.risks.uncertainty.share, { p: f.pct(d.uncertaintyShare) })}</span>
+                )}
               </div>
             </li>
           ))}
         </ol>
+      )}
+      {r.result.uncertainty && r.result.uncertainty.otherShare >= 0.005 && (
+        <p className="mt-3 text-[12px] text-muted-foreground">{fill(t.risks.uncertainty.other, { p: f.pct(r.result.uncertainty.otherShare) })}</p>
       )}
     </Card>
   );

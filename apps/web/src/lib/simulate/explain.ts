@@ -3,7 +3,7 @@
  * Anything not recognised is shown as stored, so nothing is ever hidden.
  */
 import { cafeHourly, type Warning } from "@platform/engines";
-import { NET_SPEND_BASIS_RE, OWN_DEMAND_BASIS, PRICE_TEST_BASIS_RE, WEEKLY_FIXED_BASIS, basisCode } from "../onboarding/cafe";
+import { NET_SPEND_BASIS_RE, OWN_DEMAND_BASIS, PRICE_TEST_BASIS_RE, RENT_PLUS_OTHER_BASIS, WEEKLY_FIXED_BASIS, basisCode } from "../onboarding/cafe";
 
 export type BasisCode =
   | "placeholder"
@@ -12,6 +12,7 @@ export type BasisCode =
   | "dayShape"
   | "demandOwn"
   | "fixedWeekly"
+  | "rentPlusOther"
   | "spendNetAssumedVat"
   | "spendNetOwnVat"
   | "foodCostShare"
@@ -51,6 +52,7 @@ export function explainBasis(basis: string | undefined): { code: BasisCode; valu
   if (onboarding) return { code: onboarding, values: {} };
   if (basis === OWN_DEMAND_BASIS) return { code: "demandOwn", values: {} };
   if (basis === WEEKLY_FIXED_BASIS) return { code: "fixedWeekly", values: {} };
+  if (basis === RENT_PLUS_OTHER_BASIS) return { code: "rentPlusOther", values: {} };
   const spend = NET_SPEND_BASIS_RE.exec(basis);
   if (spend) return { code: spend[2] === "assumed" ? "spendNetAssumedVat" : "spendNetOwnVat", values: { vat: spend[1]! } };
   const test = PRICE_TEST_BASIS_RE.exec(basis);

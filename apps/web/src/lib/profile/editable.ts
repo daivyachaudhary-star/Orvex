@@ -11,7 +11,8 @@ import type { FactInput } from "../facts";
 const K = CAFE_FACT_KEYS;
 
 /** How a fact is edited. "pair" = weekday and weekend values. */
-export type EditKind = "hours" | "pair" | "pairInt" | "money" | "percent" | "number" | "priceTest";
+/** money0: money where 0 is a real answer (no rent, no cash). */
+export type EditKind = "hours" | "pair" | "pairInt" | "money" | "money0" | "percent" | "number" | "priceTest";
 
 export interface EditableFact {
   key: string;
@@ -52,12 +53,19 @@ export const EDITABLE: EditableFact[] = [
   { key: K.slowServiceLoss, kind: "percent", unit: "share", schema: Percent(0, 100) },
   { key: K.priceTest, kind: "priceTest", unit: "share change", schema: PriceTest },
   { key: K.ownerHourValue, kind: "money", unit: "CUR/hour", schema: z.number().min(0).max(1_000) },
+  // Survival numbers: never defaulted. Rent and other fixed costs together replace the single fixed-costs figure.
+  { key: K.rentMonthly, kind: "money0", unit: "CUR/month", schema: z.number().min(0).max(10_000_000) },
+  { key: K.otherFixedMonthly, kind: "money0", unit: "CUR/month", schema: z.number().min(0).max(10_000_000) },
+  { key: K.cashReserves, kind: "money0", unit: "CUR", schema: z.number().min(0).max(100_000_000) },
 ];
 
 export const findEditable = (key: string) => EDITABLE.find((e) => e.key === key);
 
 /** Optional facts the profile offers to add when they are missing. */
 export const OPTIONAL_KEYS: string[] = [
+  K.rentMonthly,
+  K.otherFixedMonthly,
+  K.cashReserves,
   K.revenueMonthlyGross,
   K.coversPerStaffHour,
   K.waitPatienceMinutes,
@@ -76,6 +84,9 @@ export const ASSUMPTION_FACT: Record<string, string> = {
   foodCostShare: K.foodCostShare,
   staffHourlyCost: K.staffHourlyCost,
   fixedCostsWeekly: K.fixedCostsMonthly,
+  rentMonthly: K.rentMonthly,
+  otherFixedMonthly: K.otherFixedMonthly,
+  cashReserves: K.cashReserves,
   coversPerStaffHour: K.coversPerStaffHour,
   runningCostPerOpenHour: K.runningCostPerOpenHour,
   waitPatienceMinutes: K.waitPatienceMinutes,

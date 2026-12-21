@@ -623,3 +623,13 @@ const round1 = (x: number) => Math.round(x * 10) / 10;
 const round2 = (x: number) => Math.round(x * 100) / 100;
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
+
+/** Every uncertain assumption at its most-likely value, no week-to-week noise. */
+export function mostLikelyDraw(p: ResolvedParams, plan: WeekPlan): Draw {
+  const d = Object.fromEntries(UNCERTAIN_KEYS.map((k) => [k, p.ranges[k].mode])) as Record<UncertainKey, number>;
+  const newHourOwn = new Map<string, number>();
+  for (const [k, nh] of plan.newHours) if (nh.ownEstimate) newHourOwn.set(k, nh.ownEstimate.mode);
+  const price = p.pricing ? { elasticity: p.pricing.elasticity.mode, salesShare: p.pricing.salesShare.mode } : undefined;
+  return { ...d, noise: null, newHourOwn, ...(price ? { price } : {}), ...(p.owner ? { ownerHourValue: p.owner.hourValue.mode } : {}) };
+}
+

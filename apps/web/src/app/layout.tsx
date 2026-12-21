@@ -72,6 +72,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 { key: "menu", href: "/menu", label: t.common.navMenu, hint: t.common.side.menu },
                 { key: "simulate", href: "/simulate", label: t.simulate.navLink, hint: t.common.side.simulate },
                 { key: "decisions", href: "/decisions", label: t.decisions.navLink, hint: t.common.side.decisions },
+                { key: "risks", href: "/risks", label: t.risks.navLink, hint: t.risks.side },
                 { key: "chronos", href: "/chronos", label: t.chronos.navLink, hint: t.common.side.chronos },
                 { key: "activity", href: "/activity", label: t.activity.navLink, hint: t.common.side.activity },
               ]}

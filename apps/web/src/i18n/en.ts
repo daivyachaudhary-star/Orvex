@@ -1,3 +1,4 @@
+import { risksEn } from "./risks/en";
 /**
  * English: the source language. Every other language must have the same keys (TypeScript checks it).
  * {name} placeholders are filled by `fill()`.
@@ -499,6 +500,7 @@ export const en = {
       dayShape: "A typical café day with morning and lunch peaks. Hourly till data would replace it.",
       demandOwn: "Your daily customers, spread over the day with a typical café pattern (assumed).",
       fixedWeekly: "Your monthly figure × 12 ÷ 52.",
+      rentPlusOther: "Your rent plus your other fixed costs, × 12 ÷ 52.",
       spendNetAssumedVat: "Your average spend minus VAT at {vat}% (VAT rate assumed).",
       spendNetOwnVat: "Your average spend minus VAT at {vat}%.",
       foodCostShare: "Typical café share. A guess until your own or your accounts' number replaces it.",
@@ -572,6 +574,15 @@ export const en = {
         title: "What is an hour of your own time worth to you?",
         help: "In your currency, per hour. Not money you pay: what you'd give up for an hour off (rest, family, other work, or working on the business instead of in it). We use it to weigh the hours a change gives back against what they cost.",
       },
+      rent_monthly: { title: "What is your rent per month?", help: "Part of your fixed costs. With your other fixed costs it lets us test a rent rise. We never guess it." },
+      other_fixed_costs_monthly: {
+        title: "What are your fixed costs other than rent, per month?",
+        help: "Utilities, insurance, loan payments, subscriptions. Once both this and your rent are in, the two replace the single fixed-costs number.",
+      },
+      cash_reserves: {
+        title: "How much cash could the business use today?",
+        help: "Bank balance plus any overdraft you'd really use. Only for the survival check: how many months a bad stretch could be covered. We never guess it.",
+      },
       price_test: {
         title: "What happened when you tested a price?",
         help: "Enter the price change you tried and how sales of those items changed, compared with the weeks before. We turn it into how strongly your customers react.",
@@ -604,6 +615,9 @@ export const en = {
       slow_service_loss: "Customers lost to long waits",
       price_test: "Your price test",
       owner_hour_value: "What an hour of your time is worth",
+      rent_monthly: "Rent per month",
+      other_fixed_costs_monthly: "Other fixed costs per month",
+      cash_reserves: "Cash you could use",
     } as Record<string, string>,
     format: {
       weekdays: "Mon–Fri",
@@ -1311,6 +1325,7 @@ export const en = {
       plus5Run: "Whole menu 5% dearer",
     },
   },
+  risks: risksEn,
   legal: {
     terms: "Terms of Service",
     privacy: "Privacy Policy",

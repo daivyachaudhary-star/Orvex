@@ -52,6 +52,12 @@ export const CafeAnswersSchema = z.object({
   staffHourlyCost: z.number().positive().max(200).nullable(),
   fixedCostsMonthly: Money.nullable(),
   foodCostPercent: z.number().min(1).max(90).nullable(),
+  /**
+   * Survival numbers. No default for either: a made-up cash balance or rent would make a runway look
+   * real when it isn't. Absent or null = the owner didn't say; the survival check asks for them.
+   */
+  rentMonthly: z.number().min(0).max(10_000_000).nullable().optional(),
+  cashReserves: z.number().min(0).max(100_000_000).nullable().optional(),
   goals: z.array(z.enum(GOAL_KINDS)).max(GOAL_KINDS.length),
   /** Optional product list; becomes the menu used by sales tracking. */
   menu: MenuSchema.optional(),
@@ -159,7 +165,16 @@ export const CAFE_FACT_KEYS = {
   priceTest: "price_test",
   /** What one hour of the owner's own time is worth to them, in the business currency. Not cash. */
   ownerHourValue: "owner_hour_value",
+  /** Rent per month: part of the fixed costs. Never defaulted. */
+  rentMonthly: "rent_monthly",
+  /** Fixed costs other than rent, per month. With rent, the two replace fixed_costs_monthly. Never defaulted. */
+  otherFixedMonthly: "other_fixed_costs_monthly",
+  /** Money the business can fall back on today (bank, overdraft the owner counts on). Never defaulted. */
+  cashReserves: "cash_reserves",
 } as const;
+
+/** Facts that are never given a default: missing until the owner enters them. */
+export const NEVER_DEFAULTED = [CAFE_FACT_KEYS.rentMonthly, CAFE_FACT_KEYS.otherFixedMonthly, CAFE_FACT_KEYS.cashReserves] as const;
 
 /** How much wider than the point estimate a two-week price test is treated: ±50%. [I'm guessing] on the width. */
 export const PRICE_TEST_SPREAD = 0.5;
@@ -199,6 +214,11 @@ export function buildCafeFacts(answers: CafeAnswers, today: string): FactInput[]
   add(K.staffHourlyCost, `${d.currency}/staff-hour`, answers.staffHourlyCost, d.staffHourlyCost);
   add(K.fixedCostsMonthly, `${d.currency}/month`, answers.fixedCostsMonthly, d.fixedCostsMonthly);
   add(K.foodCostShare, "share", answers.foodCostPercent === null ? null : answers.foodCostPercent / 100, d.foodCostShare);
+  // Survival numbers: stored only when the owner gave them.
+  if (answers.rentMonthly != null)
+    facts.push({ key: K.rentMonthly, unit: `${d.currency}/month`, value: answers.rentMonthly, source: "user_provided", asOf: today });
+  if (answers.cashReserves != null)
+    facts.push({ key: K.cashReserves, unit: d.currency, value: answers.cashReserves, source: "user_provided", asOf: today });
   facts.push({ key: K.dayShape, unit: "relative weight by hour", value: DEFAULT_DAY_SHAPE, source: "default", basis: SHAPE_BASIS });
   return facts;
 }
@@ -229,9 +249,48 @@ export function revenueCrossCheck(answers: CafeAnswers): { implied: number; give
 
 // ------------------------------------------------------------------ facts → engine input
 
+/**
+ * Weekly fixed costs for the engine. When the owner has given both rent and other fixed costs, those two
+ * replace the single fixed-costs figure; otherwise the single figure is used (rent alone doesn't change it).
+ */
+function fixedWeekly(byKey: Map<string, FactInput>, fixedF: FactInput): { value: number; source: "verified" | "user_provided" | "default"; basis?: string; asOf?: string } {
+  const rent = byKey.get(CAFE_FACT_KEYS.rentMonthly);
+  const other = byKey.get(CAFE_FACT_KEYS.otherFixedMonthly);
+  if (rent && other) {
+    const asOf = [rent.asOf, other.asOf].filter(Boolean).sort().at(-1);
+    return {
+      value: (((rent.value as number) + (other.value as number)) * 12) / 52,
+      source: rent.source === "verified" && other.source === "verified" ? "verified" : "user_provided",
+      basis: RENT_PLUS_OTHER_BASIS,
+      ...(asOf ? { asOf } : {}),
+    };
+  }
+  return { ...prov(fixedF, WEEKLY_FIXED_BASIS), value: ((fixedF.value as number) * 12) / 52 };
+}
+
+/** The survival numbers the owner has given, or null for each one they haven't. Never filled in by us. */
+export function survivalFacts(facts: FactInput[]): { rentMonthly: number | null; otherFixedMonthly: number | null; cashReserves: number | null; fixedMonthly: number | null; fixedFrom: "rent_plus_other" | "fixed" | null } {
+  const byKey = indexFacts(facts);
+  const n = (k: string) => {
+    const v = byKey.get(k)?.value;
+    return typeof v === "number" ? v : null;
+  };
+  const rent = n(CAFE_FACT_KEYS.rentMonthly);
+  const other = n(CAFE_FACT_KEYS.otherFixedMonthly);
+  const fixed = n(CAFE_FACT_KEYS.fixedCostsMonthly);
+  return {
+    rentMonthly: rent,
+    otherFixedMonthly: other,
+    cashReserves: n(CAFE_FACT_KEYS.cashReserves),
+    fixedMonthly: rent !== null && other !== null ? rent + other : fixed,
+    fixedFrom: rent !== null && other !== null ? "rent_plus_other" : fixed !== null ? "fixed" : null,
+  };
+}
+
 /** Basis texts added when owner answers are converted for the engine. Exported so screens can translate them. */
 export const OWN_DEMAND_BASIS = "Your daily customers, spread over the day with a typical café pattern (assumed).";
 export const WEEKLY_FIXED_BASIS = "Your monthly figure × 12 ÷ 52.";
+export const RENT_PLUS_OTHER_BASIS = "Your rent plus your other fixed costs, × 12 ÷ 52.";
 export const netSpendBasis = (vatPercent: number, vatAssumed: boolean) =>
   `Your average spend minus VAT at ${vatPercent}% (${vatAssumed ? "assumed" : "yours"}).`;
 export const NET_SPEND_BASIS_RE = /^Your average spend minus VAT at ([\d.]+)% \((assumed|yours)\)\.$/;
@@ -336,7 +395,7 @@ export function cafeFactsToEngineInput(
     },
     foodCostShare: { ...prov(foodF), value: foodF.value as MaybeRange },
     staffHourlyCost: { ...prov(wageF), value: wageF.value as number },
-    fixedCostsWeekly: { ...prov(fixedF, WEEKLY_FIXED_BASIS), value: ((fixedF.value as number) * 12) / 52 },
+    fixedCostsWeekly: fixedWeekly(byKey, fixedF),
     assumptions: {},
   };
 
