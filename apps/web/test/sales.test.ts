@@ -27,7 +27,7 @@ describe("menu", () => {
   it("is saved from sign-up, and sign-up works without one", async () => {
     const biz = await cafe([
       { name: "Latte", unitPrice: 3.9, madeAhead: false, category: "drink" },
-      { name: "Kaneelisai", unitPrice: null, madeAhead: true, category: "food" },
+      { name: "Kaneelisai", unitPrice: 3.2, unitCost: 0.9, madeAhead: true, category: "food" },
     ]);
     expect((await memoryStore.offerings(biz.id)).map((o) => o.name)).toEqual(["Latte", "Kaneelisai"]);
     resetMemoryStore();
@@ -46,8 +46,18 @@ describe("menu", () => {
 
   it("refuses duplicate names and bad prices", async () => {
     const biz = await cafe();
-    expect(await saveMenu(memoryStore, biz.id, [{ name: "Tea", unitPrice: null, madeAhead: false, category: null }, { name: " tea ", unitPrice: null, madeAhead: false, category: null }])).toEqual({ ok: false, error: "duplicate" });
+    expect(await saveMenu(memoryStore, biz.id, [{ name: "Tea", unitPrice: 2.5, madeAhead: false, category: null }, { name: " tea ", unitPrice: 2.5, madeAhead: false, category: null }])).toEqual({ ok: false, error: "duplicate" });
     expect(await saveMenu(memoryStore, biz.id, [{ name: "Tea", unitPrice: -1, madeAhead: false, category: null }])).toEqual({ ok: false, error: "invalid" });
+  });
+
+  it("requires a price on every item and keeps an optional ingredient cost", async () => {
+    const biz = await cafe();
+    expect(await saveMenu(memoryStore, biz.id, [{ name: "Tea", unitPrice: null, madeAhead: false, category: null }])).toEqual({ ok: false, error: "invalid" });
+    expect(await saveMenu(memoryStore, biz.id, [{ name: "Tea", madeAhead: false, category: null }])).toEqual({ ok: false, error: "invalid" });
+    expect(await saveMenu(memoryStore, biz.id, [{ name: "Tea", unitPrice: 0, madeAhead: false, category: null }])).toEqual({ ok: false, error: "invalid" });
+    expect(await saveMenu(memoryStore, biz.id, [{ name: "Tea", unitPrice: 2.5, unitCost: -1, madeAhead: false, category: null }])).toEqual({ ok: false, error: "invalid" });
+    const res = await saveMenu(memoryStore, biz.id, [{ name: "Tea", unitPrice: 2.5, unitCost: 0.3, madeAhead: false, category: null }, { name: "Bun", unitPrice: 3, madeAhead: true, category: null }]);
+    expect(res.ok && res.menu.map((o) => [o.name, o.unitPrice, o.unitCost])).toEqual([["Tea", 2.5, 0.3], ["Bun", 3, null]]);
   });
 });
 

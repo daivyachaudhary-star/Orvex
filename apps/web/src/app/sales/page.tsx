@@ -8,7 +8,7 @@ import { getStore } from "@/lib/store";
 import { isDemoMode } from "@/lib/supabase/config";
 import { makeFormatter } from "@/lib/format";
 import { computeInsights, loadSalesSetup } from "@/lib/sales/insights";
-import { buildBoard, MIN_PERF_DAYS, RECENT_DAYS, type NoteKind } from "@/lib/sales/board";
+import { buildBoard, costBasis, itemMargin, MIN_PERF_DAYS, RECENT_DAYS, type NoteKind } from "@/lib/sales/board";
 import { addDays, isDay, weekdayOf } from "@/lib/sales/day";
 import { dayLabel, formatDay } from "@/lib/sales/labels";
 import { getEntryMode } from "@/lib/sales/mode";
@@ -38,7 +38,14 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const tomorrow = addDays(s.today, 1);
   const forDay = isDay(sp.for) && sp.for > s.today && sp.for <= addDays(s.today, 7) ? sp.for : tomorrow;
-  const [mode, { insights, fromTill, rows }] = await Promise.all([getEntryMode(store, s.business.id), computeInsights(store, s.business, s.menu, s.today, forDay)]);
+  const [mode, { insights, fromTill, rows }, facts] = await Promise.all([
+    getEntryMode(store, s.business.id),
+    computeInsights(store, s.business, s.menu, s.today, forDay),
+    store.currentFacts(s.business.id),
+  ]);
+  const basis = costBasis(facts);
+  const unpriced = s.menu.filter((o) => o.unitPrice == null || o.unitPrice <= 0);
+  const estimated = s.menu.some((o) => itemMargin(o, basis)?.costFrom === "estimate");
   const ins = t.sales.insights;
   const b = t.sales.board;
   const fmt = makeFormatter(t, lang, s.business.currency);
@@ -102,6 +109,13 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
       {isDay(sp.saved) && <p role="status" className="rounded-[12px] bg-[var(--src-verified-bg)] px-4 py-3 text-[14px] font-bold text-[var(--src-verified)]">{fill(t.sales.entry.saved, { day: dayLabel(t, lang, sp.saved, s.today) })}</p>}
       {sp.sample && <p className="rounded-[12px] bg-[var(--src-default-bg)] px-4 py-3 text-[14px] font-bold text-[var(--src-default)]">{ins.sampleNote}</p>}
       {noMenu && <p className="rounded-[12px] bg-[var(--src-default-bg)] px-4 py-3 text-[14px] font-bold text-[var(--src-default)]">{t.sales.noMenu}</p>}
+      {unpriced.length > 0 && (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[12px] bg-[var(--src-default-bg)] px-4 py-3 text-[14px] font-bold text-[var(--src-default)]">
+          <AlertTriangle className="h-4 w-4" aria-hidden />
+          <span className="min-w-0 flex-1">{fill(b.unpriced, { names: unpriced.map((o) => o.name).join(", ") })}</span>
+          <Link href="/menu" className="underline underline-offset-2">{b.unpricedFix}</Link>
+        </p>
+      )}
       {isDemoMode() && insights.daysRecorded === 0 && (
         <Card className="py-4 sm:py-4">
           <form action={loadSampleAction} className="flex flex-wrap items-center justify-between gap-3">
@@ -301,7 +315,9 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
           ) : (
             <ul className="grid divide-y divide-border">
               {insights.products.map((p) => {
-                const made = s.menu.find((o) => o.id === p.productId)?.madeAhead;
+                const item = s.menu.find((o) => o.id === p.productId);
+                const made = item?.madeAhead;
+                const m = item ? itemMargin(item, basis) : null;
                 return (
                   <li key={p.productId} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
                     <span className="min-w-0 flex-1">
@@ -309,6 +325,13 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
                       <span className="block text-[12px] text-muted-foreground">
                         {fill(ins.perDay, { n: fmt.num(p.avgSoldPerDay, 1) })}
                         {made && p.sellThrough !== null && <> · {ins.colSoldOut}: {fill(ins.soldOutDays, { n: p.soldOutDays })}</>}
+                      </span>
+                      <span className="block text-[12px] font-semibold">
+                        {m ? (
+                          <>{fill(b.profitEach, { n: fmt.money(m.profit) })}{m.costFrom === "estimate" && <span className="font-normal text-muted-foreground"> · {b.costEstimated}</span>}</>
+                        ) : (
+                          <span className="text-[var(--src-default)]">{b.profitNoPrice}</span>
+                        )}
                       </span>
                     </span>
                     {made ? (
@@ -320,6 +343,12 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
                 );
               })}
             </ul>
+          )}
+          {!noMenu && basis && (
+            <p className="mt-3 text-[12px] text-muted-foreground">
+              {b.profitNote}{" "}
+              {estimated && fill(basis.ownShare ? b.estimateOwn : b.estimateTypical, { pct: fmt.num(basis.foodCostShare * 100) })}
+            </p>
           )}
           {insights.totals.wasteRate !== null && <p className="mt-3 text-[13.5px] font-semibold">{fill(ins.wasteTotal, { pct: pct(insights.totals.wasteRate), n: fmt.num(insights.totals.unsold ?? 0) })}</p>}
         </Card>

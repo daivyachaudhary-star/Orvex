@@ -194,3 +194,46 @@ export function buildBoard(menu: Offering[], rows: SalesRow[], today: string, in
     chartAvg: rec.length ? rec.reduce((a, d) => a + d.units, 0) / rec.length : null,
   };
 }
+
+/** The food cost share and VAT rate used to estimate an item's profit when its ingredient cost is missing. */
+export interface CostBasis {
+  /** Food and drink cost as a share of sales without VAT, e.g. 0.32. */
+  foodCostShare: number;
+  /** True when the owner gave the share; false when it is the regional default. */
+  ownShare: boolean;
+  vatRate: number;
+}
+
+/** A fact's value as one number: a plain number, or the likely value of a low/likely/high range. */
+const one = (v: unknown): number | null =>
+  typeof v === "number" ? v : v && typeof v === "object" && typeof (v as { mode?: unknown }).mode === "number" ? (v as { mode: number }).mode : null;
+
+export function costBasis(facts: Array<{ key: string; value: unknown; source: string }>): CostBasis | null {
+  const food = facts.find((f) => f.key === "food_cost_share");
+  const vat = facts.find((f) => f.key === "vat_rate");
+  const share = one(food?.value);
+  const rate = one(vat?.value);
+  if (share === null || rate === null) return null;
+  return { foodCostShare: share, ownShare: food!.source === "user_provided" || food!.source === "verified", vatRate: rate };
+}
+
+export interface ItemMargin {
+  /** Price without VAT minus the ingredient cost of one. */
+  profit: number;
+  cost: number;
+  /** owner: the cost the owner typed in; estimate: price × food cost share. */
+  costFrom: "owner" | "estimate";
+}
+
+/** Profit on one item. Null without a price, or without a cost and no basis to estimate it from. */
+export function itemMargin(item: { unitPrice: number | null; unitCost: number | null }, basis: CostBasis | null): ItemMargin | null {
+  if (item.unitPrice == null || item.unitPrice <= 0) return null;
+  const vat = basis?.vatRate ?? null;
+  if (vat === null) return null;
+  const net = item.unitPrice / (1 + vat);
+  if (item.unitCost != null) return { profit: round2(net - item.unitCost), cost: item.unitCost, costFrom: "owner" };
+  const cost = net * basis!.foodCostShare;
+  return { profit: round2(net - cost), cost: round2(cost), costFrom: "estimate" };
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;

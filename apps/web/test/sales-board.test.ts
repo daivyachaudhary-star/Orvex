@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { sales } from "@platform/engines";
-import { buildBoard } from "../src/lib/sales/board";
+import { buildBoard, costBasis, itemMargin } from "../src/lib/sales/board";
 import { toEngine } from "../src/lib/sales/insights";
 import { addDays } from "../src/lib/sales/day";
 import type { Offering, SalesRow } from "../src/lib/store/types";
 
 const menu: Offering[] = [
-  { id: "bun", name: "Bun", category: null, unitPrice: 3, madeAhead: true, position: 0 },
-  { id: "latte", name: "Latte", category: null, unitPrice: null, madeAhead: false, position: 1 },
+  { id: "bun", name: "Bun", category: null, unitPrice: 3, madeAhead: true, position: 0, unitCost: null },
+  { id: "latte", name: "Latte", category: null, unitPrice: null, madeAhead: false, position: 1, unitCost: null },
 ];
 const today = "2026-12-21"; // a Monday
 const row = (day: string, offeringId: string, sold: number, unsold: number | null = null): SalesRow => ({ day, offeringId, sold, unsold, origin: "manual", source: "user_provided" });
@@ -78,5 +78,21 @@ describe("sales dashboard weeks", () => {
     expect(b.chart.at(-2)!.recorded).toBe(false);
     const few = board(rows.filter((r) => r.day > addDays(today, -14)));
     expect(few.performance).toBeNull();
+  });
+});
+
+describe("profit per item", () => {
+  const basis = costBasis([
+    { key: "food_cost_share", value: { low: 0.28, mode: 0.32, high: 0.38 }, source: "default" },
+    { key: "vat_rate", value: 0.24, source: "default" },
+  ])!;
+  it("reads the food cost share and VAT from the profile", () => {
+    expect(basis).toEqual({ foodCostShare: 0.32, ownShare: false, vatRate: 0.24 });
+    expect(costBasis([{ key: "food_cost_share", value: 0.3, source: "user_provided" }, { key: "vat_rate", value: 0.24, source: "default" }])!.ownShare).toBe(true);
+  });
+  it("uses the owner's ingredient cost, else estimates it, and needs a price", () => {
+    expect(itemMargin({ unitPrice: 3.1, unitCost: 0.5 }, basis)).toEqual({ profit: 2, cost: 0.5, costFrom: "owner" });
+    expect(itemMargin({ unitPrice: 3.1, unitCost: null }, basis)).toEqual({ profit: 1.7, cost: 0.8, costFrom: "estimate" });
+    expect(itemMargin({ unitPrice: null, unitCost: 0.5 }, basis)).toBeNull();
   });
 });

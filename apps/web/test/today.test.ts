@@ -77,8 +77,8 @@ describe("activity log", () => {
 
 describe("Today", () => {
   const menu: Offering[] = [
-    { id: "a", name: "Bun", category: null, unitPrice: 3, madeAhead: true, position: 0 },
-    { id: "b", name: "Tea", category: null, unitPrice: null, madeAhead: false, position: 1 },
+    { id: "a", name: "Bun", category: null, unitPrice: 3, madeAhead: true, position: 0, unitCost: null },
+    { id: "b", name: "Tea", category: null, unitPrice: null, madeAhead: false, position: 1, unitCost: null },
   ];
   const row = (day: string, id: string, sold: number, unsold: number | null): SalesRow => ({ day, offeringId: id, sold, unsold, origin: "manual", source: "user_provided" });
 
