@@ -652,6 +652,8 @@ export const et: Dict = {
     empty: "Menüüs pole veel midagi.",
     save: "Salvesta menüü",
     saved: "Menüü salvestatud.",
+    nameFirst: "Kirjuta kõigepealt toote nimi.",
+    addPrice: "{name} lisatud. Kirjuta nüüd selle hind allolevasse punasesse kasti.",
     duplicate: "\"{name}\" on juba menüüs.",
     invalid: "Kontrolli nimesid ja hindu: nimi ei tohi olla tühi ja hind peab olema number.",
     error: "Menüüd ei õnnestunud salvestada. Proovi uuesti.",
