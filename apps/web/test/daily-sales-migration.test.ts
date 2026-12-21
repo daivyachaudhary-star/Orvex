@@ -78,7 +78,8 @@ describe("daily sales schema", () => {
       expect((await q(`select record_sale($1, 2) as n`, [latte]))[0].n).toBe(3);
       expect((await q(`select record_sale($1, -1) as n`, [latte]))[0].n).toBe(2);
       expect((await q(`select count(*)::int as n from sale_event where offering_id = $1`, [latte]))[0].n).toBe(3);
-      await expect(q(`delete from sale_event where offering_id = $1`, [latte])).rejects.toThrow(/permission denied/);
+      // Taps can't be edited; since 20261221140000 the owner may delete them all ("Delete all recorded sales").
+      await expect(q(`update sale_event set qty = 5 where offering_id = $1`, [latte])).rejects.toThrow(/permission denied/);
     });
     const latte = (await db.query<any>(`select id from offering where name = 'Latte'`)).rows[0].id;
     await as(BOB, async (q) => {

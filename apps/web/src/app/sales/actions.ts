@@ -92,3 +92,33 @@ export async function loadSampleAction() {
   await loadSampleSales(getStore(), s.business.id, s.today, t.sales.insights.sampleNames);
   redirect("/sales?sample=1");
 }
+
+/** True when the owner typed the confirm word of their language (case and spaces ignored). */
+const wipeConfirmed = (typed: unknown, word: string) => typeof typed === "string" && typed.trim().toLocaleUpperCase() === word.toLocaleUpperCase();
+
+/**
+ * Removes every recorded sale of the signed-in owner's business: daily totals and per-sale taps.
+ * The owner must type the confirm word; the wipe itself is written to the activity log.
+ */
+export async function deleteAllSalesAction(typed: unknown): Promise<{ ok: false; error: "confirm" | "failed" }> {
+  const s = await setup();
+  const t = getDict(await getLang());
+  if (!wipeConfirmed(typed, t.sales.wipe.word)) return { ok: false, error: "confirm" };
+  const store = getStore();
+  let res: { rows: number; taps: number | null };
+  let range: string[] = [];
+  try {
+    range = [...new Set((await store.sales(s.business.id, "2000-01-01", s.today)).map((r) => r.day))].sort();
+    res = await store.deleteAllSales(s.business.id);
+  } catch (e) {
+    console.error("delete all sales failed:", e instanceof Error ? e.message : e);
+    return { ok: false, error: "failed" };
+  }
+  await logActivity(store, s.business.id, {
+    source: "user_provided",
+    detail: { kind: "sales_deleted", rows: res.rows, taps: res.taps, first: range[0] ?? null, last: range.at(-1) ?? null },
+  });
+  revalidatePath("/sales");
+  revalidatePath("/today");
+  redirect(`/sales?deleted=${res.rows}${res.taps === null ? "&taps=kept" : ""}`);
+}

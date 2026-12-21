@@ -149,6 +149,11 @@ export interface Store {
   upsertSales(businessId: string, rows: SalesInput[], origin: Exclude<SalesOrigin, "till">): Promise<number>;
   /** "Enter with each sale": log one tap (qty 1, or -1 to undo) with its time; returns today's new total. */
   recordSale(businessId: string, offeringId: string, qty: number): Promise<number>;
+  /**
+   * Remove every daily sales row and per-sale tap of one business. Returns how many of each went.
+   * taps is null when the per-sale log couldn't be cleared (migration 20261221140000_sales_delete_all.sql not applied yet).
+   */
+  deleteAllSales(businessId: string): Promise<{ rows: number; taps: number | null }>;
 
   /** Past days the owner recorded for the backtest, `from`..`to` inclusive, oldest first. */
   dayActuals(businessId: string, from: string, to: string): Promise<DayActual[]>;
