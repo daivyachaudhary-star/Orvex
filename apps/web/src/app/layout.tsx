@@ -11,6 +11,7 @@ import { parseTheme, themeAttrs, THEME_COOKIE } from "@/lib/theme";
 import { LEGAL_DOCS } from "@/legal/types";
 import { Search } from "lucide-react";
 import { Dock, Sidebar, SignOutButton } from "@/components/shell-nav";
+import { ReviewAsk } from "@/components/company/review-ask";
 
 const manrope = Manrope({ subsets: ["latin", "latin-ext", "cyrillic"], variable: "--font-manrope", display: "swap" });
 
@@ -109,6 +110,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             { key: "chronos", href: "/chronos", label: t.chronos.navLink, short: t.common.dockShort.chronos },
           ]}
         />
+        {(signedIn || isDemoMode()) && <ReviewAsk c={t.company} />}
       </body>
     </html>
   );

@@ -11,6 +11,8 @@ import { buttonClass } from "@/components/ui/button";
 import { OPTIONAL_KEYS, findEditable } from "@/lib/profile/editable";
 import { isSettingKey } from "@/lib/sales/mode";
 import { foundSourceOf } from "@/lib/lookup/basis";
+import { loadReviewBox } from "@/lib/company/load";
+import { ReviewBoxCard } from "@/components/company/review-box";
 
 /** Order facts are shown in. Unknown keys go last, so a new industry's facts still appear. */
 const ORDER = ["opening_hours", "customers_per_day", "avg_spend_gross", "revenue_monthly_gross", "staff_on_shift", "staff_hourly_cost", "fixed_costs_monthly", "rent_monthly", "other_fixed_costs_monthly", "cash_reserves", "food_cost_share", "vat_rate", "covers_per_staff_hour", "wait_patience_minutes", "slow_service_loss", "running_cost_per_open_hour", "price_test", "demand_day_shape"];
@@ -29,11 +31,12 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       </Card>
     );
   }
-  const [allFacts, goals, locations] = await Promise.all([
+  const [allFacts, goals, locations, reviewBox] = await Promise.all([
     store.currentFacts(biz.id),
     store.goals(biz.id),
     // An older database without the lookup columns still shows the profile.
     store.locations(biz.id).catch(() => []),
+    loadReviewBox(),
   ]);
   const foundLocations = locations.filter((l) => l.foundVia);
   const L = t.lookup;
@@ -181,6 +184,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
               <Link href="/risks/backtest" className={buttonClass("link")}>{t.risks.backtest.navLink}</Link>
             </div>
           </Card>
+          <ReviewBoxCard t={t} box={reviewBox} />
         </div>
       </div>
     </div>

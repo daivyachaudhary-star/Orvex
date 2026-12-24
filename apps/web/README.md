@@ -47,6 +47,22 @@ Tests: `npm test` (from `apps/web`) runs the migration on an in-process Postgres
 
 Never use the `service_role` key in this app. The `anon` key is safe in the browser because row-level security limits every user to their own business.
 
+## Company dashboard
+
+`/company` is a private page for the people running a product: users, reviews, revenue, costs and profit (migration `20261224120000_company_dashboard.sql`). Every table is keyed by `company`, so another online business can be added later as a second row with its own members; Orvex is the first and only one now. User numbers are read live from this database for the company with `source = 'orvex'` (another company needs its own source; until then the page says "not connected"). Revenue and costs are typed in by a member, because no payment provider is connected. Profit is always in minus out.
+
+Access is decided by the database: only rows in `company_member` can read anything, everyone else gets "not found", and the app has no way to add a member. After running the migration, add yourself in the Supabase SQL editor with the email you sign in to Orvex with:
+
+```sql
+insert into public.company_member (company_id, user_id)
+select c.id, u.id from public.company c, auth.users u
+where c.source = 'orvex' and lower(u.email) = lower('YOUR-EMAIL-HERE');
+```
+
+It must say 1 row. Never commit the real address: this repo is public.
+
+**Reviews.** Every user has a review form on `/profile`, and a small card asks for a review every 4 days (first time 4 days after sign-up), until they leave one or choose "Don't ask again" (`src/lib/company/ask.ts`; the timing is kept in the browser). One review per user, replaced when they send again. Members can't edit or delete a user's review.
+
 ## Sales tracker
 
 `/sales` (insights), `/sales/entry` (end of day), `/sales/live` (with each sale), `/sales/import` (CSV from a till), `/menu`. Daily totals live in `daily_sales`, one row per item and day, with `origin` manual / csv / till. Only `till` counts as `verified`, and only a server-side connector can write it (row-level security refuses it from the browser). A future till integration should map till products to `offering` rows and upsert `daily_sales` (and `sale_event` if it has per-sale times) with origin `till`. The maths is in `packages/engines/src/sales`.

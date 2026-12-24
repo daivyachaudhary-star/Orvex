@@ -1,3 +1,4 @@
+import { company } from "./company/ru";
 import { risksRu } from "./risks/ru";
 import type { Dict } from "./en";
 
@@ -1419,6 +1420,7 @@ export const ru: Dict = {
       plus5Run: "Всё меню на 5% дороже",
     },
   },
+  company,
   risks: risksRu,
   legal: {
     terms: "Условия использования",

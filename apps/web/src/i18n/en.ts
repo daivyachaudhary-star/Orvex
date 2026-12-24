@@ -1,3 +1,4 @@
+import { company } from "./company/en";
 import { risksEn } from "./risks/en";
 /**
  * English: the source language. Every other language must have the same keys (TypeScript checks it).
@@ -1440,6 +1441,7 @@ export const en = {
       plus5Run: "Whole menu 5% dearer",
     },
   },
+  company,
   risks: risksEn,
   legal: {
     terms: "Terms of Service",
