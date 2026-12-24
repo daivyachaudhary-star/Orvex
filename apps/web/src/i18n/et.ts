@@ -1,3 +1,4 @@
+import { company } from "./company/et";
 import { risksEt } from "./risks/et";
 import type { Dict } from "./en";
 
@@ -1419,6 +1420,7 @@ export const et: Dict = {
       plus5Run: "Kogu menüü 5% kallimaks",
     },
   },
+  company,
   risks: risksEt,
   legal: {
     terms: "Kasutustingimused",
