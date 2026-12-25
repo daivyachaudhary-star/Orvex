@@ -25,7 +25,7 @@ import { CafeInputSchema, CafeScenarioSchema, WEEKDAYS, type CafeInput, type Caf
 
 export const ENGINE_ID = "cafe-hourly";
 /** Bump on any change that can move a number. Stored with every result. */
-export const ENGINE_VERSION = "0.5.0";
+export const ENGINE_VERSION = "0.6.0";
 export const DEFAULT_SEED = 20261211;
 export const DEFAULT_RUNS = 2000;
 
@@ -241,7 +241,7 @@ export function simulateCafe(rawInput: unknown, rawScenario: unknown, options: R
       code: "SERVICE_LOSS_ASSUMED",
       severity: "caution",
       message:
-        "Fewer staff means longer waits, and the customers this loses rest on our guess of how many walk away or come back less. Watch queues and repeat customers for two weeks before trusting the saving.",
+        "Fewer staff means longer waits, and the customers this loses rest on our estimate of how many walk away or come back less, taken from studies of other shops, not cafés. Watch queues and repeat customers for two weeks before trusting the saving.",
     });
 
   const pricing = p.pricing ? pricingDetail(plan, p, central, scenario) : undefined;

@@ -1,5 +1,5 @@
 /**
- * Analyses on top of the café engine (v0.2.0 of the analyses, engine 0.5.0):
+ * Analyses on top of the café engine (v0.2.0 of the analyses, engine 0.6.0):
  *
  * - sensitivity():  which inputs move monthly operating profit most, one at a time, as a ranked list.
  * - explainWeek():  every key figure with its formula, the inputs it used and where each input came from.

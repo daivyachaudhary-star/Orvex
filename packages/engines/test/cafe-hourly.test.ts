@@ -288,9 +288,23 @@ describe("cafe-hourly: service quality (v0.5.0)", () => {
     for (const key of ["waitPatienceMinutes", "slowServiceLoss"]) {
       const a = r.assumptionsUsed.find((x) => x.key === key)!;
       expect(a.source).toBe("default");
-      expect(a.basis).toMatch(/Guess/);
+      // Neither may pass for a café measurement: patience is a guess, the loss range comes from other shops.
+      expect(a.basis).toMatch(key === "waitPatienceMinutes" ? /^Guess/ : /Lu et al\. 2013.*Allon et al\. 2011.*not cafés; the middle is a guess/);
     }
     expect(r.drivers.map((d) => d.key)).toContain("slowServiceLoss");
+  });
+
+  it("the default loss range is tied to the studies it cites", () => {
+    // Share lost after waiting w minutes, at the middle patience, for a given loss share.
+    const { slowServiceLoss, waitPatienceMinutes } = cafeHourly.DEFAULTS;
+    const lost = (w: number, share: number) => share * (1 - Math.exp(-w / waitPatienceMinutes.value.mode));
+    // Lu et al. 2013, deli counter: [people in line, share of buyers lost]; 1.31 minutes each, 2 staff.
+    const seen = [[5, 0], [10, 0.04], [15, 0.136]] as const;
+    const at = (people: number) => lost((people * 1.31) / 2, 1);
+    const fitted = seen.reduce((t, [n, y]) => t + y * at(n), 0) / seen.reduce((t, [n]) => t + at(n) ** 2, 0);
+    expect(slowServiceLoss.value.low).toBeCloseTo(fitted, 2);
+    // Drive-through rule: 1% of sales per 7 seconds, as the slope at no wait. The range must reach past it.
+    expect(slowServiceLoss.value.high).toBeGreaterThan(0.01 * (60 / 7) * waitPatienceMinutes.value.mode);
   });
 
   it("rejects a loss share outside 0–1", () => {

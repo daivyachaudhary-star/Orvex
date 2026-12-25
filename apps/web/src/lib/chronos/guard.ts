@@ -61,6 +61,8 @@ export function isSupported(n: number, allowed: Iterable<number>): boolean {
   const x = Math.abs(n);
   if (FREE.includes(x)) return true;
   for (const raw of allowed) {
+    // Screens show whole euros, so 7.29 is written "7". From 10 up the tolerance below covers this.
+    if (Math.abs(raw) >= 1 && x === Math.round(Math.abs(raw))) return true;
     for (const a of [Math.abs(raw), Math.abs(raw) * 100]) {
       if (x === a) return true;
       const tol = Math.max(a * 0.01, a >= 10 ? 0.5 : 0.005);
