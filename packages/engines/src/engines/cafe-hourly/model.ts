@@ -91,8 +91,8 @@ const META: Record<UncertainKey | PriceKey | "ownerHourValue" | "hourlyNoiseCv" 
 };
 
 /**
- * Platform defaults. [I'm guessing] on every value below: placeholders until
- * Phase 0 interviews and till data replace them. Each one says so in its basis.
+ * Platform defaults. [I'm guessing] on every value below unless its own comment names a study:
+ * placeholders until till data replaces them. Each one says so in its basis.
  */
 export const DEFAULTS = {
   foodCostShare: { value: { low: 0.27, mode: 0.3, high: 0.34 }, basis: "Typical café food-and-drink cost share; placeholder until owner or accounts data" },
@@ -101,17 +101,35 @@ export const DEFAULTS = {
   newHourDemandFactor: { value: { low: 0.3, mode: 0.5, high: 0.7 }, basis: "Guess: a new hour starts well below the nearest existing hour while customers learn of it" },
   runningCostPerOpenHour: { value: { low: 2, mode: 4, high: 6 }, basis: "Guess for utilities and consumables per open hour; replace with energy bills" },
   /**
-   * [I'm guessing] on both service-quality defaults. No café-specific study found; the shape (losses grow
-   * steeply as staff get busy) comes from queueing theory, the size is a placeholder the owner should
-   * replace from what they see at the counter.
+   * [I'm guessing]: no study found that measures how many minutes a café counter customer waits. The shape
+   * (losses grow steeply as staff get busy) comes from queueing theory; the owner should replace the number
+   * from what they see at the counter.
    */
   waitPatienceMinutes: {
     value: { low: 3, mode: 5, high: 8 },
     basis: "Guess: how long a counter customer waits before the queue puts them off; no café-specific data",
   },
+  /**
+   * Bracketed by two studies, neither of a café (v0.6.0). Each end is the share that makes this model,
+   * at the 5-minute patience above, lose what the study saw.
+   *
+   * Low, 0.1: Lu, Musalem, Olivares & Schilkrut (2013, Management Science 59:1743), a supermarket deli
+   * counter. No measurable loss up to 5 people in line; 10 to 15 people cuts purchases from 30% to 27%.
+   * With their 1.31 minutes a customer and about 2 staff, the loss is about 0%, 4% and 14% after 3.3, 6.5
+   * and 9.8 minutes. Fitting loss × (1 − e^(−wait ÷ 5)) to those gives 0.10. The 4% step for 5 to 10 people
+   * is read from their coefficients and is less certain than the 10 to 15 step. It counts that visit
+   * only, not customers who come back less often, and shoppers already in a store have less choice.
+   *
+   * High, 0.6 (unchanged): US drive-through burger chains. The trade rule of 1% of sales per 7 seconds is
+   * 8.6% a minute, which is 0.43 here; Allon, Federgruen & Pierson (2011, M&SOM 13:489) estimate at least
+   * that much, without having sales data, so the top stays above it.
+   *
+   * [I'm guessing] on the middle, 0.2: a café customer can walk next door more easily than a deli shopper
+   * and has less riding on seconds than a drive-through. No study places it.
+   */
   slowServiceLoss: {
-    value: { low: 0.15, mode: 0.35, high: 0.6 },
-    basis: "Guess: of customers facing a longer wait, the share lost to walking away now or coming back less often; no café-specific data",
+    value: { low: 0.1, mode: 0.2, high: 0.6 },
+    basis: "Range from studies of a supermarket deli counter (Lu et al. 2013) and US drive-throughs (Allon et al. 2011), not cafés; the middle is a guess",
   },
   /**
    * [I'm guessing]: only the owner knows what their hour is worth (rest, family, a second job, work on the

@@ -73,6 +73,8 @@ describe("number guard", () => {
     expect(isSupported(300, [-300.4])).toBe(true);
     expect(isSupported(81, [0.812])).toBe(true);
     expect(isSupported(8.5, [8.5])).toBe(true);
+    expect(isSupported(7, [-7.29])).toBe(true); // small amounts are shown as whole euros too
+    expect(isSupported(8, [-7.29])).toBe(false);
     expect(isSupported(0, [])).toBe(true);
   });
 
