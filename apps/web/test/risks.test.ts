@@ -145,7 +145,7 @@ describe("strings", () => {
         expect(t.risks.explain.figures[k]).toBeTruthy();
         expect(t.risks.explain.formulas[k]).toBeTruthy();
       }
-      for (const k of ["not_enough_days", "ranges_too_narrow", "ranges_too_wide", "predicts_too_high", "predicts_too_low", "looks_calibrated"]) expect(t.risks.backtest.readout[k]).toBeTruthy();
+      for (const k of ["not_enough_days", "ranges_too_narrow", "ranges_too_wide", "predicts_too_high", "predicts_too_low", "profile_too_high", "profile_too_low", "looks_calibrated"]) expect(t.risks.backtest.readout[k]).toBeTruthy();
       for (const k of ["rent_monthly", "other_fixed_costs_monthly", "cash_reserves"]) {
         expect(t.profile.facts[k]).toBeTruthy();
         expect(t.edit.questions[k]?.title).toBeTruthy();

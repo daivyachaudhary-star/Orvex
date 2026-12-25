@@ -32,6 +32,7 @@ export default async function BacktestPage() {
   const today = todayIn(setup.business.timezone);
   const rows = await backtestRows(store, r.businessId, today);
   const result = backtestOn(setup, rows);
+  const profileStats = result.profileOnly.revenue ?? result.profileOnly.customers;
   const f = makeFmt(lang, setup.business.currency);
   const gross = (net: number) => net * (1 + setup.vatRate);
   const byDay = new Map(rows.map((x) => [x.day, x]));
@@ -64,6 +65,9 @@ export default async function BacktestPage() {
             )}
             {result.customers && (
               <li>{fill(B.statsCustomers, { mape: f.pct(result.customers.meanAbsPctError), n: result.customers.days, inside: f.pct(result.customers.insideRange) })}</li>
+            )}
+            {profileStats && (
+              <li className="text-muted-foreground">{fill(B.statsProfile, { mape: f.pct(profileStats.meanAbsPctError), inside: f.pct(profileStats.insideRange) })}</li>
             )}
           </ul>
           <ul className="mt-3 grid gap-1 text-[13.5px] font-semibold">

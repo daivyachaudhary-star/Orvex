@@ -1,5 +1,5 @@
 /**
- * Analyses on top of the café engine (v0.1.0 of the analyses, engine 0.5.0):
+ * Analyses on top of the café engine (v0.2.0 of the analyses, engine 0.5.0):
  *
  * - sensitivity():  which inputs move monthly operating profit most, one at a time, as a ranked list.
  * - explainWeek():  every key figure with its formula, the inputs it used and where each input came from.
@@ -30,8 +30,9 @@ import {
 } from "./model";
 import { CafeInputSchema, CafeScenarioSchema, WEEKDAYS, type CafeInput, type CafeScenario, type Weekday } from "./schema";
 import { simulateCafe, DEFAULT_SEED } from "./index";
+import { DEFAULT_HORIZON_DAYS, learnFromDays } from "./learn";
 
-export const ANALYSIS_VERSION = "0.1.0";
+export const ANALYSIS_VERSION = "0.2.0";
 /** 52 weeks ÷ 12 months. Every monthly figure here is the engine's typical week × this. */
 export const WEEKS_PER_MONTH = 52 / 12;
 
@@ -493,7 +494,12 @@ export interface BacktestDay {
   /** False when the profile says the café is closed that weekday: nothing is predicted. */
   openInProfile: boolean;
   staffingFrom: "actual" | "profile";
+  /** Learned from the owner's earlier days where there are any; the profile alone otherwise. */
   predicted: { revenue: SimulatedRange; customers: SimulatedRange } | null;
+  /** What the profile alone says, which is also what every what-if starts from. */
+  profileOnly: { revenue: SimulatedRange; customers: SimulatedRange } | null;
+  /** Earlier recorded days each prediction learned from. */
+  learnedFromDays: { revenue: number; customers: number };
   actual: { revenueNet: number | null; customers: number | null };
   /** (actual − predicted p50) ÷ predicted p50. null when either is missing. */
   revenueError: number | null;
@@ -521,13 +527,20 @@ export interface BacktestResult {
   days: BacktestDay[];
   revenue: ErrorStats | null;
   customers: ErrorStats | null;
+  /** The same days scored on the profile alone, without learning. */
+  profileOnly: { revenue: ErrorStats | null; customers: ErrorStats | null };
+  /** Each day is predicted from days at least this many days earlier. */
+  horizonDays: number;
   /** Days needed before the stats mean much. */
   minDaysForVerdict: number;
-  /** "not_enough_days" | "ranges_too_narrow" | "ranges_too_wide" | "predicts_too_high" | "predicts_too_low" | "looks_calibrated" */
-  readout: Array<"not_enough_days" | "ranges_too_narrow" | "ranges_too_wide" | "predicts_too_high" | "predicts_too_low" | "looks_calibrated">;
+  /** predicts_*: the learned prediction. profile_*: the profile itself, which the what-ifs use, is more than 10% off. */
+  readout: Array<"not_enough_days" | "ranges_too_narrow" | "ranges_too_wide" | "predicts_too_high" | "predicts_too_low" | "profile_too_high" | "profile_too_low" | "looks_calibrated">;
 }
 
 const MIN_DAYS = 14;
+
+const relativeError = (act: number | null, r: SimulatedRange | undefined) => (act === null || !r || r.p50 <= 0 ? null : r4((act - r.p50) / r.p50));
+const insideRange = (act: number | null, r: SimulatedRange | undefined) => (act === null || !r ? null : act >= r.p10 && act <= r.p90);
 
 function weekdayOfDay(day: string): Weekday {
   const d = new Date(`${day}T00:00:00Z`);
@@ -537,10 +550,11 @@ function weekdayOfDay(day: string): Weekday {
 
 /**
  * For each recorded day: what the engine says a typical such weekday looks like (with that day's
- * staff if given), then how far off it was. The prediction ignores weather, holidays and events,
+ * staff if given), moved by what the owner's earlier days taught (see learn.ts), then how far off it was.
+ * Only days at least `horizonDays` earlier are used. The prediction ignores weather, holidays and events,
  * which is exactly what the backtest is meant to show.
  */
-export function backtest(rawInput: unknown, actual: ActualDay[], opts: { runs?: number; seed?: number } = {}): BacktestResult {
+export function backtest(rawInput: unknown, actual: ActualDay[], opts: { runs?: number; seed?: number; horizonDays?: number } = {}): BacktestResult {
   const input = CafeInputSchema.parse(rawInput);
   const runs = opts.runs ?? 400;
   const seed = opts.seed ?? DEFAULT_SEED;
@@ -570,51 +584,73 @@ export function backtest(rawInput: unknown, actual: ActualDay[], opts: { runs?: 
     return acc;
   };
 
-  const out: BacktestDay[] = days.map((a) => {
+  const horizonDays = opts.horizonDays ?? DEFAULT_HORIZON_DAYS;
+  const money = `${input.business.currency}/day`;
+  const typical = days.map((a) => {
     const weekday = weekdayOfDay(a.day);
-    const open = openDays.has(weekday);
     const staff = a.staff != null && a.staff >= 0 ? Math.round(a.staff) : null;
-    const predicted = open
-      ? (() => {
-          const acc = forStaff(staff)[weekday];
-          return { revenue: summarize(acc.revenue, `${input.business.currency}/day`), customers: summarize(acc.customers, "customers/day", 0) };
-        })()
-      : null;
+    if (!openDays.has(weekday)) return { weekday, staff, profileOnly: null };
+    const acc = forStaff(staff)[weekday];
+    return { weekday, staff, profileOnly: { revenue: summarize(acc.revenue, money), customers: summarize(acc.customers, "customers/day", 0) } };
+  });
+  const learn = (pick: "revenue" | "customers") => {
+    const open = days.flatMap((a, i) => {
+      const t = typical[i]!.profileOnly;
+      return t ? [{ day: a.day, profile: t[pick].p50, actual: (pick === "revenue" ? a.revenueNet : a.customers) ?? null }] : [];
+    });
+    const learned = learnFromDays(open, horizonDays);
+    return new Map(open.map((o, i) => [o.day, learned[i]!]));
+  };
+  const learned = { revenue: learn("revenue"), customers: learn("customers") };
+  const asRange = (l: { p10: number; p50: number; p90: number }, unit: string, dp: number): SimulatedRange => {
+    const round = (x: number) => Math.round(x * 10 ** dp) / 10 ** dp;
+    return { p10: round(l.p10), p50: round(l.p50), p90: round(l.p90), mean: round(l.p50), unit, source: "simulated" };
+  };
+
+  const out: BacktestDay[] = days.map((a, i) => {
+    const { weekday, staff, profileOnly } = typical[i]!;
+    const lr = learned.revenue.get(a.day);
+    const lc = learned.customers.get(a.day);
+    const predicted = lr && lc ? { revenue: asRange(lr, money, 2), customers: asRange(lc, "customers/day", 0) } : null;
     const revenueNet = a.revenueNet ?? null;
     const customers = a.customers ?? null;
-    const err = (act: number | null, r: SimulatedRange | undefined) => (act === null || !r || r.p50 <= 0 ? null : r4((act - r.p50) / r.p50));
-    const inside = (act: number | null, r: SimulatedRange | undefined) => (act === null || !r ? null : act >= r.p10 && act <= r.p90);
     return {
       day: a.day,
       weekday,
-      openInProfile: open,
+      openInProfile: profileOnly !== null,
       staffingFrom: staff === null ? "profile" : "actual",
       predicted,
+      profileOnly,
+      learnedFromDays: { revenue: lr?.learnedFromDays ?? 0, customers: lc?.learnedFromDays ?? 0 },
       actual: { revenueNet, customers },
-      revenueError: err(revenueNet, predicted?.revenue),
-      customersError: err(customers, predicted?.customers),
-      revenueInsideRange: inside(revenueNet, predicted?.revenue),
-      customersInsideRange: inside(customers, predicted?.customers),
+      revenueError: relativeError(revenueNet, predicted?.revenue),
+      customersError: relativeError(customers, predicted?.customers),
+      revenueInsideRange: insideRange(revenueNet, predicted?.revenue),
+      customersInsideRange: insideRange(customers, predicted?.customers),
     };
   });
 
-  const stats = (pick: "revenue" | "customers"): ErrorStats | null => {
-    const rows = out.filter((d) => d.predicted && d.actual[pick === "revenue" ? "revenueNet" : "customers"] !== null && (pick === "revenue" ? d.revenueError : d.customersError) !== null);
+  const stats = (pick: "revenue" | "customers", from: "predicted" | "profileOnly"): ErrorStats | null => {
+    const rows = out.flatMap((d) => {
+      const act = d.actual[pick === "revenue" ? "revenueNet" : "customers"];
+      const range = d[from]?.[pick];
+      return act !== null && range && range.p50 > 0 ? [{ act, range }] : [];
+    });
     if (!rows.length) return null;
-    const act = (d: BacktestDay) => d.actual[pick === "revenue" ? "revenueNet" : "customers"]!;
-    const pred = (d: BacktestDay) => d.predicted![pick].p50;
-    const n = rows.length;
+    const avg = (f: (r: (typeof rows)[number]) => number) => rows.reduce((s, r) => s + f(r), 0) / rows.length;
     return {
-      days: n,
-      meanAbsError: r2(rows.reduce((s, d) => s + Math.abs(act(d) - pred(d)), 0) / n),
-      meanAbsPctError: r4(rows.reduce((s, d) => s + Math.abs(act(d) - pred(d)) / pred(d), 0) / n),
-      bias: r4(rows.reduce((s, d) => s + (act(d) - pred(d)) / pred(d), 0) / n),
-      insideRange: r4(rows.filter((d) => (pick === "revenue" ? d.revenueInsideRange : d.customersInsideRange)).length / n),
+      days: rows.length,
+      meanAbsError: r2(avg((r) => Math.abs(r.act - r.range.p50))),
+      meanAbsPctError: r4(avg((r) => Math.abs(r.act - r.range.p50) / r.range.p50)),
+      bias: r4(avg((r) => (r.act - r.range.p50) / r.range.p50)),
+      insideRange: r4(avg((r) => (insideRange(r.act, r.range) ? 1 : 0))),
     };
   };
-  const revenue = stats("revenue");
-  const customers = stats("customers");
+  const revenue = stats("revenue", "predicted");
+  const customers = stats("customers", "predicted");
+  const profileOnly = { revenue: stats("revenue", "profileOnly"), customers: stats("customers", "profileOnly") };
   const main = revenue ?? customers;
+  const profileMain = profileOnly.revenue ?? profileOnly.customers;
   const readout: BacktestResult["readout"] = [];
   if (!main || main.days < MIN_DAYS) readout.push("not_enough_days");
   else {
@@ -622,7 +658,9 @@ export function backtest(rawInput: unknown, actual: ActualDay[], opts: { runs?: 
     if (main.insideRange > 0.95) readout.push("ranges_too_wide");
     if (main.bias < -0.1) readout.push("predicts_too_high");
     if (main.bias > 0.1) readout.push("predicts_too_low");
+    if (profileMain && profileMain.bias < -0.1) readout.push("profile_too_high");
+    if (profileMain && profileMain.bias > 0.1) readout.push("profile_too_low");
     if (readout.length === 0) readout.push("looks_calibrated");
   }
-  return { version: ANALYSIS_VERSION, source: "simulated", currency: input.business.currency, days: out, revenue, customers, minDaysForVerdict: MIN_DAYS, readout };
+  return { version: ANALYSIS_VERSION, source: "simulated", currency: input.business.currency, days: out, revenue, customers, profileOnly, horizonDays, minDaysForVerdict: MIN_DAYS, readout };
 }
